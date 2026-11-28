@@ -152,7 +152,9 @@ describe('the five tabs', () => {
     // The five are Ionicons' outlines, the app's one family (owner, 18
     // Nov 2026), and the pill's copies are the same outlines, not solids:
     // the pill says which tab (owner, 12 Nov 2026).
-    const marks = ['compass-outline', 'location-outline', 'calendar-outline', 'bookmark-outline', 'person-outline'];
+    // Collections is a folder since 29 Nov 2026: the bookmark it wore is
+    // the mark for saving one place, and the place page showed both.
+    const marks = ['compass-outline', 'location-outline', 'calendar-outline', 'folder-outline', 'person-outline'];
     expect(NAMES.map((n) => tab(n).querySelector('[data-icon]')?.getAttribute('data-icon'))).toEqual(marks);
     expect([...solids().querySelectorAll('[data-icon]')].map((g) => g.getAttribute('data-icon'))).toEqual(marks);
   });

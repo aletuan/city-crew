@@ -197,11 +197,33 @@ function useMyFace(signedIn: boolean): string | null {
   return mine && avatarSource(mine) ? mine : null;
 }
 
+// Collections wears a folder (owner, 29 Nov 2026). It wore a bookmark,
+// which is also the mark for saving one place — on a place's card, on
+// its page, and in the map's "saved only" filter — so the place page
+// showed the same glyph twice with two meanings: "save this" on the
+// photograph and "your collections" in the bar under it. The bookmark
+// is the act of saving a place now and nothing else; a collection,
+// wherever one is named or stood in for (this tab, "Add to collection",
+// an empty collection's thumb), is the folder.
+//
+// Weighed against it:
+//  - Ionicons' `albums` (a stack of cards). Warmer, and the app used it
+//    for a collection in one place already; but "Save a copy" of a
+//    collection is two stacked sheets (`CopyGlyph`), and two stacks with
+//    two meanings is the bookmark's problem again — the copy button
+//    would have had to change with it, both of its states.
+//  - Two bookmarks. The right meaning — many saved things — and at a
+//    tab's size not told from one.
+//  - A stack of photographs (reads as a gallery), a book (Focus, the
+//    category, wears it), a folded map (the map tab), a grid (the
+//    grid view's switch).
+// The folder is the plainest of them and unlike all three marks beside
+// it. Colder than the rest of the bar, which is what it costs.
 const ICONS: Record<string, GlyphName> = {
   Explore: 'location-outline',
   Ideas: 'compass-outline',
   Trips: 'calendar-outline',
-  Collections: 'bookmark-outline',
+  Collections: 'folder-outline',
   Profile: 'person-outline',
 };
 
