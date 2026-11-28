@@ -123,7 +123,7 @@ export default function DeleteAccountScreen({ navigation }: { navigation: Nav })
   // four glyphs.
   const gone: [keyof typeof Ionicons.glyphMap, string][] = [
     ['person-outline', t('Profile, photo and username', 'Hồ sơ, ảnh đại diện và tên người dùng', 'プロフィール・写真・ユーザー名', '个人资料、头像和用户名', '個人資料、大頭貼和使用者名稱')],
-    ['folder-outline', t('Collections, likes and trips', 'Bộ sưu tập, lượt thích và chuyến đi', 'コレクション・いいね・旅程', '合集、点赞和行程', '合集、按讚和行程')],
+    ['copy-outline', t('Collections, likes and trips', 'Bộ sưu tập, lượt thích và chuyến đi', 'コレクション・いいね・旅程', '合集、点赞和行程', '合集、按讚和行程')],
     ['people-outline', t('Crew and blocked accounts', 'Bạn bè và tài khoản đã chặn', 'クルーとブロック中のアカウント', '好友和已屏蔽的账号', '好友和已遮蔽的帳號')],
     ['heart-outline', t('Taste preferences and history', 'Sở thích và lịch sử', '興味と履歴', '兴趣偏好和浏览记录', '興趣偏好和瀏覽記錄')],
   ];

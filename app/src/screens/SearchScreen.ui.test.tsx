@@ -1120,7 +1120,7 @@ describe('adding to a list', () => {
     expect(chip.textContent).toBe('Add to collection: Thao Dien must visit(1)');
     expect(chip.getAttribute('aria-label')).toBe('Adding to Thao Dien must visit, 1 place');
     expect(chip.getAttribute('role')).not.toBe('button');
-    expect(chip.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('folder-outline');
+    expect(chip.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('copy-outline');
     expect(getComputedStyle(screen.getByText('Thao Dien must visit')).fontWeight).toBe(String(font.semibold));
     expect(input().placeholder).toBe('Search places');
   });

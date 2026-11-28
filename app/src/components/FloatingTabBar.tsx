@@ -197,33 +197,40 @@ function useMyFace(signedIn: boolean): string | null {
   return mine && avatarSource(mine) ? mine : null;
 }
 
-// Collections wears a folder (owner, 29 Nov 2026). It wore a bookmark,
-// which is also the mark for saving one place — on a place's card, on
-// its page, and in the map's "saved only" filter — so the place page
-// showed the same glyph twice with two meanings: "save this" on the
-// photograph and "your collections" in the bar under it. The bookmark
-// is the act of saving a place now and nothing else; a collection,
-// wherever one is named or stood in for (this tab, "Add to collection",
-// an empty collection's thumb), is the folder.
+// Collections wears two sheets, Ionicons' `copy` (owner, 29 Nov 2026).
+// It wore a bookmark, which is also the mark for saving one place — on
+// a place's card, on its page, and in the map's "saved only" filter —
+// so the place page showed the same glyph twice with two meanings:
+// "save this" on the photograph and "your collections" in the bar under
+// it. The bookmark is the act of saving a place now and nothing else; a
+// collection, wherever one is named or stood in for (this tab, "Add to
+// collection", an empty collection's thumb), is the two sheets.
 //
-// Weighed against it:
-//  - Ionicons' `albums` (a stack of cards). Warmer, and the app used it
-//    for a collection in one place already; but "Save a copy" of a
-//    collection is two stacked sheets (`CopyGlyph`), and two stacks with
-//    two meanings is the bookmark's problem again — the copy button
-//    would have had to change with it, both of its states.
+// They are also "Save a copy" on somebody's collection (`CopyGlyph`),
+// and that is the point of choosing them: the button on a collection
+// and the tab the copy lands in are one mark, as the owner asked when
+// the tab's glyph was being weighed — the button puts this in there.
+//
+// What it was weighed against:
+//  - A folder, which this wore for an hour the same night. The plainest
+//    "a place that holds things", unlike every mark beside it — and on
+//    the owner's phone, ugly: a filing cabinet's glyph in a bar of a
+//    compass, a pin and a calendar.
+//  - Ionicons' `albums` (a stack of cards). Reads as a collection, but
+//    beside the two sheets of "Save a copy" it is a second stack with a
+//    second meaning, so that button would have had to be redrawn to
+//    match, both of its states. Still the one to reach for if two
+//    sheets read as "duplicate" to people rather than as this tab.
 //  - Two bookmarks. The right meaning — many saved things — and at a
 //    tab's size not told from one.
 //  - A stack of photographs (reads as a gallery), a book (Focus, the
 //    category, wears it), a folded map (the map tab), a grid (the
 //    grid view's switch).
-// The folder is the plainest of them and unlike all three marks beside
-// it. Colder than the rest of the bar, which is what it costs.
 const ICONS: Record<string, GlyphName> = {
   Explore: 'location-outline',
   Ideas: 'compass-outline',
   Trips: 'calendar-outline',
-  Collections: 'folder-outline',
+  Collections: 'copy-outline',
   Profile: 'person-outline',
 };
 

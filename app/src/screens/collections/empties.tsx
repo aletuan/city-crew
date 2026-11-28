@@ -110,7 +110,7 @@ export function EmptyCover() {
       end={{ x: 1, y: 1 }}
       style={[s.thumbFill, s.thumbEmpty]}
     >
-      <Glyph name="folder-outline" size={ICON.feature} color={colors.accentFaint} />
+      <Glyph name="copy-outline" size={ICON.feature} color={colors.accentFaint} />
     </LinearGradient>
   );
 }
@@ -131,7 +131,7 @@ export function FirstCollection({ onPress }: { onPress: () => void }) {
     <View style={s.firstWrap}>
       <View style={s.first}>
         <View style={s.firstIcon}>
-          <Glyph name="folder" size={ICON.feature} color={colors.accent} />
+          <Glyph name="copy" size={ICON.feature} color={colors.accent} />
         </View>
         <Text style={s.firstTitle}>
           {t('No collections yet', 'Chưa có bộ sưu tập nào', 'コレクションはまだありません', '还没有合集', '還沒有合集')}

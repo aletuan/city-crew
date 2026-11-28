@@ -19,7 +19,7 @@ export function OwnEmpty({ onAdd }: { onAdd: () => void }) {
     <View style={s.emptyWrap}>
       <View style={s.empty}>
         <View style={s.emptyIcon}>
-          <Glyph name="folder-outline" size={ICON.feature} color={colors.accent} />
+          <Glyph name="copy-outline" size={ICON.feature} color={colors.accent} />
         </View>
         {/* One line. The second sentence was telling you to go looking,
             which is what the button underneath already says — a card this

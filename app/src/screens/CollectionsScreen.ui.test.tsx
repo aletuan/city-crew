@@ -1681,7 +1681,7 @@ describe('CollectionsScreen — Mosaic', () => {
     expect(document.querySelector('img[src="https://img/feature.jpg"]')).toBeTruthy();
     expect(screen.getByText('A morning across the city')).toBeTruthy();
     expect(screen.queryByText(/^@/)).toBeNull();
-    expect(icons('folder-outline')).toBeGreaterThan(0);
+    expect(icons('copy-outline')).toBeGreaterThan(0);
     expect(screen.getAllByTestId(/^collection-card-/)).toHaveLength(5);
   });
 
