@@ -54,7 +54,7 @@ export function Seeds({ own, community, from, onToggle, more, onMore, city, move
           {cover
             ? <Image source={{ uri: cover }} style={s.thumb} contentFit="cover" transition={200} />
             : <View style={[s.thumb, s.thumbEmpty]}>
-                <Glyph name="bookmark-outline" size={ICON.action} color={colors.accentFaint} />
+                <Glyph name="folder-outline" size={ICON.action} color={colors.accentFaint} />
               </View>}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.fromTitle} numberOfLines={1}>
