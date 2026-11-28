@@ -31,6 +31,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { Glyph } from './ui/glyph';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import PhotoCredit from './PhotoCredit';
 import { ScoreTen, ScoreWhy } from './PhotoScore';
 import { PHOTO_DISC, PHOTO_GLYPH, PHOTO_SLOP, photoDisc, PressableScale } from './ui';
 import type { GalleryPhoto } from '../lib/gallery';
@@ -59,7 +60,14 @@ const MAX_ZOOM = 3;
 /** What the viewer draws of a photograph: a gallery's, or a visit's own
  *  (K4 of `docs/checkin-photos-plan.md`), whose link changes hourly and
  *  so is cached by the key it is handed rather than by its URL. */
-export type ViewerPhoto = Pick<GalleryPhoto, 'id' | 'photo_uri' | 'score'> & { cacheKey?: string };
+export type ViewerPhoto = Pick<GalleryPhoto, 'id' | 'photo_uri'> & {
+  score?: GalleryPhoto['score'];
+  cacheKey?: string;
+  /** Whose photograph it is, where one is owed (a place's own, from
+   *  Google): printed under it whether or not the bar is showing — the
+   *  credit goes wherever the picture does (`PhotoCredit`). */
+  credit?: string | null;
+};
 
 export default function PhotoViewer({ photos, index, onIndex, onClose }: {
   photos: ViewerPhoto[];
@@ -145,6 +153,9 @@ export default function PhotoViewer({ photos, index, onIndex, onClose }: {
           )}
         </>
       )}
+      {/* The credit stays when the bar goes: it is owed while the
+          picture shows, not while the controls do. */}
+      <PhotoCredit name={p.credit} style={[s.credit, { bottom: insets.bottom + 10 }]} testID="photo-viewer-credit" />
     </View>
   );
 }
@@ -162,6 +173,7 @@ const s = StyleSheet.create({
   round: photoDisc,
   balance: { width: PHOTO_DISC },
   count: { color: onPhoto.text, fontSize: 16, fontWeight: font.semibold, fontVariant: ['tabular-nums'] },
+  credit: { position: 'absolute', left: space.page, color: onPhoto.textSecondary, fontSize: 11 },
   bottom: {
     position: 'absolute', left: space.page, right: space.page, bottom: 0,
     gap: 8, padding: space.cardPadding, borderRadius: radius.card,

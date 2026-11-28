@@ -70,11 +70,12 @@ import { Avatar, Card } from '../../components/ui/surfaces';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { useSignedPhotos } from '../../components/useSignedPhotos';
 import { dayLabel } from '../../lib/ago';
-import { fetchGuestReviews, likeCheckin, useFetch, type GuestReview, type GuestReviews as Reviews } from '../../lib/data';
+import { fetchGuestReviews, likeCheckin, useFetch, type GuestReview, type GuestReviews as Reviews, type Place } from '../../lib/data';
 import { visitsAt } from '../../lib/checkin';
 import { useMyCheckins } from '../../lib/checkins';
 import { atHandle } from '../../lib/handle';
 import { useI18n } from '../../lib/i18n';
+import { useGoogleScore } from './googleScore';
 import { colors, font, space } from '../../theme';
 import { s as page } from './styles';
 
@@ -83,13 +84,24 @@ import { s as page } from './styles';
  *  three of 76 with two 10pt gaps is 248), and a thumb's 44 with room. */
 const TILE = 76;
 
-export function GuestReviews({ slug, onPerson }: {
+export function GuestReviews({ slug, onPerson, scored }: {
   slug: string;
+  /**
+   * The place, for Google's score in words as a line under the heading
+   * (29 Nov 2026). It was "3.6k on Google" beside the score at the head
+   * of the page; the score is on the photograph now, without the words,
+   * and this is where they are needed — beside the app's own count, so
+   * the two are read as two sources and not as one figure that
+   * disagrees with itself. A place with no guests has no card, and so
+   * no line: there is nothing for Google's count to be mistaken for.
+   */
+  scored?: Place;
   /** Open a guest's page; absent where the screen's stack has none, and
    *  then the name does not press. */
   onPerson?: (handle: string) => void;
 }) {
   const { t, lang } = useI18n();
+  const google = useGoogleScore(scored);
   const fetcher = useCallback(() => fetchGuestReviews(slug), [slug]);
   const read = useFetch<Reviews | null>(fetcher, null);
   const reviews = read.data;
@@ -150,6 +162,7 @@ export function GuestReviews({ slug, onPerson }: {
           </View>
         ) : null}
       </View>
+      {google ? <Text style={s.source} testID="guest-reviews-source">{google.line}</Text> : null}
       {shown.map((v) => {
         const liked = pressed[v.id] ?? v.liked;
         return (
@@ -235,6 +248,9 @@ export function GuestReviews({ slug, onPerson }: {
 const PREVIEW = 2;
 
 const s = StyleSheet.create({
+  // Google's score, under the heading's row: the size of the count
+  // beside the heading, a step quieter.
+  source: { color: colors.textTertiary, fontSize: 13, marginTop: 4 },
   // 14 above, as the highlights card; 20 between its rows, so the same
   // 20 stands on each side of a review's hairline. It was 14, and on a
   // phone the reviews read as run together (owner, 27 Nov 2026; about

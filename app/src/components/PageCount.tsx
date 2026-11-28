@@ -38,13 +38,14 @@
 // (`PAGE_COUNT_H`).
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Glyph, ICON } from './ui/glyph';
 import { font, onPhoto, radius } from '../theme';
 
 /** The pill's height: 16pt of line and 6 above and below. */
 export const PAGE_COUNT_H = 28;
 
-export default function PageCount({ count, page, right = 12, bottom = 12, testID }: {
+export default function PageCount({ count, page, right = 12, bottom = 12, onOpen, openLabel, testID }: {
   count: number;
   /** The page on screen, zero-based. */
   page: number;
@@ -53,15 +54,48 @@ export default function PageCount({ count, page, right = 12, bottom = 12, testID
    *  runs to the screen's edge. */
   right?: number;
   bottom?: number;
+  /**
+   * The photographs open to the whole screen from here (the place's
+   * page, 29 Nov 2026). Then the pill leads with the mark for that and
+   * is a press — and is drawn for one photograph too, as the mark alone:
+   * there is nowhere to swipe to, but there is still a picture to open.
+   *
+   * A press on the picture opens it as well; nobody finds that out by
+   * themselves (owner: "nobody knows"), and a second control on the
+   * photograph for it would be a fourth mark on a picture that has
+   * three. The count was already there, saying "there is more of this".
+   */
+  onOpen?: () => void;
+  /** What the press is called, for VoiceOver. With `onOpen`. */
+  openLabel?: string;
   testID?: string;
 }) {
-  if (count < 2) return null;
+  if (!onOpen) {
+    if (count < 2) return null;
+    return (
+      <View style={[s.pill, { right, bottom }]} aria-hidden testID={testID}>
+        <Text style={s.text}>{`${page + 1} / ${count}`}</Text>
+      </View>
+    );
+  }
+  if (count < 1) return null;
   return (
-    <View style={[s.pill, { right, bottom }]} aria-hidden testID={testID}>
-      <Text style={s.text}>{`${page + 1} / ${count}`}</Text>
-    </View>
+    <Pressable
+      onPress={onOpen}
+      hitSlop={OPEN_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={openLabel}
+      style={[s.pill, s.open, { right, bottom }]}
+      testID={testID}
+    >
+      <Glyph name="expand-outline" size={ICON.meta} color={onPhoto.text} />
+      {count > 1 ? <Text style={s.text}>{`${page + 1} / ${count}`}</Text> : null}
+    </Pressable>
   );
 }
+
+/** The pill is 28 tall; 8 above and below make a thumb's 44. */
+const OPEN_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
 const s = StyleSheet.create({
   pill: {
@@ -70,6 +104,8 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: onPhoto.line,
     paddingHorizontal: 11,
   },
+  // With the mark for opening before the count.
+  open: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   text: {
     color: onPhoto.text, fontSize: 13, lineHeight: 16, fontWeight: font.semibold,
     fontVariant: ['tabular-nums'],

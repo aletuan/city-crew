@@ -31,21 +31,17 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Glyph, ICON } from '../components/ui/glyph';
-import { photosOf } from '../lib/data';
 import { shortAddress } from '../lib/address';
 import { splitName } from '../lib/name';
 import { useCity } from '../lib/city';
 import { kindsInOrder } from '../lib/categories';
-import PhotoCarousel from '../components/PhotoCarousel';
 import { cityTz } from '../lib/clock';
 import { useI18n } from '../lib/i18n';
 import { localized } from '../lib/localized';
 import { useSaveActions } from '../lib/save';
-import { colors, space } from '../theme';
+import { colors } from '../theme';
 import { AmbientWarmth, Empty, useTabBarClearance } from '../components/ui';
 import { KindPills } from '../components/KindPill';
 import LocalGuidePanel from '../components/LocalGuidePanel';
@@ -54,24 +50,22 @@ import { BlurbCard } from './placeDetail/BlurbCard';
 import { GuestReviews } from './placeDetail/GuestReviews';
 import { InfoCard } from './placeDetail/InfoCard';
 import { usePhotoPage, usePlaceLookup } from './placeDetail/usePlacePage';
-import { PlaceBar } from './placeDetail/PlaceBar';
+import { CoverBar, usePastCover } from './person/Bar';
+import { heroHeight, PlaceHero } from './placeDetail/Hero';
+import { PlaceSave } from './placeDetail/PlaceBar';
 import { ScoreRow } from './placeDetail/ScoreRow';
-import { MARK_INSET, s } from './placeDetail/styles';
-
-/**
- * The photograph card's height for its width, from the owner's mock-up:
- * a 400 x 252 card on a 440pt phone, 1.59 to 1. 5:8 is that ratio, and
- * a little shorter than the 4:3.4 the inset card had before the hero went
- * full-bleed — the bar above it now holds the name the photo used to sit
- * over, so the card does not have to carry the top of the screen.
- */
-const HERO_RATIO = 5 / 8;
+import { s } from './placeDetail/styles';
 
 export default function PlaceDetailScreen({ navigation, route }: { navigation: Nav; route: RootRoute<'PlaceDetail'> }) {
   const { t, lang } = useI18n();
   const { city, cities } = useCity();
   const { save, askToSignIn } = useSaveActions();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // A square to the screen's edges — `placeDetail/Hero`.
+  const heroH = heroHeight(width, height);
+  // The bar over the photograph, and the page's ground once it has gone:
+  // a person's cover's (`person/Bar`), with nobody to wait for.
+  const bar = usePastCover(heroH, null, false, true);
   const { place, loading } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
   const { photoIndex, setPhotoIndex, pageKey, coverUri } = usePhotoPage(place);
@@ -84,12 +78,8 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
     return <SafeAreaView style={s.screen}><Empty text={t('Place not found.', 'Không tìm thấy địa điểm.', 'スポットが見つかりません。', '找不到该地点。', '找不到該地點。')} /></SafeAreaView>;
   }
 
-  const photos = photosOf(place);
   // The pin's category first, so the page leads where the card led.
   const kindOrder = kindsInOrder(place);
-  // The page's width less its two margins, at the mock-up's ratio.
-  const heroW = width - space.page * 2;
-  const heroH = Math.round(heroW * HERO_RATIO);
   // The card shows the address a local would say — street and ward —
   // not the city, postal code and country Google wrote for a reader
   // anywhere in the world. The share sheet and the Maps link below keep
@@ -127,126 +117,59 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   const fullName = localized(place, 'name', lang);
   const name = splitName(fullName);
 
-  // What lies over the hero whether or not it has photographs: the scrim.
-  // Laid between the pages and the marks by `PhotoCarousel`, so the marks
-  // stay on top of the scrim they were sized against; laid over the grey
-  // fallback the same way when there is nothing to page.
-  const heroOverlays = (
-    <>
-            {/* One scrim, for the page count, the kinds and the credit that
-                sit on the bottom edge. The top one went with the controls:
-                nothing rides the top of this photograph any more. */}
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', 'rgba(10,11,10,0.34)']}
-              style={s.heroScrimBottom}
-            />
-
-            {/* Where the reader is in the photographs is `PageCount`'s
-                "2 / 4" at the bottom right, drawn by the carousel — see
-                that file for why a count and not dots. Not read aloud:
-                each photograph is "Photo n of m" by itself. */}
-    </>
-  );
-
-  // ── the bar ──
-  //
-  // On the paper, so the glyphs are the page's ink and need no disc —
-  // the bare control the other pushed screens wear, each hung past the
-  // margin so its ink, not its empty box, stands on it: back by
-  // `BACK_HANG`, the bookmark by `SAVE_HANG`. The name between them is
-  // centred on the screen, which the two hangs keep within a point.
-
-
   return (
-    // The bar takes the top inset itself, so it can sit on the paper
-    // right under the clock; the bottom is cleared by `tabClearance`.
+    // The photograph runs under the clock; the bar floats over it. The
+    // bottom is cleared by `tabClearance`.
     <View style={s.screen}>
       <AmbientWarmth style={{ top: heroH, height: 620 }} />
-      <PlaceBar
-        slug={route.params.slug}
+      <CoverBar
+        bar={bar}
+        ids="detail"
         title={name.title}
         onBack={() => navigation.goBack()}
-        onSave={() => save(place)}
-        saveAnchor={saveAnchor}
+        backTestID="detail-back"
+        ownGlass
+        tools={<PlaceSave slug={route.params.slug} onSave={() => save(place)} saveAnchor={saveAnchor} glass={bar.glass} />}
       />
       <ScrollView
         testID={`detail-place-${place.slug}`}
         contentContainerStyle={{ paddingBottom: tabClearance }}
         showsVerticalScrollIndicator={false}
+        onScroll={bar.onScroll}
+        scrollEventThrottle={16}
         // For the sheet that follows a check-in, which is drawn in a
         // `Modal` but is this scroll view's descendant in React's tree
-        // (`CheckinPill`, in the score row) — and React Native's touch
-        // responders follow that tree, not the screen. A scroll view's
-        // default ('never') takes any tap made while the keyboard is up,
-        // puts the keyboard away, and drops the tap. So the first press
-        // on Done only lowered the keyboard and the sheet sat there until
-        // a second (owner's recording, 24 Nov 2026: keyboard down at
-        // 0:37.3, Done answering at 0:38.7). 'handled' lets a press that
-        // a button takes go to the button. The page has no field of its
-        // own, so nothing else here changes.
+        // (`CheckinPill`) — and React Native's touch responders follow
+        // that tree, not the screen. A scroll view's default ('never')
+        // takes any tap made while the keyboard is up, puts the keyboard
+        // away, and drops the tap. So the first press on Done only
+        // lowered the keyboard and the sheet sat there until a second
+        // (owner's recording, 24 Nov 2026: keyboard down at 0:37.3, Done
+        // answering at 0:38.7). 'handled' lets a press that a button
+        // takes go to the button. The page has no field of its own, so
+        // nothing else here changes.
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── hero carousel ──
-            `PhotoCarousel`'s paging, given the screen's width and the
-            height this screen decides, remounted when the desk changes the
-            cover under it so the strip starts again at the new first page.
-            The marks sit `MARK_INSET` in from the card's edge, see `attr`. */}
-        <View style={[s.heroWrap, { height: heroH }]}>
-          {photos.length > 0 ? (
-            <PhotoCarousel
-              pages={photos}
-              page={photoIndex}
-              onPage={setPhotoIndex}
-              width={heroW}
-              height={heroH}
-              scrollKey={pageKey}
-              countRight={MARK_INSET}
-              countBottom={15}
-              attrStyle={s.attr}
-              attributionOf={(ph) => ph.attribution_name}
-              renderPage={(ph, i, size) => (
-                <Image
-                  key={ph.photo_uri}
-                  source={{ uri: ph.photo_uri }}
-                  style={[s.hero, size]}
-                  contentFit="cover"
-                  transition={200}
-                  testID={i === 0 ? 'detail-photo' : undefined}
-                  accessibilityLabel={t(
-                    `Photo ${i + 1} of ${photos.length} of ${fullName}`,
-                    `Ảnh ${i + 1}/${photos.length} của ${fullName}`,
-                    `${fullName}の写真 ${i + 1}/${photos.length}`,
-                    `${fullName}的照片，第 ${i + 1} 张，共 ${photos.length} 张`, `${fullName}的照片，第 ${i + 1} 張，共 ${photos.length} 張`,
-                  )}
-                />
-              )}
-            >
-              {heroOverlays}
-            </PhotoCarousel>
-          ) : (
-            <>
-              <View style={[s.hero, s.heroFallback, { width: heroW, height: heroH }]}>
-                <Text style={{ fontSize: 64 }}>{place.emoji ?? '📍'}</Text>
-              </View>
-              {heroOverlays}
-            </>
-          )}
-        </View>
+        <PlaceHero
+          place={place} name={fullName} width={width} height={heroH}
+          page={photoIndex} onPage={setPhotoIndex} scrollKey={pageKey}
+        />
 
         <View style={s.body}>
-          {/* ── what it scored ──
-              The name is the bar's now (owner, 12 Nov 2026); what follows
-              the photograph is the score. One column, not two, from when
-              the name stood here. The rating used to sit in a badge beside
-              the title, which cost the name 109pt of the 386 it could have
-              had and made it wrap far more often than it needed to: 32% of
-              places on a 393pt phone, against 7% at full width. Measured
-              off the catalog, that is 167 places getting a whole line of
-              26pt back.
-              The rating loses nothing by moving. A score and a count are
-              one short line of text; a badge was a box drawn around them,
-              and the box was the part that was expensive. */}
+          {/* ── the head: the name, what it is, the one thing to do ──
+              On the page's sheet since 29 Nov 2026, in the order the
+              place's card has them under its photograph: the name, then
+              what kind of place. The name was the bar's from 12 Nov
+              (centred, 20pt, shrunk to fit) while the photograph was a
+              card under the bar; the photograph runs under the clock
+              now and the bar says the name only once the photograph has
+              gone (`CoverBar`). Two lines at most at the page's title
+              size: 7% of names wrapped at this width when the name last
+              stood here, and a name cut to one line is a place the
+              reader cannot tell from its neighbour.
+
+              The score is not here: it is on the photograph, where the
+              card has it (`PlaceHero`). */}
           {/* ── "City Crew pick", the first line under the photograph ──
               Over the name until the name moved into the bar; it stays the
               first thing read on the page, for the reasons below.
@@ -266,9 +189,8 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               state (`theme.ts`) and a place being featured is not
               something the reader did. The uppercase is a no-op on the
               Japanese, which has no case, so one style serves three.
-              Centred (owner, 15 Nov 2026): it is said of the whole place,
-              as the name in the bar above it is, and the bar's name is
-              centred. The name's qualifier sat under it until 28 Nov
+              Centred from 15 Nov 2026, under a centred name in the bar;
+              at the margin since 29 Nov, over a name that starts there. The name's qualifier sat under it until 28 Nov
               2026; see the note at `splitName` above. */}
           {place.is_featured ? (
             <View style={s.pick} testID="detail-pick">
@@ -276,10 +198,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               <Text style={s.pickText}>{t('City Crew pick', 'City Crew chọn', 'City Crew のおすすめ', 'City Crew 精选', 'City Crew 精選')}</Text>
             </View>
           ) : null}
-          <ScoreRow
-            place={place} name={fullName} cover={coverUri}
-            cityId={place.city_id ?? city?.id ?? null} askToSignIn={askToSignIn}
-          />
+          <Text style={s.name} numberOfLines={2} accessibilityRole="header" testID="detail-name">{name.title}</Text>
 
           {/* ── what the place is ──
               Every category, as the pill the feed's card wears — the card
@@ -303,6 +222,12 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               row's order. 14 under the meta row, the step the vibes kept
               from it. */}
           <KindPills kinds={kindOrder} style={s.kindRow} testID="detail-kinds" />
+
+          {/* The price, when it is shown, and Check in — `ScoreRow`. */}
+          <ScoreRow
+            place={place} name={fullName} cover={coverUri}
+            cityId={place.city_id ?? city?.id ?? null} askToSignIn={askToSignIn}
+          />
 
           <BlurbCard place={place} />
 
@@ -338,6 +263,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               to another tab (`nav.test`); there the name does not press. */}
           <GuestReviews
             slug={place.slug}
+            scored={place}
             onPerson={navigation.getState?.()?.routeNames?.includes('Person')
               ? (handle) => toPerson(navigation, handle)
               : undefined}

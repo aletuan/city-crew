@@ -45,6 +45,31 @@ describe('CoverBar', () => {
     expect(screen.getByTestId('person-bar-title').textContent).toBe('');
   });
 
+  // A place's photograph under the same bar (29 Nov 2026): nobody to
+  // wait for, so the tools are drawn at once; the name it is given once
+  // the photograph has gone, as the page's heading; its own test ids;
+  // and no pill behind tools that bring their own glass.
+  it('is a place’s bar when it is given a title: tools at once, the title for a name, ids of its own', () => {
+    const none = { ...bar(false), person: null };
+    const { rerender } = render(<CoverBar bar={none} ids="detail" title="Cộng Cà Phê" ownGlass tools={<Probe />} />);
+    expect(screen.getByTestId('detail-bar')).toBeTruthy();
+    expect(screen.getByTestId('probe')).toBeTruthy();
+    expect(screen.queryByTestId('detail-tools-glass')).toBeNull();
+    expect(screen.queryByTestId('detail-bar-title')).toBeNull();
+    rerender(<CoverBar bar={{ ...none, near: true }} ids="detail" title="Cộng Cà Phê" tools={<Probe />} />);
+    expect(screen.getByRole('heading').textContent).toBe('Cộng Cà Phê');
+    expect(screen.getByRole('heading')).toBe(screen.getByTestId('detail-bar-title'));
+    // Without `ownGlass` the tools stand on the bar's pill, as a person's do.
+    expect(screen.getByTestId('detail-tools-glass')).toBeTruthy();
+    expect(screen.queryByTestId('person-bar')).toBeNull();
+  });
+
+  // A person's name in the bar is not a second heading: the head has it.
+  it('leaves a person’s name in the bar as words, not a heading', () => {
+    render(<CoverBar bar={bar(true)} tools={null} />);
+    expect(screen.getByTestId('person-bar-title').getAttribute('role')).toBeNull();
+  });
+
   it('draws nothing where there is no cover', () => {
     render(<CoverBar bar={{ ...bar(false), bleed: false }} tools={<Probe />} />);
     expect(screen.queryByTestId('person-bar')).toBeNull();

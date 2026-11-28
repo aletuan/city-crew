@@ -13,7 +13,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '../uitest/render';
+import { act, render, screen, fireEvent } from '../uitest/render';
 
 const state = vi.hoisted(() => ({ credit: false }));
 vi.mock('../lib/useFlag', () => ({ useFlag: () => state.credit }));
@@ -136,6 +136,23 @@ describe('PhotoCarousel', () => {
     draw({ page: 7, pages: shots.slice(0, 2) });
     expect(screen.getByText('2 / 2')).toBeTruthy();
     expect(screen.getByText('Minh')).toBeTruthy();
+  });
+
+  // What the place's page drew for it until 29 Nov 2026, when that page
+  // took a test id and a height: a square when it is told no shape, and
+  // a count with no id when it has none itself.
+  it('is square when it is told no shape, and its count has no id when it has none', () => {
+    draw({ aspectRatio: undefined, testID: undefined, width: 300 });
+    expect(propsWhere((p) => p.testID === 'page-0').style).toEqual({ width: 300, aspectRatio: 1 });
+    expect(screen.getByText('1 / 3').parentElement!.getAttribute('data-testid')).toBeNull();
+  });
+
+  // The place's page: the count is the press that opens the photographs.
+  it('hands the count its way to open, and the name for it', () => {
+    const onOpen = vi.fn();
+    draw({ onOpen, openLabel: 'See the photos full screen' });
+    fireEvent.click(screen.getByRole('button', { name: 'See the photos full screen' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('draws nothing at all for no pages', () => {

@@ -3,6 +3,7 @@
 
 import { StyleSheet } from 'react-native';
 import { PAGE_COUNT_H } from '../../components/PageCount';
+import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { colors, display, font, radius, space, type } from '../../theme';
 
 /** The check-in sheet's history: five rows in view, the rest scroll.
@@ -12,18 +13,6 @@ import { colors, display, font, radius, space, type } from '../../theme';
 export const HISTORY_ROWS = 5;
 
 const HISTORY_ROW = 48;
-
-/**
- * How far the bookmark's box hangs past the right margin, so its ink ends
- * on the margin as back's starts on the left one (`BACK_HANG`). From the icon
- * font rasterised at the glyph's 20pt (12 Nov 2026): `bookmark` and
- * `bookmark-outline` both leave 3.75pt of their 20pt advance clear on
- * each side, so centred in a 44pt box the ink stops 15.75 short of it.
- * The glyph is 22 since the scale (`ICON`, 18 Nov 2026), back's size:
- * its clear side grows as its box's margin shrinks, 15.1 by the same
- * arithmetic, so the hang is a point generous and was left.
- */
-const SAVE_HANG = 16;
 
 /** The left column the glyphs sit in, and the inset every hairline and
  *  every continuation under a row lines up against. Glyph 18 (19 until the scale, `ICON`), air 15. */
@@ -105,40 +94,14 @@ export const PILL_HEIGHT = 36;
  *  (`radius.card`) leave room for. */
 export const MARK_INSET = 12;
 
-/**
- * How far a long name may shrink before it is cut: to 0.8 of the bar's
- * 20, which is 16 — the size of the text in the cards below. Smaller and
- * the place's own name would read as the smallest words on its page. At
- * 20 the bar holds about 30 characters on a 440pt phone, and at 16 about
- * 37; 90% of the catalog's names are 35 or shorter, before `splitName`
- * takes the branch off.
- */
-export const BAR_NAME_MIN_SCALE = 0.8;
-
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
 
-  // The bar: back, the name, the bookmark, on the page's own paper. 6 over
-  // the row, as `Screen`'s inline header has it; 12 under, the gap the
-  // mock-up leaves between the bar and the photograph.
-  bar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: space.page, paddingBottom: 12,
-  },
-  // `type.titleCompact`, the one size of a page reached from another
-  // (owner, 12 Nov 2026). It shipped at 19,
-  // the size at which the mock-up's own name set at its width there; at
-  // 20 "Lazyly Coffee & Quiet Eatery" is 272pt of the bar's 326.
-  barName: { flex: 1, textAlign: 'center', color: colors.text, ...type.titleCompact },
-  barControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  saveHang: { marginRight: -SAVE_HANG },
+  // The place's name, at the head of the page's sheet: the page's title
+  // size, two lines at most (`PlaceDetailScreen`). It was the bar's, at
+  // `titleCompact` and centred, until 29 Nov 2026.
+  name: { color: colors.text, ...type.titleDetail, lineHeight: 31 },
 
-  // A card under the bar, inside the page's margins, rounded all round at
-  // `radius.card` — the photograph as the mock-up drew it.
-  heroWrap: {
-    marginHorizontal: space.page, borderRadius: radius.card,
-    overflow: 'hidden', backgroundColor: colors.surfaceGlass,
-  },
   // Height comes from the call site — it is the safe-area inset plus the
   // frame, and only the screen knows the inset.
   hero: { backgroundColor: colors.surfaceGlass },
@@ -161,36 +124,15 @@ export const s = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3,
   },
 
-  // 4, so the score's line (8 down) starts 12 under the photograph, the
-  // gap the mock-up leaves there.
+  // 4 under the sheet's edge: with the sheet's own 18 the name starts 22
+  // under the photograph's visible foot, the page's margin.
   body: { paddingHorizontal: space.page, paddingTop: 4 },
-  // ── the rating, as a line rather than a badge ──
-  //
-  // `center`, not a baseline: the star is the tallest thing here and the
-  // eye reads it against the number, not against the number's feet.
-  //
-  // 8 above: the score is a different fact from the pick mark over it
-  // and takes the gap that says so.
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // The rating's line, with check-in pinned to its right. Centred on the
-  // pill: the line is one 24pt row of text beside a 44pt control, and a
-  // top-aligned score sat 10pt high of the pill's word.
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, minHeight: 24 },
-  // 12, the head's own step — photograph, score, kinds — as the score is
-  // 12 under the photograph; the cards below keep `cardGap` between them.
-  kindRow: { marginTop: 12 },
-  metaFacts: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },
+  // The price's line, when it is shown: 12 under the kinds.
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12, minHeight: 24 },
+  // 10 under the name: the kinds say what the name is, and stand nearer
+  // to it than to the button under them (16).
+  kindRow: { marginTop: 10 },
   priceLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // The score keeps the size and weight it wore inside the badge. It was
-  // never the type that made the badge expensive.
-  ratingValue: { color: colors.text, fontSize: 18, fontWeight: font.bold },
-  // The count was 12 in the badge, where it had a box to belong to and
-  // two lines of its own. On an open line that reads as fine print, so it
-  // comes up to `type.meta` — the size every other secondary fact on this
-  // screen already uses.
-  ratingDot: { color: colors.textTertiary, fontSize: 15, fontWeight: font.regular },
-  ratingCount: { color: colors.textSecondary, ...type.meta },
-
   // Its own column, so a score and a price that wrap do not push it.
   checkinSlot: { flexShrink: 0, marginLeft: 12 },
   // The category chip's box — padding, radius, gap — with the fill taken
@@ -214,6 +156,14 @@ export const s = StyleSheet.create({
   // banner's ground). Coral now means "do this", green "you did".
   // `okInk` on it: 5.1:1 on paper, 7.2:1 on charcoal.
   checkinOn: { backgroundColor: colors.okSoft, borderColor: 'transparent' },
+  // The page's one button — see `wide` on `CheckinPill`. Its own line,
+  // 16 under the kinds; the secondary control's 44, so no slop.
+  checkinWide: { alignSelf: 'stretch', marginTop: 16 },
+  checkinFilled: {
+    justifyContent: 'center', minHeight: SECONDARY_CONTROL_H,
+    backgroundColor: colors.accentFill, borderColor: 'transparent',
+  },
+  checkinFilledText: { color: colors.accentInk, fontSize: 16 },
   checkinOnText: { color: colors.okInk },
   // The two words stacked; see "one width in both states" at the pill.
   checkinWords: { alignItems: 'center' },
@@ -276,7 +226,7 @@ export const s = StyleSheet.create({
   // An eyebrow: 6 above the name, which is the gap a kicker keeps from
   // its headline at this size. Spaced caps at 12 — the label's own size
   // from the heading row — so it reads as a mark, not a second title.
-  pick: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 8, marginBottom: 6 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 },
   pickText: { color: colors.accent, fontSize: 12, fontWeight: font.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
 
   // The credit's line: 4 more than the body's 2-pt gap, so 6 between the
