@@ -60,6 +60,15 @@ thì đánh dấu bước đó ở đây, trong cùng PR.
    hồ. Trang nổi lên trên chân ảnh như một tấm sheet: đè 18pt, bo 22pt hai
    góc trên.
 
+   **Bốn con số xuống lại trang** (chủ dự án, 29/11/2026): tên, @handle và
+   bio vẫn trên ảnh; hàng số đứng trên nền trang ngay dưới ảnh, mực của
+   trang, trên vạch kẻ, phía trên thẻ lời mời. Lý do: ảnh bìa do chủ trang
+   chọn nên chữ nhỏ trên ảnh đọc được hay không là tuỳ ảnh, và bốn con số
+   là bốn cửa. Ảnh giữ 272pt; cái giá là thẻ đầu tiên ở trang của mình
+   thấp hơn khoảng 50pt (ước lượng từ ảnh chụp, chưa đo trên máy). Đã cân
+   nhắc và bỏ: hạ ảnh 40pt, và icon trên mỗi con số. Trang của người khác
+   không đổi.
+
    Sửa sau video quay máy thật của chủ dự án (28/11/2026, bản 232pt):
    - **232 → 272.** Ở 232 thanh công cụ kết thúc ở 109pt và ảnh đại diện
      bắt đầu ở 107pt: không còn điểm ảnh nào trống, ảnh bìa đọc như nền
