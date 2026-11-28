@@ -30,12 +30,26 @@ import { useCheckIn } from './useCheckIn';
 /** The 8 between the drawn pill and a 44pt target, half above, half below. */
 const PILL_SLOP = { top: (44 - PILL_HEIGHT) / 2, bottom: (44 - PILL_HEIGHT) / 2, left: 0, right: 0 };
 
-export function CheckinPill({ place, name, cover, cityId, askToSignIn }: {
+export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = false }: {
   place: Place;
   name: string;
   cover: string | null;
   cityId: string | null;
   askToSignIn: (why: 'checkin') => void;
+  /**
+   * The page's one button, the width of the page (owner, 29 Nov 2026):
+   * filled at rest, 44 tall, under the name and the kinds.
+   *
+   * At rest it was an outline at the end of the score's line — "not the
+   * tinted fill the mock-up wore: the accent as a surface is for state".
+   * That was argued for a pill among facts, which had to say "press me"
+   * without out-shouting them. It is alone on its own line now, the
+   * score is on the photograph and the bookmark with it, and an outline
+   * the width of the page reads as an empty field; the one thing this
+   * page asks for wears the app's fill for an ask (`accentFill` under
+   * `accentInk`). Worn is unchanged: green, a state.
+   */
+  wide?: boolean;
 }) {
   const { t, lang } = useI18n();
   // The door before the room: see `place_checkin` in `lib/flags`. For
@@ -164,8 +178,8 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn }: {
           accessibilityLabel={worn
             ? t('Visited — options', 'Đã qua — tuỳ chọn', '訪問済み — オプション', '已打卡 — 选项', '已打卡 — 選項')
             : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
-          style={s.checkinSlot}
-          hitSlop={PILL_SLOP}
+          style={wide ? s.checkinWide : s.checkinSlot}
+          hitSlop={wide ? undefined : PILL_SLOP}
           // ── worn ──
           // Filled once a visit is written, bare outline until then.
           // It was `accentSoft` first, and on the phone a 10% tint
@@ -186,10 +200,10 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn }: {
           // The rest label is a verb because a button is one: "Check
           // in", not the noun. Vietnamese has no such split and keeps
           // "Check-in".
-          contentStyle={[s.checkin, worn && s.checkinOn]}
+          contentStyle={[s.checkin, wide && s.checkinFilled, worn && s.checkinOn]}
           testID={worn ? 'detail-checked-in' : 'detail-checkin'}
         >
-          <Glyph name={worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={worn ? colors.okInk : colors.accent} />
+          <Glyph name={worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={worn ? colors.okInk : wide ? colors.accentInk : colors.accent} />
           {/* ── one width in both states ──
               The pill was as wide as its word, and the two words
               are not the same length: "Check-in" and "Đã qua" are
@@ -208,7 +222,7 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn }: {
               right in all three languages and at every Dynamic
               Type step, because it is the other word itself. */}
           <View style={s.checkinWords}>
-            <Text style={[s.goText, worn && s.checkinOnText]}>
+            <Text style={[s.goText, wide && s.checkinFilledText, worn && s.checkinOnText]}>
               {worn ? t('Visited', 'Đã qua', '訪問済み', '已打卡', '已打卡') : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
             </Text>
             <Text

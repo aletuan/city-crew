@@ -154,37 +154,46 @@ export function scrimOver(coverH: number, barFoot: number, headTop: number | nul
   return { top, at };
 }
 
-export function CoverBar({ bar, onBack, backTestID, tools }: {
+export function CoverBar({ bar, onBack, backTestID, tools, title: named, ids = 'person', ownGlass = false }: {
   bar: ReturnType<typeof usePastCover>;
   /** Somebody else's page, opened from somewhere: the way back. */
   onBack?: () => void;
   backTestID?: string;
   tools: React.ReactNode;
+  /** The bar over a cover that is not a person's (a place's photograph,
+   *  29 Nov 2026): what it says once the cover has gone, in place of the
+   *  person's name. Given, the tools are drawn with nobody to wait for. */
+  title?: string;
+  /** The prefix of the bar's test ids. */
+  ids?: string;
+  /** The tools bring their own glass: no pill is drawn behind them. */
+  ownGlass?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   if (!bar.bleed) return null;
   // The name as the head shows it: given, or the handle. None while the
   // profile is on its way: the bar is the way back and nothing else.
-  const title = bar.person ? bar.person.full_name || atHandle(bar.person.handle) : '';
+  const title = named ?? (bar.person ? bar.person.full_name || atHandle(bar.person.handle) : '');
+  const withTools = !!bar.person || named !== undefined;
   return (
-    <View style={[s.bar, { paddingTop: insets.top }]} pointerEvents="box-none" testID="person-bar">
-      <Animated.View style={[StyleSheet.absoluteFill, s.ground, { opacity: bar.ground }]} pointerEvents="none" testID="person-bar-ground" />
+    <View style={[s.bar, { paddingTop: insets.top }]} pointerEvents="box-none" testID={`${ids}-bar`}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.ground, { opacity: bar.ground }]} pointerEvents="none" testID={`${ids}-bar-ground`} />
       <BarInk.Provider value={bar.past ? null : onPhoto.text}>
         <View style={s.row} pointerEvents="box-none">
           {onBack ? (
             <View style={s.backBox}>
-              <Animated.View style={[s.disc, { opacity: bar.glass }]} pointerEvents="none" testID="person-back-glass" />
+              <Animated.View style={[s.disc, { opacity: bar.glass }]} pointerEvents="none" testID={`${ids}-back-glass`} />
               <RoundIconButton icon="chevron-back" size={ICON.nav} bare onPress={onBack} label={t('Back', 'Quay lại', '戻る', '返回', '返回')} testID={backTestID} />
             </View>
           ) : null}
           {bar.near
-            ? <Animated.Text style={[s.title, { opacity: bar.ground }]} numberOfLines={1} testID="person-bar-title">{title}</Animated.Text>
+            ? <Animated.Text style={[s.title, { opacity: bar.ground }]} numberOfLines={1} accessibilityRole={named !== undefined ? 'header' : undefined} testID={`${ids}-bar-title`}>{title}</Animated.Text>
             : <View style={s.gap} />}
           <View>
             {/* The tools are the person's: none while there is nobody yet. */}
-            {bar.person ? <Animated.View style={[s.pill, { opacity: bar.glass }]} pointerEvents="none" testID="person-tools-glass" /> : null}
-            {bar.person ? tools : null}
+            {withTools && !ownGlass ? <Animated.View style={[s.pill, { opacity: bar.glass }]} pointerEvents="none" testID={`${ids}-tools-glass`} /> : null}
+            {withTools ? tools : null}
           </View>
         </View>
       </BarInk.Provider>

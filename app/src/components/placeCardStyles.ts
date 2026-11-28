@@ -218,19 +218,8 @@ export const s = StyleSheet.create({
   // The distance, in the district's grey and the hour's weight — the meta
   // row's note says why it is weight and not a second colour.
   far: { fontWeight: font.semibold },
-  // The rating supplies its own ground, like the bookmark: a photograph
-  // can be any brightness, and a score has to be legible over all of them.
-  ratingSlot: {
-    position: 'absolute', left: 10, bottom: 10,
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 5,
-    backgroundColor: 'rgba(10,11,10,0.58)',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: onPhoto.line,
-  },
-  // Three weights: the gold mark, the number, the count in parentheses.
-  star: { color: onPhoto.star, fontSize: 13 },
-  ratingValue: { color: onPhoto.text, fontSize: 15, fontWeight: font.semibold },
-  ratingCount: { color: onPhoto.textSecondary, fontSize: 13, fontWeight: font.regular },
+  // The rating on the photograph is `RatingPill`, shared with the place
+  // page.
   status: { marginTop: 8 },
 
   // The pill itself is `KindPill`, shared with the place page and a

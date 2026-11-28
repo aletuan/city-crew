@@ -22,7 +22,7 @@ import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within }
 import { pinImage } from '../components/mapPins';
 import type { Place } from '../lib/data';
 import type { Nav, RootRoute } from '../nav';
-import { colors, radius, space } from '../theme';
+import { colors, onPhoto, photoSheet, space } from '../theme';
 import { CATEGORIES } from '../lib/categories';
 import { clockOf } from '../lib/format';
 
@@ -195,6 +195,7 @@ vi.mock('../components/MiniMap', async () => {
 });
 
 import PlaceDetailScreen from './PlaceDetailScreen';
+import { heroHeight } from './placeDetail/Hero';
 
 const openURL = vi.spyOn(Linking, 'openURL').mockImplementation(async () => {});
 const shareSpy = vi.spyOn(Share, 'share').mockImplementation(async () => ({ action: 'sharedAction', activityType: undefined }));
@@ -405,13 +406,16 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(screen.queryByText('Hai Ba Trung')).toBeNull();
   });
 
-  // Centred under the photograph, as the name is in the bar (owner, 15
-  // Nov 2026), and alone there now.
-  it('centres the pick mark', () => {
+  // Over the name on the sheet and at its left edge, as the name is (29
+  // Nov 2026). Centred under the photograph while the name was the
+  // bar's, centred.
+  it('stands the pick mark over the name, at its left edge', () => {
     show(place({ name_en: 'Jumarc - Korean Modern Bar Kitchen', is_featured: true }));
     const pick = screen.getByTestId('detail-pick');
-    expect(viewStyleOf(pick)?.justifyContent).toBe('center');
+    expect(viewStyleOf(pick)?.justifyContent).toBeUndefined();
     expect(viewStyleOf(pick)?.marginBottom).toBe(6);
+    expect(docOrder('detail-pick')).toBeLessThan(docOrder('detail-name'));
+    expect(pick.parentElement).toBe(screen.getByTestId('detail-name').parentElement);
   });
 
   // A branch named for its street is still said once, by the address.
@@ -425,7 +429,7 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
   it('prints the rating and the review count, compacted', () => {
     show();
     expect(screen.getByText('4.6')).toBeTruthy();
-    expect(screen.getByText('1.2k on Google')).toBeTruthy();
+    expect(screen.getByText('(1.2k)')).toBeTruthy();
   });
 
   it('shows the rating without a count when nobody is counted', () => {
@@ -441,30 +445,30 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(document.querySelector('[data-icon="star"]')).toBeNull();
   });
 
-  // ── the rating is a line under the name, not a badge beside it ──
+  // ── the rating is on the photograph, in the pill the card wears ──
   //
-  // Both halves of this matter and neither is enough alone. Under the old
-  // markup the rating was also "present" and also "after the name" in
-  // document order — it was a sibling of the column the name lived in, one
-  // level up. Asserting the shared parent is what distinguishes a line
-  // below the title from a box next to it, and the shared parent is the
-  // whole point: it is what gives the name the full width of the card.
-  // Since 12 Nov 2026 the name is the bar's, so the column under the
-  // photograph opens with the score; the score's line still spans it.
-  it('puts the rating in the page’s column, under the name in the bar', () => {
+  // A line of type under the name until 29 Nov 2026: a star, the score,
+  // "1.2k on Google". The owner wanted the place to say its score the
+  // way its card does, and found the words heavy at the head of a page.
+  // So: inside the hero, at the bottom left over the sheet, and no
+  // longer in the column under the name — which is what made it a line.
+  it('puts the rating on the photograph, at its bottom left, clear of the sheet', () => {
+    state.checkin = true;
     show();
-    const name = screen.getByTestId('detail-name');
     const rating = screen.getByTestId('detail-rating');
-    const line = screen.getByTestId('detail-meta');
-    expect(line.contains(rating)).toBe(true);
-    expect(line.parentElement!.contains(name)).toBe(false);
-    expect(name.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('detail-hero').contains(rating)).toBe(true);
+    expect(screen.getByTestId('detail-meta').contains(rating)).toBe(false);
+    expect(docOrder('detail-rating')).toBeLessThan(docOrder('detail-name'));
+    const at = getComputedStyle(rating);
+    expect([at.position, at.left, at.bottom]).toEqual(['absolute', `${space.page}px`, `${photoSheet.rise + 12}px`]);
+    // A fact, not a control: a press on it is the photograph's.
+    expect(propsWhere((p) => p.testID === 'detail-rating' && 'pointerEvents' in p).pointerEvents).toBe('none');
   });
 
-  it('reads the score and the count on one line, separated by a dot', () => {
+  it('reads the mark, the score and the count as the card does, with no word for whose', () => {
     show();
-    const rating = screen.getByTestId('detail-rating');
-    expect(rating.textContent).toBe('4.6\u00b71.2k on Google');
+    expect(screen.getByTestId('detail-rating').textContent).toBe('★4.6(1.2k)');
+    expect(screen.queryByText(/on Google/)).toBeNull();
   });
 
   // One decimal always, and the reader's decimal mark (28 Nov 2026).
@@ -472,8 +476,9 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     state.lang = 'vi';
     show(place({ rating: 5, rating_count: 18162 }));
     const rating = screen.getByTestId('detail-rating');
-    expect(rating.textContent).toBe('5,0\u00b718,2k trên Google');
-    expect(rating.getAttribute('aria-label')).toBe('5,0 \u2014 18,2k trên Google');
+    expect(rating.textContent).toBe('★5,0(18,2k)');
+    // The words the pill does not print are still said.
+    expect(rating.getAttribute('aria-label')).toBe('5,0 — 18,2k trên Google');
   });
 
   it('speaks a score with no count as the score alone, in the same form', () => {
@@ -558,12 +563,13 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(spies.addCheckin).not.toHaveBeenCalled();
   });
 
-  it('hangs a bordered Check-in pill at the right of the score once the switch is on', () => {
+  // The page's one button (owner, 29 Nov 2026). It was a bordered pill
+  // at the right end of the score's line; the score is on the
+  // photograph and the bookmark with it, so the button has a line of
+  // its own, the page's width, and wears the fill an ask wears.
+  it('draws Check in as the page’s one button, filled and the width of the page, once the switch is on', () => {
     state.checkin = true;
     state.uid = 'u1';
-    // No map, so Directions is drawn as its pill and not as the disc
-    // over the tiles — the pill is what Check-in is measured against.
-    mapStub.canDraw = false;
     show();
     const pill = screen.getByTestId('detail-checkin');
     // A verb, because a button is one; the hyphenated noun was the label
@@ -571,33 +577,26 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(pill.getAttribute('aria-label')).toBe('Check in');
     expect(pill.getAttribute('role')).toBe('button');
     // A ringed tick, hollow: not a pin, which the address row and the
-    // map tab already wear on this screen.
-    expect(pill.querySelector('[data-icon="checkmark-circle-outline"]')!.getAttribute('data-color')).toBe(colors.accent);
+    // map tab already wear on this screen. In the fill's ink.
+    expect(pill.querySelector('[data-icon="checkmark-circle-outline"]')!.getAttribute('data-color')).toBe(colors.accentInk);
     expect(pill.querySelector('[data-icon="location"]')).toBeNull();
-    expect(within(pill).getByText('Check in')).toBeTruthy();
-    // A bordered button: bare outline is the filter row's own word for
-    // "press me"; the accent at hairline strength is whose word it is.
+    expect(getComputedStyle(within(pill).getByText('Check in')).color).toBe(rgb(String(colors.accentInk)));
     // `firstElementChild` is the inner view `PressableScale` styles.
     const inner = getComputedStyle(pill.firstElementChild!);
-    // jsdom resolves the longhands react-native-web writes, not the
-    // shorthand; the fill reads as the base class's transparent black.
-    expect(inner.borderTopColor).toBe('rgba(255, 111, 91, 0.28)');
-    expect(inner.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    // 36 drawn, and 4 of slop above and below make it a 44pt target
-    // (27 Nov 2026: 44 drawn set the score line's height alone).
-    expect(inner.minHeight).toBe('36px');
-    const slop = propsWhere((p) => p.testID === 'detail-checkin').hitSlop as unknown as { top: number; bottom: number };
-    expect(36 + slop.top + slop.bottom).toBe(44);
-    // On the score's line, at its right end, not beside the name: the
-    // name keeps the column's whole width.
+    expect(inner.backgroundColor).toBe(rgb(String(colors.accentFill)));
+    expect(inner.justifyContent).toBe('center');
+    // 44 drawn: a thumb's own, so no slop is lent to it.
+    expect(inner.minHeight).toBe('44px');
+    const props = propsWhere((p) => p.testID === 'detail-checkin');
+    expect(props.hitSlop).toBeUndefined();
+    // The width of the column, under the name and the kinds.
+    const slot = StyleSheet.flatten(props.style as StyleProp<ViewStyle>) ?? {};
+    expect([slot.alignSelf, slot.marginTop, slot.marginLeft]).toEqual(['stretch', 16, undefined]);
     const row = screen.getByTestId('detail-meta');
     expect(pill.parentElement).toBe(row);
-    expect(row.lastElementChild).toBe(pill);
-    expect(row.firstElementChild!.contains(screen.getByTestId('detail-rating'))).toBe(true);
-    expect(getComputedStyle(row).flexDirection).toBe('row');
-    expect(getComputedStyle(row).alignItems).toBe('center');
-    expect(getComputedStyle(row.firstElementChild!).flexGrow).toBe('1');
-    expect(screen.getByTestId('detail-name').parentElement!.contains(pill)).toBe(false);
+    expect(getComputedStyle(row).flexDirection).not.toBe('row');
+    expect(row.parentElement).toBe(screen.getByTestId('detail-name').parentElement);
+    expect(docOrder('detail-kinds')).toBeLessThan(docOrder('detail-checkin'));
   });
 
   // A place with no score still has a visit to record: the line stands
@@ -629,6 +628,23 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     await waitFor(() => expect(spies.reloadCheckins).toHaveBeenCalledTimes(1));
     expect(spies.note).toHaveBeenCalledTimes(noted);
     expect(alert).not.toHaveBeenCalled();
+  });
+
+  // The visit's city is the place's; a row with none takes the city the
+  // reader is browsing, and no city at all is still a visit.
+  it('files a visit to a place with no city under the city in hand, or under none', async () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    state.city = { id: 'melbourne', tz: 'Australia/Melbourne' };
+    show(place({ city_id: null }));
+    fireEvent.click(screen.getByTestId('detail-checkin'));
+    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledWith({ ownerId: 'u1', placeSlug: 'cong-caphe', cityId: 'melbourne' }));
+    cleanup();
+    spies.addCheckin.mockClear();
+    state.city = null;
+    show(place({ city_id: null }));
+    fireEvent.click(screen.getByTestId('detail-checkin'));
+    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledWith({ ownerId: 'u1', placeSlug: 'cong-caphe', cityId: null }));
   });
 
   // A visit is to a day (owner, 27 Nov 2026): the pill is worn the day
@@ -1124,13 +1140,62 @@ describe('PlaceDetailScreen — hero', () => {
 
   it('names each photo, and where it sits in the set, for VoiceOver', () => {
     show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 }), photo('c.jpg', { sort_order: 2 })] }));
+    // On the press around each picture, since the picture is one.
     const labels = ['a.jpg', 'b.jpg', 'c.jpg'].map((uri) =>
-      propsWhere((p) => (p.source as { uri?: string } | undefined)?.uri === uri).accessibilityLabel);
+      document.querySelector(`img[src="${uri}"]`)!.closest('[aria-label]')!.getAttribute('aria-label'));
     expect(labels).toEqual([
       'Photo 1 of 3 of Cộng Cà Phê - Old Quarter',
       'Photo 2 of 3 of Cộng Cà Phê - Old Quarter',
       'Photo 3 of 3 of Cộng Cà Phê - Old Quarter',
     ]);
+  });
+
+  // ── the photographs open to the whole screen ──
+  //
+  // From the picture and from the count, which leads with the mark for
+  // it: a press on a photograph is found by nobody who was not told
+  // (owner, 29 Nov 2026).
+  it('opens the photograph on screen to the whole screen from the picture, and shuts', () => {
+    show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 }), photo('c.jpg', { sort_order: 2 })] }));
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    swipeTo(1);
+    fireEvent.click(document.querySelector('img[src="b.jpg"]')!.closest('[aria-label]')!);
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('2/3');
+    fireEvent.click(screen.getByTestId('photo-viewer-close'));
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    // The strip is where it was left.
+    expect(heroPage().page).toBe(1);
+  });
+
+  it('opens them from the count too, which says so with a mark and a name', () => {
+    show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 })] }));
+    const count = screen.getByRole('button', { name: 'See the photos full screen' });
+    expect(count.textContent).toBe('1 / 2');
+    expect(count.querySelector('[data-icon="expand-outline"]')).toBeTruthy();
+    fireEvent.click(count);
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/2');
+  });
+
+  // One photograph has nowhere to swipe to and is still a picture to
+  // open: the mark alone.
+  it('keeps the mark for a single photograph, without a count', () => {
+    show(place({ place_photos: [photo('a.jpg')] }));
+    const count = screen.getByRole('button', { name: 'See the photos full screen' });
+    expect(count.textContent).toBe('');
+    fireEvent.click(count);
+    expect(screen.getByTestId('photo-viewer')).toBeTruthy();
+  });
+
+  // The credit goes wherever the picture does.
+  it('credits the photographer on the whole screen as well, photograph by photograph', () => {
+    state.credit = true;
+    show(place({ place_photos: [photo('a.jpg', { attribution_name: 'Linh' }), photo('b.jpg', { sort_order: 1 })] }));
+    fireEvent.click(document.querySelector('img[src="a.jpg"]')!.closest('[aria-label]')!);
+    expect(screen.getByTestId('photo-viewer-credit').textContent).toBe('Linh');
+    const pager = propsWhere((p) => p.testID === 'photo-viewer-pager');
+    act(() => { (pager.onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { x: WIDTH } } }); });
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('2/2');
+    expect(screen.queryByTestId('photo-viewer-credit')).toBeNull();
   });
 
   it('moves the count as the carousel is swiped', () => {
@@ -1241,9 +1306,10 @@ describe('PlaceDetailScreen — hero', () => {
       ],
     }));
     const credit = screen.getByText('Linh');
-    // Above the count and flush to its right edge, clear of the kinds in
-    // the left corner: 15 (the count's bottom) + 28 (its height) + 6.
-    expect(getComputedStyle(credit).bottom).toBe('49px');
+    // Above the count and flush to its right edge: 30 (the count's
+    // bottom, 12 over the sheet's 18) + 28 (its height) + 6.
+    expect(getComputedStyle(credit).bottom).toBe('64px');
+    expect(getComputedStyle(credit).right).toBe(`${space.page}px`);
     expect(getComputedStyle(credit).textAlign).toBe('right');
     swipeTo(1);
     expect(screen.getByText('Minh')).toBeTruthy();
@@ -1256,73 +1322,108 @@ describe('PlaceDetailScreen — hero', () => {
   });
 });
 
-// The owner's mock-up (12 Nov 2026): a bar on the paper with back, the
-// name and the bookmark, both controls bare, over the photograph as a card.
+// The photograph to the screen's edges and under the clock, as a person's
+// cover is, with `person/Bar`'s bar over it (owner, 29 Nov 2026): the way
+// back and the bookmark each in a disc of glass, and the place's name in
+// the bar only once the photograph has gone under it. Until then it was
+// the owner's mock-up of 12 Nov: a bar on the paper with back, the name
+// centred and the bookmark, over the photograph as a 5:8 card.
 describe('PlaceDetailScreen — the bar', () => {
   const flat = (v: unknown) => StyleSheet.flatten(v as StyleProp<ViewStyle>) ?? {};
+  /** The page carried up by `y`, as the scroll view reports it. */
+  const scrollTo = (y: number) => {
+    const page = propsWhere((p) => typeof p.onScroll === 'function' && p.scrollEventThrottle === 16 && p.horizontal !== true);
+    act(() => { (page.onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { y } } }); });
+  };
+  const inkOf = (icon: string) => document.querySelector(`[data-icon="${icon}"]`)!.getAttribute('data-color');
 
-  it('holds back, the name and the bookmark in one row, in that order', () => {
+  it('holds back and the bookmark in one row over the photograph, and the name on the sheet under it', () => {
     show(place({ place_photos: [photo('a.jpg', { is_cover: true })] }));
+    const bar = screen.getByTestId('detail-bar');
     const back = screen.getByTestId('detail-back');
-    const name = screen.getByTestId('detail-name');
     const save = screen.getByTestId('detail-save');
-    const row = name.parentElement!;
-    expect(row.contains(back) && row.contains(save)).toBe(true);
-    expect(getComputedStyle(row).flexDirection).toBe('row');
-    expect(back.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(name.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // On the paper, not on the photograph: the card comes after the bar.
+    const name = screen.getByTestId('detail-name');
+    expect(bar.contains(back) && bar.contains(save)).toBe(true);
+    expect(back.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(getComputedStyle(bar).position).toBe('absolute');
+    // The name is the page's, after the photograph; the bar says
+    // nothing while the photograph is under it.
+    expect(bar.contains(name)).toBe(false);
+    expect(screen.queryByTestId('detail-bar-title')).toBeNull();
     const img = document.querySelector('img[src="a.jpg"]')!;
-    expect(img).toBeTruthy();
-    expect(row.contains(img)).toBe(false);
-    expect(row.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.contains(img)).toBe(false);
+    expect(img.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('draws both controls bare and hangs them to the margins', () => {
+  it('draws both controls in a disc of glass, in the photograph’s ink', () => {
     show();
-    const back = propsWhere((p) => p.accessibilityLabel === 'Back' && 'contentStyle' in p);
-    const save = propsWhere((p) => p.accessibilityLabel === 'Save to a collection' && 'contentStyle' in p);
-    for (const c of [back, save]) {
-      const face = flat(c.contentStyle);
-      expect([face.width, face.height]).toEqual([44, 44]);
-      expect(face.backgroundColor ?? 'transparent').toBe('transparent');
-      expect(c.hitSlop).toBeUndefined();
+    for (const id of ['detail-back-glass', 'detail-save-glass']) {
+      const disc = getComputedStyle(screen.getByTestId(id));
+      expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['36px', '36px', '18px']);
+      expect(disc.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     }
-    expect(flat(back.style).marginLeft).toBe(-18);
-    expect(flat(save.style).marginRight).toBe(-16);
+    // One glass for the bookmark, its own: no pill behind the tools.
+    expect(screen.queryByTestId('detail-tools-glass')).toBeNull();
+    const save = propsWhere((p) => p.accessibilityLabel === 'Save to a collection' && 'contentStyle' in p);
+    const face = flat(save.contentStyle);
+    expect([face.width, face.height]).toEqual([44, 44]);
     const size = (icon: string) => document.querySelector(`[data-icon="${icon}"]`)!.getAttribute('data-size');
     expect([size('chevron-back'), size('bookmark-outline')]).toEqual(['22', '22']);
+    expect([inkOf('chevron-back'), inkOf('bookmark-outline')]).toEqual([onPhoto.text, onPhoto.text]);
   });
 
-  it('centres the brand on one line, shrinking a little before it cuts', () => {
+  it('writes the brand on the sheet, on two lines at most, as the page’s heading', () => {
     show(place({ name_en: 'Cộng Cà Phê - Old Quarter' }));
     const name = screen.getByTestId('detail-name');
     expect(name.textContent).toBe('Cộng Cà Phê');
     const props = propsWhere((p) => p.testID === 'detail-name');
     const text = flat(props.style) as TextStyle;
-    expect(text.textAlign).toBe('center');
-    expect(text.fontSize).toBe(20);
-    expect(props.numberOfLines).toBe(1);
-    expect(props.adjustsFontSizeToFit).toBe(true);
-    expect(props.minimumFontScale).toBe(0.8);
+    expect(text.textAlign).toBeUndefined();
+    expect(text.fontSize).toBe(26);
+    expect(props.numberOfLines).toBe(2);
     expect(props.accessibilityRole).toBe('header');
   });
 
-  // The mock-up's card: 400 x 252 on a 440pt phone, 5:8, inside the
-  // page's margins and rounded all round; its marks 12 in from its edge.
-  it('draws the photographs as a card inside the margins, at 5:8', () => {
+  // 400 x 800 here: the bar's foot meets the photograph's at 400 - 50.
+  it('names the place in the bar once the photograph has gone under it, in the page’s ink', () => {
+    show(place({ name_en: 'Cộng Cà Phê - Old Quarter' }));
+    scrollTo(349);
+    expect(inkOf('chevron-back')).toBe(onPhoto.text);
+    scrollTo(350);
+    expect(screen.getByTestId('detail-bar-title').textContent).toBe('Cộng Cà Phê');
+    expect(propsWhere((p) => p.testID === 'detail-bar-title').accessibilityRole).toBe('header');
+    expect([inkOf('chevron-back'), inkOf('bookmark-outline')]).toEqual([String(colors.text), String(colors.text)]);
+    scrollTo(0);
+    expect(screen.queryByTestId('detail-bar-title')).toBeNull();
+    expect(inkOf('bookmark-outline')).toBe(onPhoto.text);
+  });
+
+  // A square on a phone; `heroHeight` holds it to 58% of a window
+  // squarer than one.
+  it('draws the photographs as a square to the screen’s edges, ending on the sheet', () => {
     show(place({ place_photos: [photo('a.jpg', { is_cover: true }), photo('b.jpg', { sort_order: 1 })] }));
     const strip = propsWhere((p) => typeof p.countRight === 'number' && typeof p.renderPage === 'function');
-    const w = WIDTH - 2 * space.page;
-    expect(strip.width).toBe(w);
-    expect(strip.height).toBe(Math.round(w * 5 / 8));
-    expect(strip.countRight).toBe(12);
-    const wrap = flat(propsWhere((p) => {
-      const st = flat(p.style);
-      return st.overflow === 'hidden' && st.height === Math.round(w * 5 / 8);
-    }).style);
-    expect(wrap.marginHorizontal).toBe(space.page);
-    expect(wrap.borderRadius).toBe(radius.card);
+    expect([strip.width, strip.height]).toEqual([WIDTH, WIDTH]);
+    expect([strip.countRight, strip.countBottom]).toEqual([space.page, photoSheet.rise + 12]);
+    const hero = getComputedStyle(screen.getByTestId('detail-hero'));
+    expect([hero.height, hero.marginLeft]).toEqual([`${WIDTH}px`, '0px']);
+    const sheet = getComputedStyle(screen.getByTestId('detail-sheet'));
+    expect([sheet.position, sheet.bottom, sheet.height]).toEqual(['absolute', '0px', `${photoSheet.rise}px`]);
+    expect([sheet.borderTopLeftRadius, sheet.borderTopRightRadius, sheet.borderBottomLeftRadius])
+      .toEqual([`${photoSheet.round}px`, `${photoSheet.round}px`, '']);
+    expect(sheet.backgroundColor).toBe(rgb(String(colors.bg)));
+    expect(heroHeight(400, 800)).toBe(400);
+    expect(heroHeight(1024, 768)).toBe(445);
+  });
+
+  // The same dark, sheet and scrim with no photograph: the clock and the
+  // discs are light over it either way.
+  it('keeps the hero’s ground and sheet for a place with no photograph', () => {
+    show(place({ place_photos: [] }));
+    expect(screen.getByTestId('detail-no-photo')).toBeTruthy();
+    expect(screen.getByTestId('detail-sheet')).toBeTruthy();
+    expect(screen.getByTestId('detail-hero-scrim-top')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'See the photos full screen' })).toBeNull();
   });
 
   // The mock-up has no share, and the owner asked for the mock-up.
@@ -1358,13 +1459,17 @@ describe('PlaceDetailScreen — the bar', () => {
     expect(spies.save).toHaveBeenCalledWith(p);
   });
 
-  it('says a saved place is saved, in the accent, and still opens the sheet to change lists', () => {
+  // Over the photograph the fill says "saved", as on a card's bookmark;
+  // on the page's ground the accent says it too.
+  it('says a saved place is saved, filled, in the accent off the photograph, and still opens the sheet to change lists', () => {
     state.saved = ['cong-caphe'];
     show();
     const btn = screen.getByRole('button', { name: 'Saved — change collections' });
+    expect(btn).toBe(screen.getByTestId('detail-saved'));
     expect(a11yState('Saved — change collections')).toEqual({ selected: true });
-    const glyph = document.querySelector('[data-icon="bookmark"]')!;
-    expect(glyph.getAttribute('data-color')).toBe(String(colors.accent));
+    expect(inkOf('bookmark')).toBe(onPhoto.text);
+    scrollTo(400);
+    expect(inkOf('bookmark')).toBe(String(colors.accent));
     fireEvent.click(btn);
     expect(spies.save).toHaveBeenCalledTimes(1);
   });
@@ -1924,12 +2029,19 @@ describe('PlaceDetailScreen — opening hours (Wednesday 10:00, Hanoi)', () => {
   });
 });
 
-// The clock sits on the bar's paper now, never on a photograph, so the
-// screen leaves its ink to the scheme as every other pushed screen does.
+// The clock is over the photograph until the photograph has gone under
+// the bar, so it is light until then whatever the scheme, and the
+// scheme's after (the tests run in light: dark ink). From 12 Nov to 29
+// Nov 2026 it sat on the bar's paper and the screen left it alone.
 describe('PlaceDetailScreen — status bar', () => {
-  it('leaves the clock to the scheme', () => {
+  it('holds the clock light over the photograph, and hands it to the scheme under the bar', () => {
     show();
-    expect(spies.setStatusBarStyle).not.toHaveBeenCalled();
+    expect(spies.setStatusBarStyle).toHaveBeenLastCalledWith('light', true);
+    const page = propsWhere((p) => typeof p.onScroll === 'function' && p.scrollEventThrottle === 16 && p.horizontal !== true);
+    act(() => { (page.onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { y: 400 } } }); });
+    expect(spies.setStatusBarStyle).toHaveBeenLastCalledWith('dark', true);
+    act(() => { (page.onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { y: 0 } } }); });
+    expect(spies.setStatusBarStyle).toHaveBeenLastCalledWith('light', true);
   });
 });
 
@@ -2139,9 +2251,10 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     state.uid = 'u1';
     state.guide = true;
     show(place({ rating: 4.1, rating_count: 604, categories: ['cafes', 'eats'], submitted_by: 'u1' }));
-    // The kinds sit under the score, before the paragraph.
-    expect(order('detail-name')).toBeLessThan(order('detail-rating'));
-    expect(order('detail-rating')).toBeLessThan(order('detail-kinds'));
+    // The score is on the photograph; the kinds sit under the name,
+    // before the paragraph.
+    expect(order('detail-rating')).toBeLessThan(order('detail-name'));
+    expect(order('detail-name')).toBeLessThan(order('detail-kinds'));
     expect(order('detail-kinds')).toBeLessThan(order('detail-why'));
     expect(order('detail-why')).toBeLessThan(order('guide-panel'));
     expect(order('guide-panel')).toBeLessThan(order('detail-address'));
@@ -2211,15 +2324,15 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
   });
 
   // "City Crew pick": `is_featured` chose Explore's hero and was said
-  // nowhere else. Over the name from 14 Oct 2026, over the score since the
-  // name went into the bar, as an eyebrow and not a filled pill: "chosen"
+  // nowhere else. Over the name from 14 Oct 2026 (over the score while
+  // the name was the bar's), as an eyebrow and not a filled pill: "chosen"
   // is a claim about the place, not about the paragraph, and it must
   // survive a featured place with no paragraph.
-  it('marks a featured place as City Crew’s pick over the score, and others not', () => {
+  it('marks a featured place as City Crew’s pick over the name, and others not', () => {
     show(place({ desc_en: 'Brunch and counter food under the arches.', is_featured: true }));
     const pick = screen.getByTestId('detail-pick');
     expect(pick.textContent).toBe('City Crew pick');
-    expect(order('detail-pick')).toBeLessThan(order('detail-meta'));
+    expect(order('detail-pick')).toBeLessThan(order('detail-name'));
     expect(screen.getByTestId('detail-why').contains(pick)).toBe(false);
     expect(pick.querySelector('[data-icon="ribbon-outline"]')).toBeTruthy();
     expect(getComputedStyle(pick).backgroundColor).toBe('rgba(0, 0, 0, 0)');
@@ -2318,7 +2431,7 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     for (const id of ['detail-why-card', 'detail-info-card']) {
       expect(getComputedStyle(screen.getByTestId(id)).marginTop).toBe(`${space.cardGap}px`);
     }
-    expect(getComputedStyle(screen.getByTestId('detail-kinds')).marginTop).toBe('12px');
+    expect(getComputedStyle(screen.getByTestId('detail-kinds')).marginTop).toBe('10px');
   });
 
   it('credits Google by platform alone and opens the Maps page', () => {

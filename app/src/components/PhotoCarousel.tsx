@@ -49,7 +49,7 @@ export type PageSize = { width: number; height: number } | { width: number; aspe
 
 export default function PhotoCarousel<T>({
   pages, page, onPage, renderPage, attributionOf, width, height, aspectRatio,
-  countRight, countBottom, attrStyle, scrollKey, children, style, testID,
+  countRight, countBottom, attrStyle, scrollKey, children, style, testID, onOpen, openLabel,
 }: {
   pages: readonly T[];
   /** The page on screen, zero-based, held by the caller. */
@@ -78,6 +78,10 @@ export default function PhotoCarousel<T>({
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** The photographs open to the whole screen: the count becomes the
+   *  press for it — see `PageCount`. */
+  onOpen?: () => void;
+  openLabel?: string;
 }) {
   const [measured, setMeasured] = useState(0);
   if (!pages.length) return null;
@@ -114,7 +118,7 @@ export default function PhotoCarousel<T>({
       </ScrollView>
       {children}
       <PhotoCredit name={attributionOf(pages[at])} style={attrStyle ?? s.attr} />
-      <PageCount count={pages.length} page={at} right={countRight} bottom={countBottom} testID={testID ? `${testID}-count` : undefined} />
+      <PageCount count={pages.length} page={at} right={countRight} bottom={countBottom} onOpen={onOpen} openLabel={openLabel} testID={testID ? `${testID}-count` : undefined} />
     </View>
   );
 }
