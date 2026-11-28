@@ -283,7 +283,7 @@ export default function ActivityScreen({ navigation }: { navigation: Nav }) {
           />
         ) : !hasPublic ? (
           <GradientCta
-            icon="folder"
+            icon="copy"
             label={t('See your collections', 'Xem bộ sưu tập của bạn', 'あなたのコレクションを見る', '查看你的合集', '檢視你的合集')}
             onPress={() => toCollections('yours')}
             testID="activity-yours"

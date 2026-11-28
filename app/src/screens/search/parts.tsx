@@ -132,7 +132,7 @@ export function Fork({ routes, onSearch, onBack, toList }: {
           );
         })}
         <ForkChip
-          icon={toList ? 'folder-outline' : 'compass-outline'}
+          icon={toList ? 'copy-outline' : 'compass-outline'}
           label={toList
             ? t('Back to the list', 'Về bộ sưu tập', 'コレクションに戻る', '返回合集', '返回合集')
             : t('Back to Places', 'Về Địa điểm', 'スポットに戻る', '返回地点', '返回地點')}

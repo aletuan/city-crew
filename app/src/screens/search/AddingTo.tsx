@@ -34,7 +34,7 @@ export function AddingTo({ title, count }: { title: string; count: number }) {
           `正在添加到“${title}”，${count} 个地点`, `正在新增到「${title}」，${count} 個地點`,
         )}
       >
-        <Glyph name="folder-outline" size={ICON.text} color={colors.textTertiary} />
+        <Glyph name="copy-outline" size={ICON.text} color={colors.textTertiary} />
         <Text style={s.addingToText} numberOfLines={1}>
           {t('Add to collection: ', 'Thêm vào bộ sưu tập: ', 'コレクションに追加：', '添加到合集：', '新增到合集：')}
           <Text style={s.addingToTitle}>{title}</Text>
