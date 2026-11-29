@@ -6,7 +6,8 @@
 // the screen's one function. They are one unit on the page (the desk's
 // reading of the place) and one here. The lines were moved, not retyped.
 import { Text, View } from 'react-native';
-import { PressableScale } from '../../components/ui';
+import { KindPills } from '../../components/KindPill';
+import { Card, PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { blurbCredit, blurbIcon, blurbLink } from '../../lib/blurbSource';
 import type { Place } from '../../lib/data';
@@ -18,7 +19,11 @@ import { s } from './styles';
 
 /** Nothing when the place has no paragraph in a language the reader can
  *  be given: the card is drawn only around words. */
-export function BlurbCard({ place }: { place: Place }) {
+export function BlurbCard({ place, kinds }: {
+  place: Place;
+  /** The place's categories, in the page's order — the card's foot. */
+  kinds: readonly string[];
+}) {
   const { t, lang } = useI18n();
   // Asked of the string the reader will actually get, not of the columns:
   // a description written only in Japanese is one for a Japanese reader,
@@ -80,7 +85,11 @@ export function BlurbCard({ place }: { place: Place }) {
       {creditWords}
     </Text>
   ) : null;
-  if (!desc) return null;
+  // No paragraph, no card — 440 of the 1,606 published places on 29 Nov
+  // 2026. Their kinds are still said, alone on the sheet in the same dot
+  // and word: a card holding one line read as a box inside a box when
+  // this was tried for the vibes (14 Oct).
+  if (!desc) return <KindPills kinds={kinds} bare style={s.kindRow} testID="detail-kinds" />;
 
   return (
     <>
@@ -113,15 +122,15 @@ export function BlurbCard({ place }: { place: Place }) {
 
         No chevron. There is no fuller version to open, and an arrow
         that leads nowhere is a promise the screen cannot keep. */}
-    {/* ── on the page's sheet, not in a card (owner, 29 Nov 2026) ──
-        The words stand on the sheet, at the page's margin, with the
-        place's kinds under them (`PlaceDetailScreen`). Under a
-        photograph that now carries the name, three white cards one on
-        another read as a stack of boxes — the owner: "heavy on
-        containers" — and the paragraph is the page's own voice, not a
-        record like the address or a guest's review, which keep their
-        cards. What follows is why it *was* a card, kept for the
-        alternatives it weighed.
+    {/* ── a card again, with the place's kinds as its foot ──
+        For two hours of 29 Nov 2026 the words stood bare on the sheet,
+        with the kinds as pills under them: three white cards one on
+        another had read as a stack of boxes. On the phone the owner
+        put the card back the same morning — with the kinds inside it,
+        under the paragraph, as a dot and a word each and no pill
+        (`KindPills`, `bare`): in a card a pill is a box in a box, and
+        the dot is what carries the kind's colour, the pin's. What
+        follows is why it was a card in the first place.
 
         ── one card for the desk's words and the desk's tags ──
         Since 14 Oct 2026 the paragraph and the vibe chips sit in a
@@ -150,7 +159,7 @@ export function BlurbCard({ place }: { place: Place }) {
 
         Since 15 Oct 2026 the card holds the paragraph alone: the
         vibe chips left this screen (see "what the place is"). */}
-    <View style={s.whyBlock} testID="detail-why-card">
+    <Card style={s.whyCard} testID="detail-why-card">
       <View style={s.why} testID="detail-why">
         {/* A quotation mark, not a speech bubble. A bubble is what
             somebody else said — a review, a comment, a message — and
@@ -253,7 +262,10 @@ export function BlurbCard({ place }: { place: Place }) {
         </View>
       </View>
 
-    </View>
+      {/* What kind of place, said last: the paragraph is the case for
+          going, and the kinds file it. */}
+      <KindPills kinds={kinds} bare testID="detail-kinds" />
+    </Card>
     </>
   );
 }

@@ -51,7 +51,6 @@ import { localized } from '../lib/localized';
 import { useSaveActions } from '../lib/save';
 import { colors } from '../theme';
 import { AmbientWarmth, Empty, useTabBarClearance } from '../components/ui';
-import { KindPills } from '../components/KindPill';
 import LocalGuidePanel from '../components/LocalGuidePanel';
 import { toPerson, type Nav, type RootRoute } from '../nav';
 import { BlurbCard } from './placeDetail/BlurbCard';
@@ -183,22 +182,14 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
             />
           </View>
 
-          <BlurbCard place={place} />
-
-          {/* ── what the place is ──
-              Every category, as the pill the feed's card wears — the card
-              says "● Cà phê | +1" because its line has room for one, and
-              this is where the "+1" is named (owner, 15 Oct 2026). Same
-              component (`KindPill`), so the two cannot drift. In
-              `kindsInOrder`: the pin's category first, then the filter
-              row's order.
-
-              Under the highlights since 29 Nov 2026 (owner), their foot:
-              a place can have three and they wrap, which a line on the
-              photograph could not. Not inside the highlights' block: 440
-              of the 1,606 published places have no paragraph, and their
-              kinds stand here alone, under the buttons. */}
-          <KindPills kinds={kindOrder} style={s.kindRow} testID="detail-kinds" />
+          {/* The desk's words, and the place's kinds as their foot: every
+              category, as a dot in the kind's colour and its name — the
+              card in a list says "● Cà phê | +1" because its line has
+              room for one, and this is where the "+1" is named (owner,
+              15 Oct 2026). In `kindsInOrder`: the pin's category first,
+              then the filter row's order. `BlurbCard` has where they
+              stand for a place with no words. */}
+          <BlurbCard place={place} kinds={kindOrder} />
 
           {/* The one offer this screen makes to the person who put the
               place here. Draws nothing for everybody else — see

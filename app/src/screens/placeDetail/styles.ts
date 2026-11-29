@@ -124,9 +124,9 @@ export const s = StyleSheet.create({
   body: { paddingHorizontal: space.page, paddingTop: 4 },
   // The price's line, when it is shown: 12 under the kinds.
   metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12, minHeight: 24 },
-  // The place's kinds, 14 under what is over them: the highlights'
-  // last line, or the buttons for a place with no paragraph.
-  kindRow: { marginTop: 14 },
+  // The place's kinds alone, for a place with no paragraph: 16 under the
+  // buttons. With one, they are the card's foot (`whyCard`).
+  kindRow: { marginTop: 16 },
   priceLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // Its own column, so a score and a price that wrap do not push it.
   checkinSlot: { flexShrink: 0, marginLeft: 12 },
@@ -200,8 +200,9 @@ export const s = StyleSheet.create({
   // Left, ragged. It was justified from 22 Nov 2026 (owner; #1250, #1399),
   // as a collection's description is: a paragraph in a card, read as one
   // block. With no hyphenation a 357pt column stretches the gaps between
-  // words — "of  27  Ngô  Đức  Kế," on the owner's screenshot of 29 Nov
-  // — and off the card there is no block for the right edge to square.
+  // words — "of  27  Ngô  Đức  Kế," on the owner's screenshot of 29 Nov.
+  // Still ragged now that the card is back: the gaps were the column's
+  // doing, not the card's.
   desc: { color: colors.textSecondary, ...type.body, lineHeight: 24 },
   // The mark sits in its own disc so the label and the text share one
   // left edge: a glyph inline with the heading would put the paragraph
@@ -213,10 +214,8 @@ export const s = StyleSheet.create({
   // so the paragraph's left edge is the address's. 10 between the
   // paragraph block and the chips, the gap the chips used to carry as a
   // margin, now the card's so it holds whichever of the two is first.
-  //
-  // No card since 29 Nov 2026 (`BlurbCard`): on the sheet, at the page's
-  // margin, 22 under the buttons — the sheet's own step from its edge.
-  whyBlock: { marginTop: 22, gap: 10 },
+  // 12 between the paragraph block and the kinds at the card's foot.
+  whyCard: { marginTop: space.cardGap, padding: space.cardPadding, gap: 12 },
   why: { gap: 6 },
   // Baseline-aligned, not centred: the mark is a glyph beside a word and
   // sits on the word's line, its ink at cap height the way an opening
