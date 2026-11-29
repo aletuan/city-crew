@@ -1,8 +1,8 @@
 // Place detail — the photographs as a square to the screen's edges, the
-// way back and the bookmark on them in discs of glass; the page risen
-// over their foot as a sheet: the name, the place's kinds as the card's
-// pills, Check in as the one button; then the highlights, the guests'
-// reviews, and one grouped card of Address / Hours / Call / Website rows,
+// way back and the bookmark on them in discs of glass and the name and
+// Google's score at their foot; the page risen over them as a sheet:
+// Check in and Directions, the highlights and the place's kinds under
+// them, the guests' reviews, and one grouped card of Address / Hours / Call / Website rows,
 // the weekly table folded behind the open-now line. Once the head has
 // scrolled away its actions are in the tab bar's dock (`placeDetail/Dock`).
 //
@@ -37,12 +37,10 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Glyph, ICON } from '../components/ui/glyph';
 import { shortAddress } from '../lib/address';
 import { splitName } from '../lib/name';
 import { useCity } from '../lib/city';
@@ -167,82 +165,17 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         keyboardShouldPersistTaps="handled"
       >
         <PlaceHero
-          place={place} name={fullName} width={width} height={heroH}
+          place={place} name={fullName} title={name.title} width={width} height={heroH}
           page={photoIndex} onPage={setPhotoIndex} scrollKey={pageKey}
         />
 
         <View style={s.body}>
-          {/* Measured as one block: the dock waits until all of it,
-              the button last, has gone under the bar (`usePlaceDock`). */}
+          {/* The sheet opens on what there is to do: Check in and
+              Directions (`ScoreRow`). The name and the score are on the
+              photograph (`PlaceHero`), the kinds under the highlights.
+              Measured, so the dock waits until the buttons have gone
+              under the bar (`usePlaceDock`). */}
           <View onLayout={dock.onHeadLayout} testID="detail-head">
-            {/* ── the head: the name, what it is, the one thing to do ──
-                On the page's sheet since 29 Nov 2026, in the order the
-                place's card has them under its photograph: the name, then
-                what kind of place. The name was the bar's from 12 Nov
-                (centred, 20pt, shrunk to fit) while the photograph was a
-                card under the bar; the photograph runs under the clock
-                now and the bar says the name only once the photograph has
-                gone (`CoverBar`). Two lines at most, at 22 (`styles.name`
-                has the measurement: 4.7% of names wrap): a name cut to
-                one line is a place the reader cannot tell from its
-                neighbour.
-
-                The score is not here: it is on the photograph, where the
-                card has it (`PlaceHero`). */}
-            {/* ── "City Crew pick", the first line under the photograph ──
-                Over the name until the name moved into the bar; it stays the
-                first thing read on the page, for the reasons below.
-                `is_featured` chose Explore's hero and was said nowhere else;
-                since 12 Oct 2026 it is said here, and since 14 Oct it is said
-                over the name rather than at the right of the Highlights
-                heading. "Chosen" is a claim about the place, and the name is
-                what the place is called; on the heading row it read as a
-                claim about the paragraph, and it was lost on a featured
-                place with no paragraph — 6 of the 21 featured places had
-                none until 13 Oct, so that was not the empty case the old
-                comment took it for. An eyebrow: the kicker above a title is
-                where an editor's mark lives on a listing, read before the
-                name and gone from the way of everything after it.
-                A glyph and the accent on the words, small caps and spaced;
-                not a tinted fill, because the accent as a surface is for
-                state (`theme.ts`) and a place being featured is not
-                something the reader did. The uppercase is a no-op on the
-                Japanese, which has no case, so one style serves three.
-                Centred from 15 Nov 2026, under a centred name in the bar;
-                at the margin since 29 Nov, over a name that starts there. The name's qualifier sat under it until 28 Nov
-                2026; see the note at `splitName` above. */}
-            {place.is_featured ? (
-              <View style={s.pick} testID="detail-pick">
-                <Glyph name="ribbon-outline" size={ICON.meta} color={colors.accent} />
-                <Text style={s.pickText}>{t('City Crew pick', 'City Crew chọn', 'City Crew のおすすめ', 'City Crew 精选', 'City Crew 精選')}</Text>
-              </View>
-            ) : null}
-            <Text style={s.name} numberOfLines={2} accessibilityRole="header" testID="detail-name">{name.title}</Text>
-
-            {/* ── what the place is ──
-                Every category, as the pill the feed's card wears — the card
-                says "● Cà phê | +1" because its line has room for one, and
-                this is where the "+1" is named (owner, 15 Oct 2026). Same
-                component (`KindPill`), so the two cannot drift.
-
-                It replaces the glyphs that sat on the cover since #854. They
-                said the same categories a second way — no words, a tap to
-                name them — and the reader who came from "+1" did not find
-                it there: three of the nine glyphs do not say their kind on
-                sight, and the chips under the rating, which were the vibes,
-                read as the "+1" instead. The vibes are gone from this
-                screen too (the owner's call, the same day): the four
-                judgements are on 123 of 976 places, so their absence read
-                as a verdict it was not, and the planner, which is what
-                they were for, still reads them from the row.
-
-                In `kindsInOrder`: the pin's category first, so the pill that
-                leads here is the one the card led with, then the filter
-                row's order. 14 under the meta row, the step the vibes kept
-                from it. */}
-            <KindPills kinds={kindOrder} style={s.kindRow} testID="detail-kinds" />
-
-            {/* The price, when it is shown, and Check in — `ScoreRow`. */}
             <ScoreRow
               place={place} name={fullName} cover={coverUri}
               cityId={place.city_id ?? city?.id ?? null} askToSignIn={askToSignIn}
@@ -251,6 +184,21 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
           </View>
 
           <BlurbCard place={place} />
+
+          {/* ── what the place is ──
+              Every category, as the pill the feed's card wears — the card
+              says "● Cà phê | +1" because its line has room for one, and
+              this is where the "+1" is named (owner, 15 Oct 2026). Same
+              component (`KindPill`), so the two cannot drift. In
+              `kindsInOrder`: the pin's category first, then the filter
+              row's order.
+
+              Under the highlights since 29 Nov 2026 (owner), their foot:
+              a place can have three and they wrap, which a line on the
+              photograph could not. Not inside the highlights' block: 440
+              of the 1,606 published places have no paragraph, and their
+              kinds stand here alone, under the buttons. */}
+          <KindPills kinds={kindOrder} style={s.kindRow} testID="detail-kinds" />
 
           {/* The one offer this screen makes to the person who put the
               place here. Draws nothing for everybody else — see
@@ -284,7 +232,6 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               to another tab (`nav.test`); there the name does not press. */}
           <GuestReviews
             slug={place.slug}
-            scored={place}
             onPerson={navigation.getState?.()?.routeNames?.includes('Person')
               ? (handle) => toPerson(navigation, handle)
               : undefined}

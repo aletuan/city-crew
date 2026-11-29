@@ -31,12 +31,29 @@
 //
 // ── what is on it ──
 //
-// The marks a place's card has, where the card has them: the score at
-// the bottom left (`RatingPill`), the bookmark at the top right (the
-// bar's, `PlaceBar`), the count at the bottom right. No ribbon for the
-// hours: the hours' own row is on this page. The count leads with the
-// mark for opening, and it and the photograph both open the photographs
-// to the whole screen (`PhotoViewer`) — see `PageCount`.
+// At its foot, on the left: the place's name, and under it Google's
+// score with whose it is ("★ 4.4 · 4.2k on Google"); over the name,
+// "City Crew pick" for a featured place. On the right the count, which
+// leads with the mark for opening: it and the photograph both open the
+// photographs to the whole screen (`PhotoViewer`) — see `PageCount`.
+// The bookmark is the bar's, at the top right (`PlaceBar`).
+//
+// The name was on the sheet under the photograph, and the score a pill
+// on it as on the place's card, for a morning (29 Nov 2026). On the
+// phone the head under the photograph was three thin rows and a slab of
+// a button — the owner: "empty? or heavy?" — and the score had lost the
+// word for whose it is. On the photograph the two are one block, as a
+// person's name is on their cover and Explore's headline on its hero,
+// and the sheet opens on what there is to do.
+//
+// What it costs is the foot of the photograph: white type needs a dark
+// under it whatever the picture, so the scrim there is `FOOT_SCRIM`,
+// the strength a person's cover has under its words (54%), at strength
+// from over a two-line name down. It was 34% under two small pills.
+// Not seen on a phone against a pale photograph: the figure is the
+// person page's, not one tuned here.
+//
+// No ribbon for the hours: the hours' own row is on this page.
 //
 // ── the sheet ──
 //
@@ -55,10 +72,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoCarousel from '../../components/PhotoCarousel';
 import PhotoViewer from '../../components/PhotoViewer';
-import RatingPill from '../../components/RatingPill';
+import { Glyph, ICON } from '../../components/ui/glyph';
 import { photosOf, type Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
-import { colors, photoSheet, space } from '../../theme';
+import { colors, display, font, onPhoto, photoSheet, space } from '../../theme';
 import { useGoogleScore } from './googleScore';
 import { s as page } from './styles';
 
@@ -75,10 +92,24 @@ export function heroHeight(width: number, height: number): number {
  *  the sheet, and the 12 a mark keeps from an edge. */
 const MARK_BOTTOM = photoSheet.rise + 12;
 
-export function PlaceHero({ place, name, width, height, page: at, onPage, scrollKey }: {
+/** The dark under the words — see the head of the file. 168 tall: from
+ *  the photograph's foot to 30 over a two-line name's top (30 + 28 + 28
+ *  + 4 + 18 + the pick's 22 is 130), at strength over the lower two
+ *  thirds, where the words are. */
+const FOOT_SCRIM_H = 168;
+const FOOT_SCRIM = ['rgba(10,11,10,0)', 'rgba(10,11,10,0.54)', 'rgba(10,11,10,0.54)'] as const;
+const FOOT_SCRIM_AT = [0, 0.34, 1] as const;
+
+/** What the words leave the count at the photograph's right: its pill
+ *  ("⤢ 12 / 12" is about 78 wide), the margin, and 12 between. */
+const COUNT_ROOM = 78 + space.page + 12;
+
+export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey }: {
   place: Place;
   /** The place's whole name, for what VoiceOver says of a photograph. */
   name: string;
+  /** The brand, as it is printed: the page's heading. */
+  title: string;
   width: number;
   height: number;
   /** The photograph the strip is on, held by the screen. */
@@ -111,8 +142,10 @@ export function PlaceHero({ place, name, width, height, page: at, onPage, scroll
       />
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', 'rgba(10,11,10,0.34)']}
-        style={page.heroScrimBottom}
+        colors={FOOT_SCRIM}
+        locations={FOOT_SCRIM_AT}
+        style={s.scrimFoot}
+        testID="detail-hero-scrim-foot"
       />
     </>
   );
@@ -161,14 +194,29 @@ export function PlaceHero({ place, name, width, height, page: at, onPage, scroll
           {overlays}
         </>
       )}
-      <RatingPill
-        rating={place.rating}
-        count={place.rating_count}
-        left={space.page}
-        bottom={MARK_BOTTOM}
-        label={google?.spoken}
-        testID="detail-rating"
-      />
+      {/* The words, over the photograph and not in the way of it: a
+          press here is the photograph's. */}
+      <View style={s.words} pointerEvents="none" testID="detail-words">
+        {/* "City Crew pick": `is_featured` chose Explore's hero and was
+            said nowhere else until 12 Oct 2026. An eyebrow over the
+            name since 14 Oct — "chosen" is a claim about the place, and
+            the name is what the place is called — and so it goes where
+            the name goes. In the photograph's ink: the accent is not
+            legible over a picture. */}
+        {place.is_featured ? (
+          <View style={s.pick} testID="detail-pick">
+            <Glyph name="ribbon-outline" size={ICON.meta} color={onPhoto.text} />
+            <Text style={s.pickText}>{t('City Crew pick', 'City Crew chọn', 'City Crew のおすすめ', 'City Crew 精选', 'City Crew 精選')}</Text>
+          </View>
+        ) : null}
+        <Text style={s.name} numberOfLines={2} accessibilityRole="header" testID="detail-name">{title}</Text>
+        {google ? (
+          <View style={s.score} accessible accessibilityRole="text" accessibilityLabel={google.spoken} testID="detail-rating">
+            <Text style={s.star}>★</Text>
+            <Text style={s.scoreText} numberOfLines={1}>{google.line}</Text>
+          </View>
+        ) : null}
+      </View>
       <View style={s.sheet} pointerEvents="none" testID="detail-sheet" />
       <Modal visible={viewing !== null} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         {viewing !== null ? (
@@ -184,6 +232,9 @@ export function PlaceHero({ place, name, width, height, page: at, onPage, scroll
   );
 }
 
+/** The person page's shadow under words on a cover. */
+const WORD_SHADOW = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 } as const;
+
 const s = StyleSheet.create({
   // To the screen's edges, square-cornered: the sheet ends it. Dark
   // under the photograph while it arrives, as a person's cover is: the
@@ -192,6 +243,24 @@ const s = StyleSheet.create({
   // No photograph: the place's emoji on the same dark, for the same ink.
   none: { backgroundColor: '#1C1D1C' },
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0 },
+  scrimFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FOOT_SCRIM_H },
+  words: { position: 'absolute', left: space.page, right: COUNT_ROOM, bottom: MARK_BOTTOM },
+  // A person's name on their cover, to the point (`PersonScreen`): 22 on
+  // a 28 line, with its shadow for the letter on one bright spot. Two
+  // lines at most; in Space Grotesk Bold 4.7% of the 1,606 published
+  // names took two at the page's full column, and the count's room
+  // takes 96 of it here, so more will (not counted).
+  name: {
+    color: onPhoto.text, fontSize: 22, lineHeight: 28, fontFamily: display.bold, letterSpacing: 0.2,
+    ...WORD_SHADOW,
+  },
+  // 4 under the name: one block with it.
+  score: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  star: { color: onPhoto.star, fontSize: 13, ...WORD_SHADOW },
+  scoreText: { flexShrink: 1, color: onPhoto.text, fontSize: 13, lineHeight: 18, fontWeight: font.medium, ...WORD_SHADOW },
+  // The eyebrow: spaced caps at 12, 4 over the name.
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
+  pickText: { color: onPhoto.text, fontSize: 12, fontWeight: font.semibold, letterSpacing: 0.8, textTransform: 'uppercase', ...WORD_SHADOW },
   // The credit keeps its seat over the count, moved in to the page's
   // margin and up over the sheet with it.
   attr: { right: space.page, bottom: MARK_BOTTOM + 28 + 6 },

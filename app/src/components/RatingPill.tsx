@@ -1,51 +1,34 @@
-// The score on a photograph: "★ 5.0 (3.6k)", one dark-glass pill at the
-// picture's bottom left — on a place's card, and since 29 Nov 2026 on
-// the place's own page.
-//
-// One component for the two, so the same place says its score the same
-// way on the card that was pressed and the page that opened (owner, 29
-// Nov 2026: "consistent between the two pages for the same place"). The
-// page drew it as a line of type under the photograph — a red star, the
-// score, "3.6k on Google" — and the owner found the words heavy; the
-// card's pill has no word for whose count it is, and needs none, since
-// it says no word for what it counts either. VoiceOver is still told:
-// the caller passes `label`, and the page's says "on Google".
+// The score on a place's card: "★ 5.0 (3.6k)", one dark-glass pill at
+// the picture's bottom left.
 //
 // It supplies its own ground, like the bookmark: a photograph can be any
 // brightness, and a score has to be legible over all of them. Three
 // weights: the gold mark, the number, the count in parentheses.
+//
+// A file of its own since 29 Nov 2026, when the place's page wore it too
+// for a morning, so the card and the page would say one place's score
+// one way. The page has the room the card has not, and went back to
+// words that say whose score it is — "4.4 · 4.2k on Google", under the
+// name on its photograph (`placeDetail/Hero`). The card keeps the pill:
+// its picture is a third the size and carries a bookmark, a ribbon and a
+// count besides. So the two differ again, on purpose until the owner
+// says otherwise.
 
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { fmtCount, fmtScore } from '../lib/data';
 import { useI18n } from '../lib/i18n';
 import { font, onPhoto, radius } from '../theme';
 
-export default function RatingPill({ rating, count, left = 10, bottom = 10, label, style, testID }: {
+export default function RatingPill({ rating, count }: {
   rating: number | null | undefined;
   count: number | null | undefined;
-  /** The corner's inset: 10 on a card; a page whose picture runs to the
-   *  screen's edge passes its own. */
-  left?: number;
-  bottom?: number;
-  /** Read aloud in place of the three texts, when the caller has more
-   *  to say than they do. */
-  label?: string;
-  style?: StyleProp<ViewStyle>;
-  testID?: string;
 }) {
   const { lang } = useI18n();
   if (!rating) return null;
   const reviews = fmtCount(count, lang);
   return (
-    <View
-      style={[s.pill, { left, bottom }, style]}
-      pointerEvents="none"
-      accessible={label ? true : undefined}
-      accessibilityRole={label ? 'text' : undefined}
-      accessibilityLabel={label}
-      testID={testID}
-    >
+    <View style={s.pill} pointerEvents="none">
       <Text style={s.star}>★</Text>
       <Text style={s.value}>{fmtScore(rating, lang)}</Text>
       {reviews ? <Text style={s.count}>({reviews})</Text> : null}
@@ -55,7 +38,7 @@ export default function RatingPill({ rating, count, left = 10, bottom = 10, labe
 
 const s = StyleSheet.create({
   pill: {
-    position: 'absolute',
+    position: 'absolute', left: 10, bottom: 10,
     flexDirection: 'row', alignItems: 'center', gap: 5,
     borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 5,
     backgroundColor: 'rgba(10,11,10,0.58)',

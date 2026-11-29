@@ -1,17 +1,24 @@
-// What follows a place's name and kinds: the price, when the price is
-// shown at all, and Check in, the page's one button.
+// What the page's sheet opens on: Check in, the page's one button, and
+// Directions beside it; over them the price, when the price is shown.
 //
 // The rating stood at the head of this line until 29 Nov 2026 — a star,
 // the score, "3.6k on Google" — with Check in as a pill at its right
-// end. The rating is on the photograph now, in the pill the place's card
-// wears (`RatingPill`): the owner wanted the two pages of one place to
-// say it one way, and the words "on Google" off the head, where they
-// read as heavy. So what is left here is the price and the button, and
-// the button has the line to itself (`CheckinPill`, `wide`).
+// end. The rating is on the photograph now, under the place's name
+// (`Hero`), so what is left here is what there is to do.
 //
-// The words for whose count it is are `googleScore`'s, for the two
-// places that still say them: VoiceOver on the photograph's pill, and
-// the line under "Guest reviews".
+// ── the two buttons ──
+//
+// Check in filled, taking the row; Directions a disc at its end, the
+// arrow the map's own button wears. For a morning Check in had the
+// row's whole width, and under a photograph it was the heaviest thing
+// on the page (owner, 29 Nov 2026). The pair is the dock's (`Dock`): a
+// sentence and a disc, so the head and the dock that replaces it when
+// it scrolls away are one thing in two places. The bookmark is not a
+// third: it is on the photograph, where a card has it.
+//
+// Directions is drawn only beside Check in. Alone it would be a disc at
+// the head of a page with nothing to stand next to, and its own row,
+// with the map, is further down (`InfoCard`).
 //
 // Out of PlaceDetailScreen since 24 Nov 2026, to bring the screen under
 // the ceiling. The two switches that decide whether its parts are drawn
@@ -21,9 +28,12 @@ import { View } from 'react-native';
 import PricePill from '../../components/PricePill';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { isFree, type Place } from '../../lib/data';
+import { useI18n } from '../../lib/i18n';
 import { useFlag } from '../../lib/useFlag';
 import { colors } from '../../theme';
+import { PressableScale } from '../../components/ui';
 import { CheckinPill, type CheckinControl } from './CheckinPill';
+import { usePlaceRoute } from './route';
 import { s } from './styles';
 
 /** Nothing when neither switch draws its part. */
@@ -38,6 +48,8 @@ export function ScoreRow({ place, name, cover, cityId, askToSignIn, onCheckin }:
   onCheckin?: (control: CheckinControl | null) => void;
 }) {
   const showPrice = useFlag('place_price');
+  const { t } = useI18n();
+  const toRoute = usePlaceRoute(place);
   const showCheckin = useFlag('place_checkin');
   const priceShown = showPrice && (place.price_display || place.price_vnd != null);
   if (!(showCheckin || priceShown)) return null;
@@ -68,11 +80,24 @@ export function ScoreRow({ place, name, cover, cityId, askToSignIn, onCheckin }:
         </View>
       ) : null}
       {showCheckin && (
-        <CheckinPill
-          place={place} name={name} cover={cover}
-          cityId={cityId} askToSignIn={askToSignIn}
-          wide onControl={onCheckin}
-        />
+        <View style={s.headActions}>
+          <CheckinPill
+            place={place} name={name} cover={cover}
+            cityId={cityId} askToSignIn={askToSignIn}
+            wide onControl={onCheckin}
+          />
+          {toRoute ? (
+            <PressableScale
+              onPress={toRoute}
+              accessibilityRole="button"
+              accessibilityLabel={t('Directions', 'Chỉ đường', '経路', '路线', '路線')}
+              contentStyle={s.headGo}
+              testID="detail-head-directions"
+            >
+              <Glyph name="navigate" size={ICON.action} color={colors.accent} />
+            </PressableScale>
+          ) : null}
+        </View>
       )}
     </View>
   );
