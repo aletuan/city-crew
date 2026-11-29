@@ -26,8 +26,8 @@
 // second way to the same sheet taken out. That corner keeps the ×'s
 // width empty, so the count stays centred.
 
-import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Glyph } from './ui/glyph';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,6 +57,11 @@ export function settledPage(x: number, pageWidth: number, pages: number): number
  *  and short of the pixels running out on a 1,600-pixel Google photo. */
 const MAX_ZOOM = 3;
 
+/** How long a new set of photographs takes to come in: the modal's own
+ *  fade is about this, and a place's page fades its name in the bar over
+ *  the same order. Chosen by eye on a drawing, not measured on a phone. */
+export const SET_FADE_MS = 220;
+
 /** What the viewer draws of a photograph: a gallery's, or a visit's own
  *  (K4 of `docs/checkin-photos-plan.md`), whose link changes hourly and
  *  so is cached by the key it is handed rather than by its URL. */
@@ -69,7 +74,7 @@ export type ViewerPhoto = Pick<GalleryPhoto, 'id' | 'photo_uri'> & {
   credit?: string | null;
 };
 
-export default function PhotoViewer({ photos, index, onIndex, onClose, title, action, foot }: {
+export default function PhotoViewer({ photos, index, onIndex, onClose, title, action, foot, setKey }: {
   photos: ViewerPhoto[];
   /** The photograph shown, by its place in `photos`. */
   index: number;
@@ -87,6 +92,18 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
   /** A row of the caller's own at the foot, over the photograph: it
    *  comes and goes with the bar at a tap, and the credit stands on it. */
   foot?: React.ReactNode;
+  /**
+   * Whose set of photographs this is, when the caller can change it
+   * while the view is up (a place's page going to the next place of a
+   * list). On a change the pages begin again at `index`, and come in
+   * over `SET_FADE_MS`; the bar and the foot stay as they are, so the
+   * foot can move along its own list in its own time.
+   *
+   * The view was torn down and built again for each set at first (the
+   * caller keyed it): a black screen for a beat, then the picture, and
+   * the foot rebuilt from its start (owner's recording, 29 Nov 2026).
+   */
+  setKey?: string;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -94,9 +111,20 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
   const [chrome, setChrome] = useState(true);
   // The foot's height, so the credit can stand clear of it.
   const [footH, setFootH] = useState(0);
-  // Where the pages start, fixed at opening: the offset is the finger's
-  // from then on, and moving it as the index follows would fight it.
-  const start = useRef(index).current;
+  // Where the pages start, fixed at opening — and again for each new
+  // set: the offset is the finger's from then on, and moving it as the
+  // index follows would fight it.
+  const began = useRef({ set: setKey, at: index });
+  const fade = useRef(new Animated.Value(1)).current;
+  if (began.current.set !== setKey) began.current = { set: setKey, at: index };
+  const start = began.current.at;
+  // A new set comes in from nothing; the first is the modal's own fade.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: SET_FADE_MS, useNativeDriver: true }).start();
+  }, [setKey, fade]);
 
   const p = photos[index];
   if (!p) return null;
@@ -104,7 +132,10 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
 
   return (
     <View style={s.root} testID="photo-viewer">
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="photo-viewer-set">
       <ScrollView
+        // Rebuilt for a new set, so its offset begins again.
+        key={setKey}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -140,6 +171,7 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
           </ScrollView>
         ))}
       </ScrollView>
+      </Animated.View>
 
       {chrome && (
         <>
