@@ -30,12 +30,10 @@ export function trailOf(title: string, places: readonly Place[], lang: Lang): Pl
   };
 }
 
-/** Where `slug` stands in the trail, and the place after it; null when
- *  there is no trail to speak of — none, a list of one, or a place that
- *  is not in it. */
-export function placeIn(trail: PlaceTrail | undefined, slug: string): { at: number; next: PlaceTrail['places'][number] | null } | null {
+/** Where `slug` stands in the trail; null when there is no trail to
+ *  speak of — none, a list of one, or a place that is not in it. */
+export function placeIn(trail: PlaceTrail | undefined, slug: string): number | null {
   if (!trail || trail.places.length < 2) return null;
   const at = trail.places.findIndex((p) => p.slug === slug);
-  if (at < 0) return null;
-  return { at, next: trail.places[at + 1] ?? null };
+  return at < 0 ? null : at;
 }

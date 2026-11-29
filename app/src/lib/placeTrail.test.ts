@@ -34,14 +34,8 @@ describe('trailOf', () => {
 describe('placeIn', () => {
   const trail = trailOf('x', [place('a', 'A'), place('b', 'B'), place('c', 'C')], 'en');
 
-  it('says where a place stands and which comes after it', () => {
-    expect(placeIn(trail, 'a')).toEqual({ at: 0, next: trail.places[1] });
-    expect(placeIn(trail, 'b')).toEqual({ at: 1, next: trail.places[2] });
-  });
-
-  // The list does not wrap round.
-  it('has nothing after the last', () => {
-    expect(placeIn(trail, 'c')).toEqual({ at: 2, next: null });
+  it('says where a place stands', () => {
+    expect([placeIn(trail, 'a'), placeIn(trail, 'b'), placeIn(trail, 'c')]).toEqual([0, 1, 2]);
   });
 
   it('is nothing with no trail, for a list of one, or for a place that is not in it', () => {
