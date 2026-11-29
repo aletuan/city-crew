@@ -284,12 +284,17 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
         ) : null}
       </View>
       <View style={s.sheet} pointerEvents="none" testID="detail-sheet" />
-      {/* Never up over nothing: a place come to with `viewing` and no
-          photograph of its own is its page, and a modal with nothing in
-          it would only take the page's touches. */}
+      {/* Never up over nothing: a place come to from another's
+          photographs with none of its own is its page, and a modal with
+          nothing in it would only take the page's touches. */}
       <Modal visible={viewing !== null && photos.length > 0} transparent animationType="fade" onRequestClose={close} onDismiss={settle} statusBarTranslucent>
         {viewing !== null ? (
           <PhotoViewer
+            // A place's own: going to another of the list's places from
+            // here keeps the modal up and starts this again at that
+            // place's first photograph (the pager's offset is fixed when
+            // it mounts).
+            key={place.slug}
             photos={photos.map((ph) => ({ id: ph.photo_uri, photo_uri: ph.photo_uri, credit: ph.attribution_name }))}
             index={viewing}
             onIndex={onViewing}

@@ -265,7 +265,7 @@ const place = (over: Partial<Place> & Record<string, unknown> = {}): Place => ({
   ...over,
 } as unknown as Place);
 
-const nav = () => ({ navigate: vi.fn(), goBack: vi.fn(), replace: vi.fn() }) as unknown as Nav & {
+const nav = () => ({ navigate: vi.fn(), goBack: vi.fn(), replace: vi.fn(), setParams: vi.fn() }) as unknown as Nav & {
   goBack: ReturnType<typeof vi.fn>;
 };
 const route = (slug = 'cong-caphe') => ({ params: { slug } }) as RootRoute<'PlaceDetail'>;
@@ -2366,12 +2366,16 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     ],
   };
   const shots = [photo('a.jpg', { is_cover: true }), photo('b.jpg', { sort_order: 1 })];
-  type From = { slug?: string; over?: Partial<typeof trail>; viewing?: boolean; p?: Place };
-  const from = ({ slug = 'cong-caphe', over = {}, viewing, p = place({ slug, place_photos: shots }) }: From = {}) => {
+  type From = { slug?: string; over?: Partial<typeof trail>; p?: Place; also?: Place[] };
+  /** The screen on `slug`, and a way to put it on another as the route's
+   *  own `setParams` would: the same screen, re-rendered. */
+  const from = ({ slug = 'cong-caphe', over = {}, p = place({ slug, place_photos: shots }), also = [] }: From = {}) => {
     const n = nav();
-    state.catalog = { loading: false, data: [p] };
-    render(<PlaceDetailScreen navigation={n} route={{ params: { slug, trail: { ...trail, ...over }, viewing } } as RootRoute<'PlaceDetail'>} />);
-    return n as unknown as { replace: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> };
+    state.catalog = { loading: false, data: [p, ...also] };
+    const at = (to: string) => ({ params: { slug: to, trail: { ...trail, ...over } } }) as unknown as RootRoute<'PlaceDetail'>;
+    const { rerender } = render(<PlaceDetailScreen navigation={n} route={at(slug)} />);
+    const spies_ = n as unknown as Record<'replace' | 'navigate' | 'setParams', ReturnType<typeof vi.fn>>;
+    return { ...spies_, onto: (to: string) => rerender(<PlaceDetailScreen navigation={n} route={at(to)} />) };
   };
   const zoom = () => fireEvent.click(screen.getByTestId('detail-zoom'));
   const chips = () => [...screen.getByTestId('detail-trail-strip').querySelectorAll<HTMLElement>('[role="button"]')];
@@ -2425,31 +2429,81 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     expect(n.replace).not.toHaveBeenCalled();
   });
 
-  // In place, so the way back is still the list; with the list, so the
-  // next place has its strip; and with the photographs still up.
-  it('goes to a chip’s place in place, taking the list along and keeping the photographs up', () => {
+  // On the screen it already is: the place's slug is set on the route,
+  // nothing is pushed or replaced, and so the photographs never come
+  // down. The first cut replaced the screen, and the old place's page
+  // showed for half a second between two places (owner's recording).
+  it('goes to a chip’s place on the same screen, and neither pushes nor replaces', () => {
     const n = from();
     zoom();
     fireEvent.click(screen.getByTestId('detail-trail-xoa'));
-    expect(n.replace).toHaveBeenCalledWith('PlaceDetail', { slug: 'xoa', trail, viewing: true });
+    expect(n.setParams).toHaveBeenCalledWith({ slug: 'xoa' });
+    expect(n.replace).not.toHaveBeenCalled();
     expect(n.navigate).not.toHaveBeenCalled();
+    // Still up, over the place it was opened on, until the route says.
+    expect(screen.getByTestId('photo-viewer')).toBeTruthy();
   });
 
-  // The other end of that: a place come to this way opens on its first
-  // photograph, and closing lands on its page — this place's, not the
-  // one the reader started from.
-  it('opens on its photographs when it is come to from another’s, and closes onto its own page', () => {
-    from({ viewing: true });
-    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/2');
-    expect(screen.getByTestId('detail-trail-count').textContent).toBe('2 / 4');
+  const xoa = () => place({
+    slug: 'xoa', name_en: 'Xoà Pizza & Social', name_vi: 'Xoà Pizza & Social',
+    place_photos: [photo('x1.jpg', { is_cover: true }), photo('x2.jpg', { sort_order: 1 }), photo('x3.jpg', { sort_order: 2 })],
+  });
+
+  // The other end of it: the route has the new slug, and the same
+  // photographs' view is that place's, from its first.
+  it('shows the new place’s photographs from its first, without the view having come down', () => {
+    const n = from({ also: [xoa()] });
+    // Opened on this place's second photograph.
+    swipeTo(1);
+    zoom();
+    const pagerAt = () => (propsWhere((p) => p.testID === 'photo-viewer-pager').contentOffset as unknown as { x: number }).x;
+    expect([screen.getByTestId('photo-viewer-count').textContent, pagerAt()]).toEqual(['2/2', WIDTH]);
+    const modal = () => propsWhere((p) => 'onRequestClose' in p && 'visible' in p);
+    const before = modal();
+    fireEvent.click(screen.getByTestId('detail-trail-xoa'));
+    n.onto('xoa');
+    expect(modal().visible).toBe(true);
+    expect(before.visible).toBe(true);
+    expect(screen.getByTestId('photo-viewer-title').textContent).toBe('Xoà Pizza & Social');
+    // Its first, in the count and under the finger: the pager begins
+    // again rather than standing where the last place's was left.
+    expect([screen.getByTestId('photo-viewer-count').textContent, pagerAt()]).toEqual(['1/3', 0]);
+    expect(screen.getByTestId('photo-viewer-page-x1.jpg')).toBeTruthy();
+    expect(screen.queryByTestId('photo-viewer-page-a.jpg')).toBeNull();
+    // The strip has moved on with it.
+    expect(screen.getByTestId('detail-trail-count').textContent).toBe('3 / 4');
+    expect(propsWhere((p) => p.testID === 'detail-trail-xoa').accessibilityState).toEqual({ selected: true });
+  });
+
+  // Closing lands on the place being looked at — not the one the reader
+  // began from — with its page at the top and nothing of the last
+  // place's left on it.
+  it('closes onto the page of the place it has come to, from its top', () => {
+    const n = from({ also: [xoa()] });
+    const pageOf = (slug: string) => screen.getByTestId(`detail-place-${slug}`);
+    // jsdom has no `scroll`; the scroll view calls the node's when it has one.
+    const scrolled = vi.fn();
+    (pageOf('cong-caphe') as unknown as { scroll: typeof scrolled }).scroll = scrolled;
+    const body = screen.getByTestId('detail-head').parentElement;
+    zoom();
+    fireEvent.click(screen.getByTestId('detail-trail-xoa'));
+    scrolled.mockClear();
+    n.onto('xoa');
+    expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
     fireEvent.click(screen.getByTestId('photo-viewer-close'));
     expect(screen.queryByTestId('photo-viewer')).toBeNull();
-    expect(screen.getByTestId('detail-name').textContent).toBe('Cộng Cà Phê');
+    expect(pageOf('xoa')).toBeTruthy();
+    expect(screen.getByTestId('detail-name').textContent).toBe('Xoà Pizza & Social');
+    // A new body, not the last place's with new words in it.
+    expect(screen.getByTestId('detail-head').parentElement).not.toBe(body);
   });
 
   // Nothing to show over nothing: the page, and its touches its own.
   it('is its page, not an empty screen, when the place come to has no photograph', () => {
-    from({ viewing: true, p: place({ place_photos: [] }) });
+    const n = from({ also: [place({ slug: 'bare', name_en: 'Bare', place_photos: [] })] });
+    zoom();
+    fireEvent.click(screen.getByTestId('detail-trail-bare'));
+    n.onto('bare');
     expect(screen.queryByTestId('photo-viewer')).toBeNull();
     expect(propsWhere((p) => 'onRequestClose' in p && 'visible' in p).visible).toBe(false);
     expect(screen.getByTestId('detail-no-photo')).toBeTruthy();
