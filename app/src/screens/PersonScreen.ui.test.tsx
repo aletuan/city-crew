@@ -883,7 +883,10 @@ describe('what they did', () => {
     expect(acts()).toHaveLength(2);
     // Who did what, the name first.
     const line = inCard(0).getByTestId('activity-line');
-    expect(line.textContent).toBe('Lan Phạm created a collection');
+    expect(line.textContent).toBe('Lan Phạm created a collection ');
+    // And the mark of a collection after the sentence, as a visit has
+    // its pin (owner, 29 Nov 2026).
+    expect(inCard(0).getByTestId('activity-did-glyph').getAttribute('data-icon')).toBe('copy-outline');
     // The name is its own run at the head of the sentence.
     expect(line.firstElementChild!.textContent).toBe('Lan Phạm');
     expect(inCard(0).getByTestId('activity-when').textContent).toBe('2 days ago');
@@ -901,7 +904,7 @@ describe('what they did', () => {
     state.people = { lan: { ...LAN, full_name: '' } };
     state.shelf = [list('one')];
     await show();
-    expect(inCard(0).getByTestId('activity-line').textContent).toBe('@lan created a collection');
+    expect(inCard(0).getByTestId('activity-line').textContent).toBe('@lan created a collection ');
     expect(inCard(0).queryByTestId('activity-when')).toBeNull();
   });
 
@@ -910,7 +913,7 @@ describe('what they did', () => {
     state.shelf = [list('one', { created_at: daysBack(1), collection_places: members(1) as Collection['collection_places'] })];
     await show();
     expect(screen.queryByText('Hoạt động')).toBeNull();
-    expect(inCard(0).getByTestId('activity-line').textContent).toBe('Lan Phạm đã tạo bộ sưu tập');
+    expect(inCard(0).getByTestId('activity-line').textContent).toBe('Lan Phạm đã tạo bộ sưu tập ');
     expect(inCard(0).getByTestId('activity-when').textContent).toBe('hôm qua');
     expect(inCard(0).getByText('1 địa điểm')).toBeTruthy();
   });
@@ -2664,5 +2667,48 @@ describe('copying from a card', () => {
     expect(copyOn()!.getAttribute('aria-label')).toBe('Who saved a copy, 2');
     fireEvent.click(copyOn()!);
     expect(navigation.navigate).toHaveBeenCalledWith('CollectionActivity', { slug: 'mine' });
+  });
+});
+
+// A list's words are its owner's to change from the card, as a visit's
+// note is (owner, 29 Nov 2026) — and nobody else's.
+describe('your own list’s words on its card', () => {
+  const ASK = 'Write a few lines about this collection';
+
+  it('carries "Edit" after a description, and opens the form on that list', async () => {
+    state.me = LAN.id;
+    state.shelf = [list('said', { desc_en: 'Where the broth is.' })];
+    state.mine = state.shelf;
+    const navigation = await show();
+    const card = within(screen.getAllByTestId('person-act')[0]);
+    expect(card.getByTestId('activity-desc').textContent).toBe('Where the broth is.');
+    fireEvent.click(card.getByTestId('edit-own'));
+    expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', { slug: 'said', title: 'List said', desc: 'Where the broth is.' });
+    expect(navigation.navigate).not.toHaveBeenCalledWith('CollectionDetail', expect.anything());
+  });
+
+  it('asks for a description where there is none', async () => {
+    state.me = LAN.id;
+    state.shelf = [list('bare')];
+    state.mine = state.shelf;
+    const navigation = await show();
+    const add = within(screen.getAllByTestId('person-act')[0]).getByTestId('activity-desc-add');
+    expect(add.textContent).toBe(ASK);
+    fireEvent.click(add);
+    expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', expect.objectContaining({ slug: 'bare', title: 'List bare' }));
+  });
+
+  it('offers neither on somebody else’s page, nor to a reader signed out', async () => {
+    state.me = 'me-id';
+    state.shelf = [list('said', { desc_en: 'Where the broth is.' }), list('bare')];
+    await show();
+    expect(screen.getByTestId('activity-desc').textContent).toBe('Where the broth is.');
+    expect(screen.queryByTestId('edit-own')).toBeNull();
+    expect(screen.queryByText(ASK)).toBeNull();
+    cleanup();
+    state.me = null;
+    await show();
+    expect(screen.queryByTestId('edit-own')).toBeNull();
+    expect(screen.queryByText(ASK)).toBeNull();
   });
 });

@@ -432,7 +432,8 @@ describe('your own visits', () => {
     await show('me', ME, [visit('k1', { audience: 'private' }), visit('k2', { audience: 'friends', note: 'Mine.' })]);
     const [bare, noted] = cards();
     expect(within(bare).getByTestId('visit-note-add')).toBeTruthy();
-    expect(within(noted).getByTestId('visit-note').textContent).toBe('Mine.');
+    expect(within(noted).getByTestId('visit-note').getAttribute('aria-label')).toBe('Your note: Mine.. Edit');
+    expect(within(noted).getByTestId('edit-own').textContent).toBe('Edit');
     expect(screen.queryByTestId('activity-desc')).toBeNull();
     // Both lead their cards, the ask where a note would stand.
     expect(within(noted).getByTestId('activity-lead').contains(within(noted).getByTestId('visit-note'))).toBe(true);

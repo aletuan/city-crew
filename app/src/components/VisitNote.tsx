@@ -8,6 +8,12 @@
 // press, and the card around it opens the place. The pencil says this
 // line is the one that edits.
 //
+// And the word with it (owner, 29 Nov 2026): the pencil alone, at the
+// far end of the first line, was still not read as a control. "Edit"
+// follows the note's last word now, or has a line of its own under a
+// note too long to end in sight — `WordsThenEdit`, which has the four
+// ways that were drawn. The note is still one press from end to end.
+//
 // A visit with none carries the invitation the empty description of a
 // list does, and the empty bio (`collectionDetail/head`, `BioInvite`):
 // faint italic words and the small pencil in the app's gold (owner,
@@ -26,6 +32,7 @@ import { useI18n } from '../lib/i18n';
 import { colors } from '../theme';
 import { PencilGlyph } from './PencilGlyph';
 import { PressableScale } from './ui';
+import WordsThenEdit from './WordsThenEdit';
 
 export default function VisitNote({ note, onEdit, lead = false }: {
   note: string | null | undefined;
@@ -53,13 +60,7 @@ export default function VisitNote({ note, onEdit, lead = false }: {
       testID={note ? 'visit-note' : 'visit-note-add'}
     >
       {note ? (
-        <>
-          <Text style={lead ? s.lead : s.said} numberOfLines={lead ? 4 : 2}>{note}</Text>
-          {/* On the first line, not the middle of the paragraph: centred
-              on four lines it floated by nothing (owner's recording,
-              28 Nov 2026). */}
-          <View style={lead ? s.penLead : s.pen} testID="visit-note-pen"><PencilGlyph color={colors.sun} /></View>
-        </>
+        <WordsThenEdit text={note} style={lead ? s.lead : s.said} lines={lead ? 4 : 2} />
       ) : (
         <>
           <Text style={s.ask} numberOfLines={1}>{ask}</Text>
@@ -74,7 +75,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, alignSelf: 'flex-start', marginTop: 2 },
   // The glyph's box the height of the first line, the glyph in its middle.
   pen: { height: 20, justifyContent: 'center' },
-  penLead: { height: 22, justifyContent: 'center' },
   said: { flexShrink: 1, color: colors.textSecondary, fontSize: 14, lineHeight: 20 },
   lead: { flexShrink: 1, color: colors.text, fontSize: 16, lineHeight: 22 },
   ask: { flexShrink: 1, color: colors.textTertiary, fontSize: 14, lineHeight: 20, fontStyle: 'italic' },
