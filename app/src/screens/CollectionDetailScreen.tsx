@@ -84,7 +84,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
 
   // The cards or the grid, the places a chosen kind leaves, and the drag
   // that puts them in order: `useListArrange`.
-  const kit = useListArrange({ owned, members, drafted, shuffle, narrowed, chosen, userId, navigation });
+  const kit = useListArrange({ owned, members, drafted, shuffle, narrowed, chosen, userId, navigation, title });
   const { grid, pickView, onScrolled, lift } = kit;
 
   // Saving a copy of a list and deleting your own: `useCopyRemove`, the

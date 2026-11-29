@@ -717,10 +717,29 @@ describe('your own list', () => {
     expect(heart.textContent).toBe('');
   });
 
+  // A place is opened with the list it is in (29 Nov 2026): its name
+  // and its places as they stand on screen, each cut down to what the
+  // place's page draws of it — `placeDetail/Trail`.
+  it('opens a place with the list it is in: its name, and its places in the order on screen', () => {
+    const { raw } = show();
+    fireEvent.click(screen.getByText('card:Cafe Giang'));
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', {
+      slug: 'cafe',
+      trail: {
+        title: 'Old Quarter eats',
+        places: [
+          { slug: 'pho', name: 'Pho 10', cover: null, emoji: null },
+          { slug: 'cafe', name: 'Cafe Giang', cover: null, emoji: null },
+          { slug: 'museum', name: 'Fine Arts Museum', cover: null, emoji: null },
+        ],
+      },
+    });
+  });
+
   it('opens a place from its card', () => {
     const { raw } = show();
     fireEvent.click(screen.getByText('card:Cafe Giang'));
-    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cafe' });
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', expect.objectContaining({ slug: 'cafe' }));
   });
 
   // The old dashed slot at the end of the list stays gone (owner, 16 Oct
@@ -1719,7 +1738,7 @@ describe('reordering', () => {
     const { raw } = show();
     expect(card('pho').delayLongPress).toBeGreaterThanOrEqual(300);
     fireEvent.click(screen.getByText('card:Cafe Giang'));
-    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cafe' });
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', expect.objectContaining({ slug: 'cafe' }));
   });
 
   it('offers no hold on a list of one', () => {
@@ -1746,7 +1765,7 @@ describe('reordering', () => {
     state.cols = [collection({ owner_id: 'curator', is_public: true })];
     const { raw } = show();
     fireEvent.click(screen.getByText('card:Cafe Giang'));
-    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cafe' });
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', expect.objectContaining({ slug: 'cafe' }));
   });
 
   // The list's responder must never meet an ordinary scroll or tap: it
@@ -2840,7 +2859,7 @@ describe('the chips', () => {
   it('narrows to one chosen kind, says how many, and clears in one tap', () => {
     eatery();
     state.mine = [collection({}, four)];
-    show();
+    const { raw } = show();
     expect(chip('eats').getAttribute('role')).toBe('button');
     expect(['eats', 'cafes', 'heritage', 'nightlife'].some(on)).toBe(false);
     expect(cards()).toHaveLength(4);
@@ -2848,6 +2867,10 @@ describe('the chips', () => {
     expect(on('nightlife')).toBe(true);
     expect(cards()).toEqual(['card:Cafe Giang']);
     expect(screen.getByTestId('collection-filter-count').textContent).toBe('1 of 4 places');
+    // A place opened now is opened with the list as narrowed: the one.
+    fireEvent.click(screen.getByText('card:Cafe Giang'));
+    const opened = raw.navigate.mock.calls.at(-1)![1] as { trail: { places: { slug: string }[] } };
+    expect(opened.trail.places.map((x) => x.slug)).toEqual(['cafe']);
     // No pill (owner, 12 Nov 2026): the dot and the word, and the chosen
     // one says so as Explore's filter row does — the accent rule under the
     // word, drawn clear on the rest so nothing moves — on no fill at all.
@@ -4017,14 +4040,14 @@ describe('the grid', () => {
     const { raw } = show();
     await waitFor(() => expect(screen.getByTestId('collection-tile-1')).toBeTruthy());
     fireEvent.click(screen.getByTestId('collection-tile-1'));
-    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cafe' });
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', expect.objectContaining({ slug: 'cafe' }));
   });
 
   it('opens a place from its tile', () => {
     const { raw } = show();
     toGrid();
     fireEvent.click(screen.getByTestId('collection-tile-1'));
-    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cafe' });
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', expect.objectContaining({ slug: 'cafe' }));
   });
 
   it('lifts nothing on somebody else’s list', async () => {

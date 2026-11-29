@@ -1,4 +1,5 @@
 import type { CoverFrom } from './lib/coverMorph';
+import type { PlaceTrail } from './lib/placeTrail';
 import type { WhereKind } from './lib/planHeading';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { createNavigationContainerRef, type RouteProp } from '@react-navigation/native';
@@ -105,7 +106,17 @@ export type RootStackParamList = {
       cityId: string; title: string; desc: string; placeSlugs: string[];
     };
   } | undefined;
-  PlaceDetail: { slug: string };
+  /**
+   * `trail`: the list the place was opened from, as its reader had it —
+   * a collection's places in the order on screen, the kinds chosen there
+   * applied (29 Nov 2026). With it the page offers the list's other
+   * places by name and picture and goes from one to the next in place
+   * (`placeDetail/Trail`). Absent from everywhere else a place opens:
+   * Explore, a search, a link, a check-in. What a chip draws travels in
+   * the params because a list can hold places the catalog in hand does
+   * not — another city's.
+   */
+  PlaceDetail: { slug: string; trail?: PlaceTrail };
   /** The place's photographs, for the guide who brought the place in.
    *  Keyed by slug like the detail it opens from, and registered in every
    *  stack that has `PlaceDetail`: the door is on that screen, and a

@@ -10,6 +10,8 @@ import { type FlatList, useWindowDimensions } from 'react-native';
 import { useTabBarClearance } from '../../components/ui';
 import { useEdgeSwipeBack, useListDrag } from '../../components/useListDrag';
 import { narrowTo } from '../../lib/collectionKinds';
+import { useI18n } from '../../lib/i18n';
+import { trailOf } from '../../lib/placeTrail';
 import { readerKey, COLLECTION_VIEW_KEY } from '../../lib/readerPrefs';
 import { oneOf, useStored } from '../../lib/stored';
 import type { Place } from '../../lib/types';
@@ -53,7 +55,7 @@ export const GRID_COLUMNS = 3;
  *  than a place. Not a slug: slugs never carry a "+". */
 export const ADD_CELL = '+add' as const;
 
-export function useListArrange({ owned, members, drafted, shuffle, narrowed, chosen, userId, navigation }: {
+export function useListArrange({ owned, members, drafted, shuffle, narrowed, chosen, userId, navigation, title }: {
   owned: boolean;
   members: Place[];
   /** The list in the order on screen, and the one move there is (`useReorderDraft`). */
@@ -64,7 +66,11 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   chosen: string[];
   userId: string | null | undefined;
   navigation: Nav;
+  /** The list's name, as the reader has it: a place opened from here is
+   *  told which list it came from. */
+  title: string;
 }) {
+  const { lang } = useI18n();
   const [view, pickView] = useStored<'list' | 'grid'>(
     readerKey(COLLECTION_VIEW_KEY, userId), 'grid', LIST_OR_GRID,
   );
@@ -130,7 +136,17 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   // last move still moves the place where it stands now.
   const latest = useRef(shuffle);
   useEffect(() => { latest.current = shuffle; });
-  const openPlace = useCallback((slug: string) => navigation.navigate('PlaceDetail', { slug }), [navigation]);
+  // A place is opened with the list it is in, as it stands on screen at
+  // the press: this order, these kinds (`placeDetail/Trail`). Read
+  // through a ref for the reason `step` reads its order through one — a
+  // card not drawn since the list last changed still opens with the
+  // list as it is now.
+  const trail = useRef({ title, shown, lang });
+  useEffect(() => { trail.current = { title, shown, lang }; });
+  const openPlace = useCallback((slug: string) => {
+    const now = trail.current;
+    navigation.navigate('PlaceDetail', { slug, trail: trailOf(now.title, now.shown, now.lang) });
+  }, [navigation]);
   const step = useCallback((index: number, by: -1 | 1) => latest.current(index, index + by), []);
   return {
     view, pickView, grid, shown, canArrange, tile, adding, lead, listRef, count: drafted.length,

@@ -33,11 +33,17 @@
 //
 // At its foot, on the left: the place's name, and under it Google's
 // score with whose it is ("★ 4.4 · 4.2k on Google"); over the name,
-// "City Crew pick" for a featured place. On the right the count, which
-// leads with the mark for opening: it and the photograph both open the
-// photographs to the whole screen (`PhotoViewer`) — see `PageCount`.
-// Nothing at the top right: the bookmark stood there, as on a card, until
-// Save became a part of the pill under the photograph (`Actions`).
+// "City Crew pick" for a featured place. On the right the count of its
+// photographs. At the top the bar's two discs: the way back, and the
+// zoom (`PlaceZoom`), which opens the photographs to the whole screen
+// (`PhotoViewer`) as a press on a photograph does.
+//
+// The zoom was the count's own mark for a morning — "⤢ 1 / 8", a press —
+// so the photograph carried no fourth mark. The bookmark has since left
+// the top right corner for the pill under the photograph (`Actions`),
+// and the owner moved the zoom there (29 Nov 2026): a control among the
+// bar's controls, where a reader looks for one, and the count back to
+// being a count.
 //
 // The name was on the sheet under the photograph, and the score a pill
 // on it as on the place's card, for a morning (29 Nov 2026). On the
@@ -66,13 +72,14 @@
 //
 // Not seen on a phone.
 
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useContext } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoCarousel from '../../components/PhotoCarousel';
 import PhotoViewer from '../../components/PhotoViewer';
+import { BarInk, PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { photosOf, type Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
@@ -105,7 +112,35 @@ const FOOT_SCRIM_AT = [0, 0.34, 1] as const;
  *  ("⤢ 12 / 12" is about 78 wide), the margin, and 12 between. */
 const COUNT_ROOM = 78 + space.page + 12;
 
-export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey }: {
+/**
+ * The zoom, as the bar's one tool over the photograph: a glyph in a disc
+ * of glass, the way back's twin at the other corner. The bar lends its
+ * ink (`BarInk`) and the disc its fade, as the bookmark had them here.
+ */
+export function PlaceZoom({ onOpen, glass }: {
+  onOpen: () => void;
+  /** The disc's fade as the photograph leaves the bar (`usePastCover`). */
+  glass: Animated.AnimatedInterpolation<number>;
+}) {
+  const { t } = useI18n();
+  const ink = useContext(BarInk);
+  return (
+    <View style={s.zoomBox}>
+      <Animated.View style={[s.zoomDisc, { opacity: glass }]} pointerEvents="none" testID="detail-zoom-glass" />
+      <PressableScale
+        onPress={onOpen} scaleTo={0.9}
+        contentStyle={s.zoomControl}
+        accessibilityRole="button"
+        accessibilityLabel={t('See the photos full screen', 'Xem ảnh toàn màn hình', '写真を全画面で見る', '全屏查看照片', '全螢幕檢視照片')}
+        testID="detail-zoom"
+      >
+        <Glyph name="expand-outline" size={ICON.action} color={ink ?? colors.text} />
+      </PressableScale>
+    </View>
+  );
+}
+
+export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing }: {
   place: Place;
   /** The place's whole name, for what VoiceOver says of a photograph. */
   name: string;
@@ -118,18 +153,22 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
   onPage: (i: number) => void;
   /** Remounts the strip when the cover changes under it. */
   scrollKey: string;
+  /**
+   * The photograph the whole screen shows, null while it is shut. The
+   * screen's, because two things open it: a press on a photograph, here,
+   * and the zoom in the bar (`PlaceZoom`). Its own from the moment it
+   * opens: the strip underneath does not follow it, so the strip is
+   * where it was left when this closes.
+   */
+  viewing: number | null;
+  onViewing: (i: number | null) => void;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const photos = photosOf(place);
   const google = useGoogleScore(place);
-  // The photograph the whole screen shows, null while it is shut. Its
-  // own from the moment it opens: the strip underneath does not follow
-  // it, so the strip is where it was left when this closes.
-  const [viewing, setViewing] = useState<number | null>(null);
-  const open = () => setViewing(Math.min(at, photos.length - 1));
-  const close = () => setViewing(null);
-  const openLabel = t('See the photos full screen', 'Xem ảnh toàn màn hình', '写真を全画面で見る', '全屏查看照片', '全螢幕檢視照片');
+  const open = () => onViewing(Math.min(at, photos.length - 1));
+  const close = () => onViewing(null);
 
   const overlays = (
     <>
@@ -165,8 +204,6 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
           countBottom={MARK_BOTTOM}
           attrStyle={[page.attr, s.attr]}
           attributionOf={(ph) => ph.attribution_name}
-          onOpen={open}
-          openLabel={openLabel}
           testID="detail-photos"
           renderPage={(ph, i, size) => (
             <Pressable
@@ -224,7 +261,7 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
           <PhotoViewer
             photos={photos.map((ph) => ({ id: ph.photo_uri, photo_uri: ph.photo_uri, credit: ph.attribution_name }))}
             index={viewing}
-            onIndex={setViewing}
+            onIndex={onViewing}
             onClose={close}
           />
         ) : null}
@@ -244,6 +281,11 @@ const s = StyleSheet.create({
   // No photograph: the place's emoji on the same dark, for the same ink.
   none: { backgroundColor: '#1C1D1C' },
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0 },
+  // The way back's box, mirrored: the control's 44 less 4 a side is the
+  // disc, and the disc's edge is 4 inside the page's margin.
+  zoomBox: { marginRight: -4 },
+  zoomControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  zoomDisc: { position: 'absolute', left: 4, top: 4, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
   scrimFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FOOT_SCRIM_H },
   words: { position: 'absolute', left: space.page, right: COUNT_ROOM, bottom: MARK_BOTTOM },
   // A person's name on their cover, to the point (`PersonScreen`): 22 on

@@ -5,8 +5,8 @@
 // sits in, and that it is not read aloud (each photograph names itself).
 
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, propsWhere, render, screen } from '../uitest/render';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '../uitest/render';
 
 import PageCount, { PAGE_COUNT_H } from './PageCount';
 
@@ -57,43 +57,5 @@ describe('PageCount', () => {
     render(<PageCount count={2} page={0} testID="count" />);
     expect(getComputedStyle(screen.getByTestId('count')).height).toBe(`${PAGE_COUNT_H}px`);
     expect(PAGE_COUNT_H).toBe(28);
-  });
-
-  // ── with somewhere to open to ──
-  //
-  // The place's page (29 Nov 2026): the count is also the press that
-  // opens the photographs to the whole screen, and says so with a mark.
-  describe('as the press that opens the photographs', () => {
-    it('leads with the mark, is named, and opens', () => {
-      const onOpen = vi.fn();
-      render(<PageCount count={4} page={1} onOpen={onOpen} openLabel="See the photos full screen" testID="count" />);
-      const pill = screen.getByRole('button', { name: 'See the photos full screen' });
-      expect(pill).toBe(screen.getByTestId('count'));
-      expect(pill.textContent).toBe('2 / 4');
-      expect(pill.firstElementChild!.getAttribute('data-icon')).toBe('expand-outline');
-      expect(getComputedStyle(pill).flexDirection).toBe('row');
-      // A control now: VoiceOver is told.
-      expect(pill.getAttribute('aria-hidden')).toBeNull();
-      fireEvent.click(pill);
-      expect(onOpen).toHaveBeenCalledTimes(1);
-    });
-
-    // 28 drawn, as the count is everywhere, and a thumb's 44 with the slop.
-    it('keeps the count’s height and corner, and lends itself 8 a side', () => {
-      render(<PageCount count={2} page={0} right={18} bottom={30} onOpen={() => {}} testID="count" />);
-      const pill = screen.getByTestId('count');
-      expect(getComputedStyle(pill).height).toBe(`${PAGE_COUNT_H}px`);
-      expect([pill.style.right, pill.style.bottom]).toEqual(['18px', '30px']);
-      const slop = propsWhere((p) => p.testID === 'count' && 'hitSlop' in p).hitSlop as unknown as { top: number; bottom: number };
-      expect(PAGE_COUNT_H + slop.top + slop.bottom).toBe(44);
-    });
-
-    it('is the mark alone for one photograph, and nothing for none', () => {
-      const { rerender } = render(<PageCount count={1} page={0} onOpen={() => {}} testID="count" />);
-      expect(screen.getByTestId('count').textContent).toBe('');
-      expect(screen.getByTestId('count').querySelector('[data-icon="expand-outline"]')).toBeTruthy();
-      rerender(<PageCount count={0} page={0} onOpen={() => {}} testID="count" />);
-      expect(screen.queryByTestId('count')).toBeNull();
-    });
   });
 });

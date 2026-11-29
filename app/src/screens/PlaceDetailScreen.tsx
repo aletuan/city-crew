@@ -49,6 +49,7 @@ import { kindsInOrder } from '../lib/categories';
 import { cityTz } from '../lib/clock';
 import { useI18n } from '../lib/i18n';
 import { localized } from '../lib/localized';
+import { photosOf } from '../lib/place';
 import { useSaveActions } from '../lib/save';
 import { colors } from '../theme';
 import { AmbientWarmth, Empty, useTabBarClearance } from '../components/ui';
@@ -61,7 +62,8 @@ import { usePhotoPage, usePlaceLookup } from './placeDetail/usePlacePage';
 import { CoverBar, usePastCover } from './person/Bar';
 import type { CheckinControl } from './placeDetail/CheckinPill';
 import { PlaceActions, useStuckActions } from './placeDetail/Actions';
-import { heroHeight, PlaceHero } from './placeDetail/Hero';
+import { heroHeight, PlaceHero, PlaceZoom } from './placeDetail/Hero';
+import { TrailNext, TrailStrip } from './placeDetail/Trail';
 import { ScoreRow } from './placeDetail/ScoreRow';
 import { s } from './placeDetail/styles';
 
@@ -79,6 +81,12 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // under the bar; and the page's check-in button, lent to it — `Actions`.
   const stuck = useStuckActions({ heroH, barScroll: bar.onScroll, scroll: bar.scroll });
   const [checkin, setCheckin] = useState<CheckinControl | null>(null);
+  // The photograph the whole screen shows — `PlaceHero`'s `viewing`.
+  const [viewing, setViewing] = useState<number | null>(null);
+  // The list the place was opened from, and the way to another of its
+  // places: in place, so the way back is still the list (`Trail`).
+  const { trail } = route.params;
+  const toPlace = (slug: string) => navigation.replace('PlaceDetail', { slug, trail });
   const { place, loading } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
   const { photoIndex, setPhotoIndex, pageKey, coverUri } = usePhotoPage(place);
@@ -129,6 +137,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // none of them (owner).
   const fullName = localized(place, 'name', lang);
   const name = splitName(fullName);
+  const hasPhotos = photosOf(place).length > 0;
 
   return (
     // The photograph runs under the clock; the bar floats over it. The
@@ -142,8 +151,10 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         onBack={() => navigation.goBack()}
         backTestID="detail-back"
         ownGlass
-        // No tool of its own: Save is in the pill, on the page and here.
-        tools={null}
+        // The zoom, while there is a photograph under the bar to open:
+        // none for a place with no photograph, and none once the page's
+        // ground is the bar's. Save is in the pill, on the page and here.
+        tools={hasPhotos && !bar.past ? <PlaceZoom onOpen={() => setViewing(photoIndex)} glass={bar.glass} /> : null}
         under={stuck.stuck ? (
           <Animated.View style={[s.stuck, stuck.style]} testID="detail-stuck">
             <PlaceActions place={place} lent={checkin} onSave={() => save(place)} compact />
@@ -172,6 +183,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         <PlaceHero
           place={place} name={fullName} title={name.title} width={width} height={heroH}
           page={photoIndex} onPage={setPhotoIndex} scrollKey={pageKey}
+          viewing={viewing} onViewing={setViewing}
         />
 
         <View style={s.body}>
@@ -189,6 +201,9 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               onPillLayout={stuck.onPillLayout}
             />
           </View>
+
+          {/* The list's other places, when the page was opened from one. */}
+          <TrailStrip trail={trail} slug={place.slug} onGo={toPlace} />
 
           {/* The desk's words, and the place's kinds as their foot: every
               category, as a dot in the kind's colour and its name — the
@@ -238,6 +253,9 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
 
           {/* ── info card ── */}
           <InfoCard place={place} address={address} tz={cityTz(cities, place.city_id)} />
+
+          {/* The next of them, for a reader who has read to here. */}
+          <TrailNext trail={trail} slug={place.slug} onGo={toPlace} />
 
         </View>
       </ScrollView>
