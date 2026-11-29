@@ -2588,10 +2588,10 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     timing.mockRestore();
   });
 
-  // The credit is owed while the picture shows; with the strip up it
-  // stands 6 over it, and back at the screen's foot when a tap puts the
-  // strip away.
-  it('stands the photographer’s credit on the strip, and at the foot without it', () => {
+  // The credit is owed while the picture shows: on the picture's own
+  // foot, 6 over the strip's place — and there still when a tap puts
+  // the strip away, since the picture's frame does not move.
+  it('stands the photographer’s credit at the picture’s foot, over the strip’s place, strip or no strip', () => {
     state.credit = true;
     from({ p: place({ place_photos: [photo('a.jpg', { is_cover: true, attribution_name: 'Linh' })] }) });
     zoom();
@@ -2602,7 +2602,81 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     expect(credit()).toBe('98px');
     fireEvent.click(screen.getByTestId('photo-viewer-page-a.jpg'));
     expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
-    expect(credit()).toBe('10px');
+    expect(credit()).toBe('98px');
+  });
+
+  // ── the picture in a frame ──
+  //
+  // Between the bar and the strip, not under them (owner, 29 Nov 2026):
+  // a tall photograph ran up under the place's name and the clock.
+  const frameOf = (uri: string) => {
+    const at = StyleSheet.flatten(propsWhere((p) => (p.source as { uri?: string } | undefined)?.uri === uri && p.contentFit === 'contain').style as StyleProp<ViewStyle>) ?? {};
+    return [at.position, at.top, at.bottom, at.left, at.right];
+  };
+  const measure = (id: string, height: number) => act(() => {
+    (propsWhere((p) => p.testID === id).onLayout as (e: unknown) => void)({ nativeEvent: { layout: { height } } });
+  });
+
+  it('draws the photograph between the bar and the strip, as each is measured', () => {
+    from();
+    zoom();
+    // Before either is measured: the bar's parts added up (8 + 38 under
+    // a clock of 0 here), and no foot yet.
+    expect(frameOf('a.jpg')).toEqual(['absolute', 46, 0, 0, 0]);
+    measure('photo-viewer-bar', 111);
+    measure('photo-viewer-foot', 126);
+    expect(frameOf('a.jpg')).toEqual(['absolute', 111, 126, 0, 0]);
+    expect(frameOf('b.jpg')).toEqual(['absolute', 111, 126, 0, 0]);
+  });
+
+  // The owner did not want the picture changing size under a finger.
+  it('keeps the frame where it is when a tap puts the bar and the strip away', () => {
+    from();
+    zoom();
+    measure('photo-viewer-bar', 111);
+    measure('photo-viewer-foot', 126);
+    fireEvent.click(screen.getByTestId('photo-viewer-page-a.jpg'));
+    expect(screen.queryByTestId('photo-viewer-bar')).toBeNull();
+    expect(frameOf('a.jpg')).toEqual(['absolute', 111, 126, 0, 0]);
+  });
+
+  // No strip, opened from anywhere else: the bar's room at the top, and
+  // the screen's own safe foot.
+  it('leaves only the bar’s room for a place with no list', () => {
+    show(place({ place_photos: shots }));
+    zoom();
+    measure('photo-viewer-bar', 111);
+    expect(frameOf('a.jpg')).toEqual(['absolute', 111, 0, 0, 0]);
+  });
+
+  // "1/1" for a beat, then "1/6": one photograph, said of a place with
+  // six. The count waits for the set; the line it stands on does not go.
+  it('does not count the photographs until the rest have arrived', () => {
+    state.photos = { loading: true, data: {} };
+    const n = from();
+    zoom();
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe(' ');
+    expect(screen.getByTestId('photo-viewer-title').textContent).toBe('Cộng Cà Phê');
+    state.photos = { loading: false, data: { 'cong-caphe': [...shots, photo('c.jpg', { sort_order: 2 })] } };
+    n.onto('cong-caphe');
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/3');
+  });
+
+  // Asked again with the set already in hand — the catalog reloads after
+  // the gallery changes a photograph — the count stays on screen.
+  it('keeps counting a set it already has while it is asked for again', () => {
+    state.photos = { loading: true, data: { 'cong-caphe': [...shots, photo('c.jpg', { sort_order: 2 })] } };
+    from();
+    zoom();
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/3');
+  });
+
+  // A set that could not be asked for is the cover alone, and says so.
+  it('counts what it has when the rest could not be had', () => {
+    state.photos = { loading: false, data: {} };
+    from();
+    zoom();
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/2');
   });
 
   it('keeps the strip on the list’s last place', () => {

@@ -62,6 +62,12 @@ const MAX_ZOOM = 3;
  *  the same order. Chosen by eye on a drawing, not measured on a phone. */
 export const SET_FADE_MS = 220;
 
+/** The bar's own height before it is measured: 8 over it, and the taller
+ *  of its parts — the title's line and the count's under it, 38, against
+ *  the ×'s 36. */
+const BAR_PAD = 8;
+const BAR_ROW = 38;
+
 /** What the viewer draws of a photograph: a gallery's, or a visit's own
  *  (K4 of `docs/checkin-photos-plan.md`), whose link changes hourly and
  *  so is cached by the key it is handed rather than by its URL. */
@@ -74,7 +80,7 @@ export type ViewerPhoto = Pick<GalleryPhoto, 'id' | 'photo_uri'> & {
   credit?: string | null;
 };
 
-export default function PhotoViewer({ photos, index, onIndex, onClose, title, action, foot, setKey }: {
+export default function PhotoViewer({ photos, index, onIndex, onClose, title, action, foot, setKey, countPending = false }: {
   photos: ViewerPhoto[];
   /** The photograph shown, by its place in `photos`. */
   index: number;
@@ -104,13 +110,43 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
    * the foot rebuilt from its start (owner's recording, 29 Nov 2026).
    */
   setKey?: string;
+  /**
+   * The set is still arriving: the count is not said until it has. A
+   * place's page has the cover at once and the rest a beat later, and
+   * "1/1" was on screen for that beat before "1/6" (owner's recording,
+   * 29 Nov 2026) — one photograph, said of a place with six.
+   */
+  countPending?: boolean;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [chrome, setChrome] = useState(true);
-  // The foot's height, so the credit can stand clear of it.
+  // ── a frame between the bar and the foot ──
+  //
+  // With a title or a foot — a place's photographs — the picture is
+  // drawn in what the two leave of the screen and not under them
+  // (owner, 29 Nov 2026). It filled the screen, as it still does with
+  // neither: a tall photograph ran up under the title and the clock,
+  // white type on whatever the top of the picture was, and down under
+  // the strip. A scrim across its top was the first answer; the owner's
+  // was better — nothing is laid over the picture, and nothing of it is
+  // darkened. What it costs is size, and only for a photograph taller
+  // than the frame: on an 852pt phone about 615 are left, so a 9:16
+  // photograph (699 at full width) is drawn at 88%, with 24 of black
+  // either side; a 3:4 one (524) is as it was. Computed, not seen.
+  //
+  // The frame does not move when a tap puts the bar and the foot away:
+  // the owner did not want the picture changing size under a finger.
+  //
+  // Both heights are measured; until they are, the bar's is what its
+  // parts add up to and the foot's is nothing.
+  const framed = !!title || !!foot;
+  const [barH, setBarH] = useState(insets.top + BAR_PAD + BAR_ROW);
   const [footH, setFootH] = useState(0);
+  const frame = framed
+    ? { position: 'absolute' as const, left: 0, right: 0, top: barH, bottom: foot ? footH : insets.bottom }
+    : StyleSheet.absoluteFill;
   // Where the pages start, fixed at opening — and again for each new
   // set: the offset is the finger's from then on, and moving it as the
   // index follows would fight it.
@@ -166,7 +202,7 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
               accessibilityLabel={`${t('Photo', 'Ảnh', '写真', '照片', '照片')} ${i + 1}/${photos.length}`}
               testID={`photo-viewer-page-${ph.id}`}
             >
-              <Image source={{ uri: ph.photo_uri, cacheKey: ph.cacheKey }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+              <Image source={{ uri: ph.photo_uri, cacheKey: ph.cacheKey }} style={frame} contentFit="contain" transition={150} />
             </Pressable>
           </ScrollView>
         ))}
@@ -175,7 +211,12 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
 
       {chrome && (
         <>
-          <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+          <View
+            style={[s.top, { paddingTop: insets.top + BAR_PAD }]}
+            pointerEvents="box-none"
+            onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+            testID="photo-viewer-bar"
+          >
             <PressableScale
               contentStyle={s.round}
               hitSlop={PHOTO_SLOP}
@@ -188,7 +229,9 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
             </PressableScale>
             <View style={s.middle}>
               {title ? <Text style={s.title} numberOfLines={1} accessibilityRole="header" testID="photo-viewer-title">{title}</Text> : null}
-              <Text style={title ? s.countUnder : s.count} testID="photo-viewer-count">{count}</Text>
+              {/* The line is kept while the count waits, so the title
+                  does not drop a line and come back. */}
+              <Text style={title ? s.countUnder : s.count} testID="photo-viewer-count">{countPending ? ' ' : count}</Text>
             </View>
             {/* The ×'s width on the other side, so the count is centred;
                 or the caller's one control, which sets its own. */}
@@ -216,7 +259,9 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
       ) : null}
       <PhotoCredit
         name={p.credit}
-        style={[s.credit, { bottom: chrome && foot ? footH + 6 : insets.bottom + 10 }]}
+        // On the picture's own foot: over the strip's place whether the
+        // strip is showing or not, since the frame does not move.
+        style={[s.credit, { bottom: foot ? footH + 6 : insets.bottom + 10 }]}
         testID="photo-viewer-credit"
       />
     </View>

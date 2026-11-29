@@ -22,6 +22,13 @@ vi.mock('react-native', async (orig) => ({
   useWindowDimensions: () => PHONE,
 }));
 
+// The clock's and the home bar's room, as a phone has them: the shared
+// stub says none, and the picture's frame is measured from both.
+const inset = vi.hoisted(() => ({ top: 0, bottom: 0 }));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: inset.top, bottom: inset.bottom, left: 0, right: 0 }),
+}));
+
 import PhotoViewer, { settledPage } from './PhotoViewer';
 
 const score: PhotoScore = {
@@ -211,6 +218,48 @@ describe('PhotoViewer', () => {
       expect(title.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // The count steps down under a title: 12 where it is 16 alone.
       expect(styleOf('photo-viewer-count').fontSize).toBe(12);
+    });
+
+    // With neither, the picture has the whole screen, as it always had:
+    // a review's photographs, the gallery's.
+    it('gives the picture the whole screen with neither', () => {
+      const photos = gallery(1);
+      render(<PhotoViewer photos={photos} index={0} onIndex={() => {}} onClose={() => {}} />);
+      type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps: Record<string, unknown> | null };
+      const host = document.body.firstElementChild as unknown as Record<string, { stateNode: { current: Fiber } }>;
+      const key = Object.keys(host).find((k) => k.startsWith('__reactContainer'))!;
+      const stack: Fiber[] = [host[key].stateNode.current];
+      let picture: Record<string, unknown> | undefined;
+      while (stack.length && !picture) {
+        const f = stack.pop()!;
+        if (f.memoizedProps?.contentFit === 'contain') picture = f.memoizedProps;
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+      expect(flat(picture!.style)).toEqual({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 });
+    });
+
+    // The frame, on a phone with a clock and a home bar: under the bar
+    // (the clock's 59, 8, and the bar's 38 until it is measured), and
+    // clear of the home bar where there is no foot to stand on it.
+    it('frames the picture under the bar and over the home bar when it has a title and no foot', () => {
+      inset.top = 59;
+      inset.bottom = 34;
+      render(<PhotoViewer photos={gallery(1)} index={0} onIndex={() => {}} onClose={() => {}} title="Pizza 4P’s" />);
+      type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps: Record<string, unknown> | null };
+      const host = document.body.firstElementChild as unknown as Record<string, { stateNode: { current: Fiber } }>;
+      const key = Object.keys(host).find((k) => k.startsWith('__reactContainer'))!;
+      const stack: Fiber[] = [host[key].stateNode.current];
+      let picture: Record<string, unknown> | undefined;
+      while (stack.length && !picture) {
+        const f = stack.pop()!;
+        if (f.memoizedProps?.contentFit === 'contain') picture = f.memoizedProps;
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+      expect(flat(picture!.style)).toEqual({ position: 'absolute', left: 0, right: 0, top: 105, bottom: 34 });
+      inset.top = 0;
+      inset.bottom = 0;
     });
 
     it('is as it was with none: the count alone, at its own size', () => {
