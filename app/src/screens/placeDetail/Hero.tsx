@@ -290,11 +290,10 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
       <Modal visible={viewing !== null && photos.length > 0} transparent animationType="fade" onRequestClose={close} onDismiss={settle} statusBarTranslucent>
         {viewing !== null ? (
           <PhotoViewer
-            // A place's own: going to another of the list's places from
-            // here keeps the modal up and starts this again at that
-            // place's first photograph (the pager's offset is fixed when
-            // it mounts).
-            key={place.slug}
+            // Going to another of the list's places from here keeps
+            // the view up: its pages begin again and fade in, and the
+            // strip at its foot slides along (`PhotoViewer`, `Trail`).
+            setKey={place.slug}
             photos={photos.map((ph) => ({ id: ph.photo_uri, photo_uri: ph.photo_uri, credit: ph.attribution_name }))}
             index={viewing}
             onIndex={onViewing}

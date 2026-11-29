@@ -36,7 +36,7 @@
 // Seen on the owner's phone in its first cut, which replaced the screen
 // and showed the old page between two places; not seen since.
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { PressableScale } from '../../components/ui';
@@ -71,11 +71,30 @@ export function TrailStrip({ trail, slug, onGo }: {
   const { t } = useI18n();
   const strip = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const here = placeIn(trail, slug);
+  // Where each chip is, as it lays out, and whether the strip has been
+  // opened on one yet.
+  const xs = useRef<Record<string, number>>({});
+  const opened = useRef(false);
+  const bring = (x: number, animated: boolean) => {
+    strip.current?.scrollTo({ x: Math.max(0, x - space.page - PEEK), animated });
+  };
+  // ── moving along the list ──
+  // The strip stays where it is when the place changes, and slides to
+  // the new one: the light chip moving along is what says "the next
+  // place" (owner's recording, 29 Nov 2026 — it was torn down with the
+  // photographs and drawn again from its start, pictures and all, and
+  // then jumped). Opening is not animated: the view has only just come.
+  useEffect(() => {
+    const x = xs.current[slug];
+    if (opened.current && x !== undefined) bring(x, true);
+  }, [slug]);
   if (!trail || here === null) return null;
-  // Once the chip in hand knows where it is, the strip opens on it. Not
-  // animated: the page has only just arrived.
-  const onHere = (e: LayoutChangeEvent) => {
-    strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - space.page - PEEK), animated: false });
+  const onChip = (at: string, on: boolean) => (e: LayoutChangeEvent) => {
+    xs.current[at] = e.nativeEvent.layout.x;
+    if (on && !opened.current) {
+      opened.current = true;
+      bring(e.nativeEvent.layout.x, false);
+    }
   };
   return (
     <View testID="detail-trail">
@@ -103,7 +122,7 @@ export function TrailStrip({ trail, slug, onGo }: {
               disabled={on}
               haptic="selection"
               scaleTo={0.96}
-              onLayout={on ? onHere : undefined}
+              onLayout={onChip(stop.slug, on)}
               accessibilityRole="button"
               accessibilityLabel={stop.name}
               accessibilityHint={on ? undefined : t('Opens this place', 'Mở địa điểm này', 'このスポットを開く', '打开这个地点', '開啟這個地點')}

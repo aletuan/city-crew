@@ -16,7 +16,7 @@
 // behaviour under test.
 
 import React from 'react';
-import { Alert, Linking, Platform, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Alert, Animated, Linking, Platform, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within } from '../uitest/render';
 import { pinImage } from '../components/mapPins';
@@ -2509,21 +2509,83 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     expect(screen.getByTestId('detail-no-photo')).toBeTruthy();
   });
 
+  /** Lay the strip's chips out as a phone would, 150 apart from 18. */
+  const layChips = () => act(() => {
+    trail.places.forEach((stop, i) => {
+      (propsWhere((p) => p.testID === `detail-trail-${stop.slug}` && 'onLayout' in p).onLayout as unknown as (e: unknown) => void)(
+        { nativeEvent: { layout: { x: 18 + i * 150, width: 142 } } },
+      );
+    });
+  });
+  const stripScroll = () => {
+    const scrollTo = vi.fn();
+    (screen.getByTestId('detail-trail-strip') as unknown as { scrollTo: typeof scrollTo }).scrollTo = scrollTo;
+    return scrollTo;
+  };
+
   // The strip opens on the place in hand, a piece of the one before it
-  // showing: 40 of it, inside the page's margin.
+  // showing: 40 of it, inside the page's margin. Once, and not animated:
+  // the view has only just come.
   it('opens the strip on the place in hand, with the one before it showing', () => {
     from();
     zoom();
-    const scrollTo = vi.fn();
-    const strip = screen.getByTestId('detail-trail-strip') as unknown as { scrollTo: typeof scrollTo };
-    strip.scrollTo = scrollTo;
-    const onLayout = (id: string) => propsWhere((p) => p.testID === id && 'onLayout' in p).onLayout as unknown as ((e: unknown) => void) | undefined;
-    expect(onLayout('detail-trail-pazzi')).toBeUndefined();
-    act(() => { onLayout('detail-trail-cong-caphe')!({ nativeEvent: { layout: { x: 148, width: 130 } } }); });
-    expect(scrollTo).toHaveBeenCalledWith({ x: 148 - space.page - 40, animated: false });
-    // The first place has nothing before it to show.
-    act(() => { onLayout('detail-trail-cong-caphe')!({ nativeEvent: { layout: { x: 18, width: 130 } } }); });
-    expect(scrollTo).toHaveBeenLastCalledWith({ x: 0, animated: false });
+    const scrollTo = stripScroll();
+    layChips();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ x: 168 - space.page - 40, animated: false });
+    // A second layout — a name gone bold — does not throw it back.
+    layChips();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens at its start for the list’s first place, which has nothing before it', () => {
+    from({ slug: 'pazzi' });
+    zoom();
+    const scrollTo = stripScroll();
+    layChips();
+    expect(scrollTo).toHaveBeenCalledWith({ x: 0, animated: false });
+  });
+
+  // ── moving along ──
+  //
+  // The owner's second recording (29 Nov 2026): no page between two
+  // places any more, but a black screen for a beat, and the strip torn
+  // down and drawn again from its start before it jumped. So the view
+  // and its strip stay; the photographs come in over a fifth of a second
+  // and the strip slides to the new place's chip.
+  it('slides the strip along to the new place, the same strip and not a new one', () => {
+    const n = from({ also: [xoa()] });
+    zoom();
+    const strip = screen.getByTestId('detail-trail-strip');
+    const foot = screen.getByTestId('photo-viewer-foot');
+    const scrollTo = stripScroll();
+    layChips();
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByTestId('detail-trail-xoa'));
+    n.onto('xoa');
+    expect(screen.getByTestId('detail-trail-strip')).toBe(strip);
+    expect(screen.getByTestId('photo-viewer-foot')).toBe(foot);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ x: 318 - space.page - 40, animated: true });
+  });
+
+  it('brings the new place’s photographs in from nothing, and leaves the bar where it is', () => {
+    const timing = vi.spyOn(Animated, 'timing');
+    const n = from({ also: [xoa()] });
+    zoom();
+    // Opening is the modal's own fade: nothing of this one's.
+    expect(timing.mock.calls.filter(([, c]) => (c as { duration?: number }).duration === 220)).toHaveLength(0);
+    const bar = screen.getByTestId('photo-viewer-close');
+    const opacity = () => (StyleSheet.flatten(propsWhere((p) => p.testID === 'photo-viewer-set').style as StyleProp<ViewStyle>) as unknown as
+      { opacity: { __getValue: () => number } }).opacity;
+    expect(opacity().__getValue()).toBe(1);
+    const set = vi.spyOn(opacity() as unknown as { setValue: (v: number) => void }, 'setValue');
+    fireEvent.click(screen.getByTestId('detail-trail-xoa'));
+    n.onto('xoa');
+    expect(set).toHaveBeenCalledWith(0);
+    expect(timing).toHaveBeenCalledWith(opacity(), expect.objectContaining({ toValue: 1, duration: 220, useNativeDriver: true }));
+    expect(screen.getByTestId('photo-viewer-close')).toBe(bar);
+    timing.mockRestore();
   });
 
   // The credit is owed while the picture shows; with the strip up it

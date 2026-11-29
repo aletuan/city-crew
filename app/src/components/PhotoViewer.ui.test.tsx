@@ -241,4 +241,49 @@ describe('PhotoViewer', () => {
       expect(screen.getByTestId('strip')).toBeTruthy();
     });
   });
+
+  // ── another set, with the view still up ──
+  //
+  // A place's page going to the next place of a list (`setKey`): the
+  // pages begin again at the index given, and nothing else is rebuilt.
+  describe('given another set while it is up', () => {
+    const offset = () => {
+      type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps: Record<string, unknown> | null };
+      const host = document.body.firstElementChild as unknown as Record<string, { stateNode: { current: Fiber } }>;
+      const key = Object.keys(host).find((k) => k.startsWith('__reactContainer'))!;
+      const stack: Fiber[] = [host[key].stateNode.current];
+      while (stack.length) {
+        const f = stack.pop()!;
+        if (f.memoizedProps?.testID === 'photo-viewer-pager' && 'contentOffset' in f.memoizedProps) {
+          return (f.memoizedProps.contentOffset as { x: number }).x;
+        }
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+      throw new Error('no pager');
+    };
+
+    it('begins the pages again for the new set, and keeps its bar', () => {
+      const { rerender } = render(<PhotoViewer photos={gallery(3)} index={2} onIndex={() => {}} onClose={() => {}} setKey="a" />);
+      const width = offset() / 2;
+      expect(width).toBeGreaterThan(0);
+      const close = screen.getByTestId('photo-viewer-close');
+      const pager = screen.getByTestId('photo-viewer-pager');
+      rerender(<PhotoViewer photos={gallery(2)} index={0} onIndex={() => {}} onClose={() => {}} setKey="b" />);
+      expect(offset()).toBe(0);
+      expect(screen.getByTestId('photo-viewer-pager')).not.toBe(pager);
+      expect(screen.getByTestId('photo-viewer-close')).toBe(close);
+      expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/2');
+    });
+
+    // The same set, another photograph: the offset is the finger's.
+    it('leaves the pages where the finger has them while the set is the same', () => {
+      const { rerender } = render(<PhotoViewer photos={gallery(3)} index={2} onIndex={() => {}} onClose={() => {}} setKey="a" />);
+      const at = offset();
+      const pager = screen.getByTestId('photo-viewer-pager');
+      rerender(<PhotoViewer photos={gallery(3)} index={0} onIndex={() => {}} onClose={() => {}} setKey="a" />);
+      expect(offset()).toBe(at);
+      expect(screen.getByTestId('photo-viewer-pager')).toBe(pager);
+    });
+  });
 });
