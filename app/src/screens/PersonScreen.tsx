@@ -135,7 +135,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   Avatar, EmptyState, GradientCta, PressableScale, Screen, Skeleton, useTabBarClearance,
 } from '../components/ui';
-import { PHOTO_DISC } from '../components/ui/controls';
+import { INK_GAP_END, PHOTO_DISC } from '../components/ui/controls';
 import { Glyph, ICON } from '../components/ui/glyph';
 import { useFriendButtons } from '../components/FriendButton';
 import { usePullControl } from '../lib/usePull';
@@ -219,6 +219,15 @@ const SHEET_ROUND = photoSheet.round;
 const UNDER_BAR = BAR_H + 10;
 /** The camera's reach past its 36 a side: the 44 a thumb is owed. */
 const CAMERA_SLOP = (44 - PHOTO_DISC) / 2;
+/** The camera under the gear, one above the other (owner's screenshot,
+ *  29 Nov 2026). The bar's tools are hung past the page's margin by the
+ *  gear's empty edge (`INK_GAP_END`, in `person/Tools`), so the gear's
+ *  middle is 22 − 13 = 9 inside the margin; the camera's 36 ended at the
+ *  margin, its middle 18 inside — 9 to the left of the gear, read off the
+ *  screenshot as 8. Hung by the difference, the two middles are one
+ *  line, and the disc's edge is 1 inside the pill's: the pill runs 10
+ *  past the margin, the disc 9. By arithmetic, not seen on a phone. */
+const CAMERA_HANG = INK_GAP_END['settings-outline'] - CAMERA_SLOP;
 /**
  * The scrim the head's words stand on, from the bar's foot to the
  * cover's: clear at its top, 54% a fifth of the way down — where the
@@ -882,6 +891,7 @@ const s = StyleSheet.create({
     width: PHOTO_DISC, height: PHOTO_DISC, borderRadius: PHOTO_DISC / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)',
     borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.45)',
+    marginRight: -CAMERA_HANG,
   },
   // The cover's corner, under the bar's tools: what the sheet is trying
   // on.
