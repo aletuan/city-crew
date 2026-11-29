@@ -20,7 +20,7 @@
 
 import React from 'react';
 import { Text, View } from 'react-native';
-import CollectionHero from '../../components/CollectionHero';
+import CollectionHero, { type CoverOver } from '../../components/CollectionHero';
 import LikeHeart from '../../components/LikeHeart';
 import MoreText from '../../components/MoreText';
 import { PencilGlyph } from '../../components/PencilGlyph';
@@ -38,7 +38,7 @@ import { toPerson, type Nav, type RootRoute } from '../../nav';
 import { CommentsDoor } from './CommentsDoor';
 import { CopyDoor } from './CopyDoor';
 import { ReaderSeen, readerWord, ShareButton, whoHint } from './Share';
-import { ACT_GLYPH, ACTIVITY_CHEVRON, BYLINE_SLOP, FACE, s } from './styles';
+import { ACT_GLYPH, ACTIVITY_CHEVRON, BYLINE_SLOP, CARD_OVER_COVER, FACE, s } from './styles';
 
 /* ── the way to your own page, from your own list (owner, 16 Nov 2026) ──
    Somebody else's head opens their page, the whole of it one press. Your
@@ -515,10 +515,43 @@ export function ListFoot({
   return activity;
 }
 
-/** The card: the cover, the head with its ⋯, what the list says, the kinds and the foot. */
+/**
+ * The cover, and the card over its foot: the list's name, the head with
+ * its ⋯, what the list says, the kinds and the foot.
+ *
+ * ── the cover out of the card, the name into it (owner, 29 Nov 2026) ──
+ * Until today the cover was the card's first child, 2:1 inside the page's
+ * margins, under a header that said the name. The owner's reference, a
+ * drawing of this page for "Cà phê chạy dl": the cover from edge to edge
+ * and under the clock, its lower corners rounded as a person's cover and
+ * a place's photographs are; the card risen over its foot; and the name
+ * the card's first line, so the photograph carries no words and the name
+ * is read on the card's ground whatever the picture is.
+ *
+ * `CARD_OVER_COVER` is how far the card stands over the cover; the name
+ * is 22 on 28, the size of a place's name and a person's on their covers
+ * (owner, the same day: "đồng bộ"), in the page's ink here since it is
+ * not on a photograph. Two lines at most.
+ *
+ * Drawn and set aside the same morning, each by the owner on a drawing
+ * with this list's own data: the name and the curator on the photograph
+ * (lost on a busy cover — on "Cà phê Hà Nội" the name crossed a crowd),
+ * a black "Plan a trip" button in the foot ("quá nặng"), the kinds
+ * pinned under the bar, and the card clear of the cover with no overlap.
+ *
+ * `over` is null for a list with no picture to draw: the page keeps its
+ * header then, the card has no name of its own, and nothing is over
+ * anything. The margins are the page's 22, not the 14 of the reference:
+ * the rows of the list view, the add row and every other page stand on
+ * 22, and a grid 8 wider than the card over it would be this page alone.
+ */
 export function ListHead({
-  col, owned, ownTag, desc, members, from, onCoverChanged, onEdit, onMore, curator, kinds, foot,
+  col, owned, ownTag, desc, members, from, onCoverChanged, onEdit, onMore, curator, kinds, foot, title, over,
 }: {
+  /** The list's name, the card's first line when there is a cover. */
+  title: string;
+  /** The cover over the page: its height and its sheet. Null with no picture. */
+  over: Omit<CoverOver, 'foot'> | null;
   col: Collection | null | undefined;
   owned: boolean;
   /** Your own handle, when you have one; without it your list's head wears a note glyph. */
@@ -578,10 +611,22 @@ export function ListHead({
     </PressableScale>
   );
   return col ? (
-    <View style={s.descWrap}>
+    <View>
+      {over ? (
+        <CollectionHero
+          list={col} members={members} from={from} owned={owned} onChanged={onCoverChanged}
+          over={{ ...over, foot: CARD_OVER_COVER }}
+        />
+      ) : null}
+    <View style={[s.descWrap, over && s.descOver]}>
       <Card style={s.descCard} testID={desc || !owned ? 'collection-desc' : 'collection-desc-empty'}>
-        <CollectionHero list={col} members={members} from={from} owned={owned} onChanged={onCoverChanged} />
-        <View style={s.descIn}>
+        {/* With no picture it draws nothing, as it always did; it stays
+            in the card so the list's first cover has where to appear. */}
+        {over ? null : <CollectionHero list={col} members={members} from={from} owned={owned} onChanged={onCoverChanged} />}
+        <View style={[s.descIn, over && s.descInNamed]}>
+        {over ? (
+          <Text style={s.listName} numberOfLines={2} accessibilityRole="header" testID="collection-name">{title}</Text>
+        ) : null}
         {/* The face's row, drawn whenever the card is: the ⋯ is always
             in it. It was skipped when it held nothing — a list lent to
             you whose owner had no handle — so the words opened the card
@@ -638,6 +683,7 @@ export function ListHead({
         {foot}
         </View>
       </Card>
+    </View>
     </View>
   ) : null;
 }

@@ -20,6 +20,11 @@ export const GRID_GAP = 8;
  *  block, neither overhanging the other. */
 export const FACE = 40;
 
+/** How far the card stands over the cover's foot (`ListHead`): 30 on the
+ *  owner's reference, read off it at 393 wide; a little over the card's
+ *  22 corner, so the photograph is still seen beside both corners. */
+export const CARD_OVER_COVER = 30;
+
 /** Each of the two lines beside the face: half of it, so the handle and
  *  the line under it stand exactly the face's height. A 15pt line in the
  *  system face is 17.9 by its own metrics (SF Pro's ascender and
@@ -150,7 +155,7 @@ export const s = StyleSheet.create({
   // kind's 6 between dot and word: the pin's own bearings make up the
   // rest (measured in ink, see `activityRow`).
   placeCount: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
-  placeCountText: { color: colors.textTertiary, fontSize: 13, fontWeight: font.medium },
+  placeCountText: { color: colors.textSecondary, fontSize: 13, fontWeight: font.medium },
   // The rule before the count: the thinnest line the screen draws, in the
   // card's hairline ink but the firmer of the two (`borderGlass`, not the
   // `borderGlassSoft` the hairline across the card uses) — a third of a
@@ -170,6 +175,16 @@ export const s = StyleSheet.create({
   // by the cells it crosses (`CollectionHero`).
   headerAbove: { zIndex: 2 },
   descWrap: { paddingHorizontal: space.page, paddingBottom: 14 },
+  // The card over the cover's foot — see `ListHead`.
+  descOver: { marginTop: -CARD_OVER_COVER },
+  // 18 over the name, from the 20 over a face: a line of 22 carries its
+  // own air above the capitals, where a face is ink to its edge.
+  descInNamed: { paddingTop: space.cardPadding + 2 },
+  // A place's name and a person's on their covers, to the point: 22 on
+  // 28 in the display face (owner, 29 Nov 2026). The page's ink and no
+  // shadow, since this one is on the card. The row's 14 under it is 2
+  // more than the drawing's 12; not seen on a device.
+  listName: { color: colors.text, fontSize: 22, lineHeight: 28, fontFamily: display.bold, letterSpacing: 0.2 },
   // ── the card's rhythm, measured in ink (owner, 13 Nov 2026) ──
   // Read off a 2x render of a visitor's card, ink to ink, before and
   // after the morning's change. The last column is the afternoon's — the

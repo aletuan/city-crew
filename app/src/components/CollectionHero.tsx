@@ -25,15 +25,35 @@
 //
 // There is no title on it: the page's header already says the name, and the
 // tile's caption fades with the tile.
+//
+// ── over the page, from edge to edge (owner, 29 Nov 2026) ──
+// On a list's own page the cover is no longer the head of the card. It
+// runs to the screen's edges and under the clock, its two lower corners
+// rounded at `photoSheet.round` — the 22 a person's cover and a place's
+// photographs end on, so the three detail pages share a number — and the
+// card stands over its foot (`collectionDetail/head`, which has the
+// owner's reference and what was drawn before it). The page says so with
+// `over`: the height, how much of the foot the card covers, and the sheet,
+// which the page opens from the camera in its bar and so has to hold.
+//
+// The corners are the picture's, not a clip on the box: the copy that
+// grows out of a tile starts outside the box, and a box that clipped
+// would cut it off where it began. The copy keeps its own corners on the
+// way and the picture takes over with these; not seen on a device.
+//
+// The camera is not drawn here then. It stood in the cover's lower
+// corner, which is where the card is now; the page's bar carries it,
+// across from the way back. "Trying it" moves up clear of the card.
 
 import React, { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { setCollectionCover } from '../lib/data';
 import { useI18n } from '../lib/i18n';
 import type { Collection, Place } from '../lib/types';
 import { MORPH_MS, measureWindow, usableRect, type CoverFrom, type Rect } from '../lib/coverMorph';
-import { font, radius } from '../theme';
+import { font, photoSheet, radius } from '../theme';
 import { CollectionCoverSheet } from './CollectionCoverSheet';
 import { useCoverTrial } from './useCoverTrial';
 import { Glyph, ICON } from './ui/glyph';
@@ -43,7 +63,17 @@ import { PHOTO_DISC } from './ui/controls';
 /** Wide, as the tile's own photograph is on a place's card (`StopHero`). */
 export const HERO_ASPECT = 2;
 
-export default function CollectionHero({ list, members, from, owned, onChanged }: {
+/** The cover as the page's own, from edge to edge — see the head of the file. */
+export type CoverOver = {
+  height: number;
+  /** How much of the cover's foot the card stands over. */
+  foot: number;
+  /** The sheet, held by the page: its bar's camera opens it too. */
+  open: boolean;
+  onOpen: (open: boolean) => void;
+};
+
+export default function CollectionHero({ list, members, from, owned, onChanged, over }: {
   list: Collection | undefined;
   members: readonly Place[];
   from?: CoverFrom;
@@ -51,9 +81,12 @@ export default function CollectionHero({ list, members, from, owned, onChanged }
   owned?: boolean;
   /** The cover was saved: the page reads the list again. */
   onChanged?: () => void;
+  over?: CoverOver;
 }) {
   const { t } = useI18n();
-  const [sheet, setSheet] = useState(false);
+  const [own, setOwn] = useState(false);
+  const sheet = over ? over.open : own;
+  const setSheet = over ? over.onOpen : setOwn;
   const [busy, setBusy] = useState(false);
   const trial = useCoverTrial(list, members, !!owned && sheet);
   const { picked, trying, uri } = trial;
@@ -97,7 +130,7 @@ export default function CollectionHero({ list, members, from, owned, onChanged }
     <View
       ref={box}
       onLayout={() => { if (from) measureWindow(box.current).then(setTo); }}
-      style={s.hero}
+      style={over ? { height: over.height } : s.hero}
       testID="collection-hero"
     >
       <Pressable
@@ -111,10 +144,21 @@ export default function CollectionHero({ list, members, from, owned, onChanged }
         <Image
           source={{ uri }}
           contentFit="cover"
-          style={[s.image, live && s.hidden]}
+          style={[s.image, over && s.rounded, live && s.hidden]}
           testID="collection-hero-image"
         />
       </Pressable>
+      {/* Dark from the top for the clock and the bar's two discs, gone by
+          a little over a third: `rgba(0,0,0,0.36)`, the value the owner
+          confirmed on the drawing of 29 Nov. Not measured on a device. */}
+      {over ? (
+        <LinearGradient
+          colors={['rgba(0,0,0,0.36)', 'transparent']}
+          style={s.clockShade}
+          pointerEvents="none"
+          testID="collection-hero-shade"
+        />
+      ) : null}
       {live && from && to ? (
         <Animated.View
           pointerEvents="none"
@@ -131,13 +175,13 @@ export default function CollectionHero({ list, members, from, owned, onChanged }
       ) : null}
       {/* The person page's camera, in the same glass: it says the
           picture is a control. The whole cover is the press. */}
-      {owned ? (
+      {owned && !over ? (
         <View style={s.camera} pointerEvents="none" testID="collection-hero-camera">
           <Glyph name="camera-outline" size={ICON.action} color="#fff" />
         </View>
       ) : null}
       {trying ? (
-        <View style={s.trying} pointerEvents="none" testID="collection-hero-trying">
+        <View style={[s.trying, over && { bottom: over.foot + 10 }]} pointerEvents="none" testID="collection-hero-trying">
           <Text style={s.tryingText}>{t('Trying it', 'Đang xem thử', '試しに表示中', '预览中', '預覽中')}</Text>
         </View>
       ) : null}
@@ -164,6 +208,8 @@ const s = StyleSheet.create({
   hero: { aspectRatio: HERO_ASPECT },
   image: { ...StyleSheet.absoluteFill },
   hidden: { opacity: 0 },
+  rounded: { borderBottomLeftRadius: photoSheet.round, borderBottomRightRadius: photoSheet.round },
+  clockShade: { position: 'absolute', left: 0, right: 0, top: 0, height: '38%' },
   grow: { position: 'absolute', borderRadius: radius.image, overflow: 'hidden' },
   // The person page's camera disc, figure for figure (`PersonScreen` ›
   // `coverEdit`, where the reasoning is): 36 with the action glyph and a

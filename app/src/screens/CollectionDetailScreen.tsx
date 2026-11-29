@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
-import { ActivityIndicator } from 'react-native';
-import { AmbientWarmth, Empty, Screen, useTabBarClearance } from '../components/ui';
+import { ActivityIndicator, Animated, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AmbientWarmth, Empty, RoundIconButton, Screen, useTabBarClearance } from '../components/ui';
+import { ICON } from '../components/ui/glyph';
+import { HERO_ASPECT } from '../components/CollectionHero';
+import { coverUriOf } from '../lib/place';
+import { CoverBar, usePastCover } from './person/Bar';
 import { useDuckOnScroll } from '../components/tabBarDuck';
 import { AddCell } from '../components/add';
 import { useProfile } from '../lib/auth';
@@ -190,8 +195,53 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
       testID="collection-add-cell"
     />
   );
+  /* ── the cover over the page, and the bar over the cover (owner, 29 Nov 2026) ──
+     The cover runs to the screen's edges and under the clock, and the
+     page draws the bar a person's page and a place's draw over theirs
+     (`person/Bar`): the way back on a disc of glass, and once the cover
+     has gone under it, the page's ground and the list's name. `ListHead`
+     has the owner's reference and what the card became.
+
+     2:1 of the window's width under the clock — the crop the cover had
+     in the card, so a list's picture is cut as it was, and wider only by
+     the two margins it no longer keeps. 196 on a 393 phone; the
+     reference stood at about 172 and a person's cover is 272. Taller
+     was not asked for: the card's words and the first row of places
+     are what the page is for. Not seen on a device.
+
+     What the bar holds at its end: on the cover, your own list's camera
+     — it stood in the cover's lower corner, which the card covers now,
+     and across from the way back is the corner left free (owner). Once
+     the cover and the card have gone, the ⋯, since the card that holds
+     the other one is no longer there to press.
+
+     A list with no picture keeps the header it had: there is nothing to
+     run under the clock, and `Screen` draws its bar and its title. One
+     `Screen` either way, so a list whose row arrives after the page does
+     not rebuild the page under the reader. */
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const hasCover = !!(col && coverUriOf(col, members));
+  const coverH = Math.round(width / HERO_ASPECT) + insets.top;
+  const bar = usePastCover(coverH, null, false, hasCover);
+  const [coverSheet, setCoverSheet] = useState(false);
+  const barEnd = bar.past ? (
+    <RoundIconButton
+      icon="ellipsis-horizontal" size={ICON.nav} bare onPress={() => setMenu(true)}
+      label={t('More', 'Tùy chọn khác', 'その他', '更多', '更多')} testID="collection-bar-more"
+    />
+  ) : owned ? (
+    <View style={z.cameraBox}>
+      <Animated.View style={[z.disc, { opacity: bar.glass }]} pointerEvents="none" testID="collection-bar-camera-glass" />
+      <RoundIconButton
+        icon="camera-outline" size={ICON.nav} bare onPress={() => setCoverSheet(true)}
+        label={t('Change cover', 'Đổi ảnh bìa', 'カバーを変更', '更换封面', '更換封面')} testID="collection-bar-camera"
+      />
+    </View>
+  ) : null;
   const introCard = (
     <ListHead
+      title={title} over={hasCover ? { height: coverH, open: coverSheet, onOpen: setCoverSheet } : null}
       col={col} owned={owned} ownTag={owned ? ownTagOf(profile) : ''} desc={desc}
       members={members} from={route.params.from} onEdit={edit} onMore={() => setMenu(true)}
       onCoverChanged={() => { mine.reload(); if (col?.is_public) cols.reload(); }}
@@ -217,14 +267,18 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
       title={title}
       onBack={() => navigation.goBack()}
       backTestID="collection-back"
-      backBare compactTitle
+      backBare compactTitle bleed={hasCover}
     >
       <AmbientWarmth />
+      <CoverBar
+        bar={bar} ids="collection" title={title} onBack={() => navigation.goBack()}
+        backTestID="collection-back" tools={barEnd} ownGlass
+      />
       {loading && members.length === 0 && <ActivityIndicator color={colors.accent} style={{ marginTop: 48 }} />}
       {!loading && !col && <Empty text={t('Collection not found.', 'Không tìm thấy bộ sưu tập.', 'コレクションが見つかりません。', '找不到这个合集。', '找不到這個合集。')} />}
       <PlaceList
         kit={kit} introCard={introCard} addCell={addCell} onAdd={addPlace} onCardLayout={onCardLayout}
-        onScroll={onListScroll} onRefresh={pull} refreshing={pulling} loading={loading} found={!!col}
+        onScroll={(e) => { bar.onScroll(e); onListScroll(e); }} top={hasCover ? 0 : 8} onRefresh={pull} refreshing={pulling} loading={loading} found={!!col}
         owned={owned} narrowed={narrowed} kinds={kinds} chosen={chosen} foot={tabClearance}
       />
 
@@ -252,3 +306,11 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
     </Screen>
   );
 }
+
+// The camera's disc of glass: the back control's own (`person/Bar`), 36
+// round at the middle of the 44 box, and the box hung 4 past the margin
+// as that one is, so the two discs stand the same 22 from their edges.
+const z = StyleSheet.create({
+  cameraBox: { marginRight: -4 },
+  disc: { position: 'absolute', left: 4, top: 4, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
+});
