@@ -1,41 +1,40 @@
-// The list a place was opened from, on the place's own page: its other
-// places as a strip of chips at the page's foot, each a picture and a
-// name (owner, 29 Nov 2026).
+// The list a place was opened from, over that place's photographs when
+// they have the whole screen: its other places as a strip of chips, each
+// a picture and a name (owner, 29 Nov 2026).
 //
 // ── why chips, with a picture ──
 //
-// The first drawing was a pill on the photograph: "‹ Saigon Pizza Night
-// · 3 / 12 ›". It said that there were other places and nothing of which.
-// The owner asked that a reader "know something of the places they are
-// about to go to", from a reference that drew them as chips with a
-// thumbnail. A chip also goes anywhere in the list in one press, where an
-// arrow goes one along.
+// The first drawing was a pill of two arrows: "‹ Saigon Pizza Night · 3 /
+// 12 ›". It said that there were other places and nothing of which. The
+// owner asked that a reader "know something of the places they are about
+// to go to", from a reference that drew them as chips with a thumbnail.
+// A chip also goes anywhere in the list in one press, where an arrow
+// goes one along.
 //
-// ── at the foot, and nothing else ──
+// ── only over the photographs ──
 //
-// Not on the photograph: between the way back and the zoom there are
-// about 230 points, a chip and a half.
+// It has been in three places in a morning. Under the page's actions,
+// with a "Next in <list>" row at the page's foot: the two said one thing
+// twice, and the strip took 76 points of the first screen. Then at the
+// page's foot alone. Then here alone (owner): going through a list is
+// looking at one place's photographs after another's, and a reader who
+// has read a place and wants the next has the way back to the list, as
+// before any of this.
 //
-// For an hour it was under the page's actions, with a row at the foot as
-// well — "Next in <list>", the next place's picture and name. On the
-// phone the two said one thing twice (owner, the same morning), and the
-// strip took 76 points of the first screen from the highlights. So there
-// is one, and it is where the row was: a reader who has read this place
-// is the reader who wants another, and the strip opens on the place in
-// hand with the next one beside it, which is all the row said.
-//
-// What that gives up: going through a list at a glance, place after
-// place, without reading down each page. That is what the photographs'
-// full screen is for.
+// What that costs: it is behind the zoom, and a reader who never opens
+// the photographs does not learn it is there.
 //
 // ── going ──
 //
-// A press replaces this page with that place's (`replace`), so the way
-// back is still the list and not a walk back through its places. The
-// place in hand is the dark chip, drawn where the strip opens with a
-// piece of the one before it showing; it does not press.
+// A press replaces the page under the photographs with that place's
+// (`replace`, with `viewing`), so the photographs stay up, and closing
+// them lands on the place they are of — not on the one the reader
+// started from four places ago. The way back is still the list. The
+// place in hand is the light chip, and the strip opens on it with a
+// piece of the one before showing; it does not press.
 //
-// Not seen on a phone.
+// Not seen on a phone: above all what one place's photographs giving way
+// to the next's looks like — the screen under them is replaced.
 
 import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -45,7 +44,7 @@ import { Glyph, ICON } from '../../components/ui/glyph';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { useI18n } from '../../lib/i18n';
 import { placeIn, type PlaceTrail } from '../../lib/placeTrail';
-import { colors, font, radius, space } from '../../theme';
+import { font, onPhoto, radius, space } from '../../theme';
 
 type Stop = PlaceTrail['places'][number];
 
@@ -79,9 +78,9 @@ export function TrailStrip({ trail, slug, onGo }: {
     strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - space.page - PEEK), animated: false });
   };
   return (
-    <View style={s.wrap} testID="detail-trail">
+    <View testID="detail-trail">
       <View style={s.head}>
-        <Glyph name="copy-outline" size={ICON.meta} color={colors.textSecondary} />
+        <Glyph name="copy-outline" size={ICON.meta} color={onPhoto.textSecondary} />
         <Text style={s.title} numberOfLines={1}>{trail.title}</Text>
         <Text style={s.count} testID="detail-trail-count">{`${here + 1} / ${trail.places.length}`}</Text>
       </View>
@@ -123,28 +122,23 @@ export function TrailStrip({ trail, slug, onGo }: {
 }
 
 const s = StyleSheet.create({
-  // 20 under the page's last card: a step more than a card keeps from a
-  // card, since this is not one.
-  wrap: { marginTop: 20 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  title: { flex: 1, color: colors.textSecondary, fontSize: 12, fontWeight: font.medium },
-  count: { color: colors.textTertiary, fontSize: 12, fontVariant: ['tabular-nums'] },
+  title: { flex: 1, color: onPhoto.textSecondary, fontSize: 12, fontWeight: font.medium },
+  count: { color: onPhoto.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
   strip: { marginHorizontal: -space.page },
   chips: { paddingHorizontal: space.page, gap: 8 },
-  // The secondary control's 44, the card's ground in a hairline: the
-  // actions' pill, a size down. 6 to the picture, 14 after the name.
+  // The secondary control's 44. Glass over the photograph, as the ×
+  // and the count have: 6 to the picture, 14 after the name.
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 8, height: SECONDARY_CONTROL_H,
     paddingLeft: 6, paddingRight: 14, borderRadius: radius.pill,
-    backgroundColor: colors.surfaceCard,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlass,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
-  // The one in hand: the page's ink as a ground, the ground's as ink.
-  // Not the accent, which on this page is Check in's.
-  chipOn: { backgroundColor: colors.text, borderColor: 'transparent' },
-  name: { color: colors.text, fontSize: 14, fontWeight: font.medium, maxWidth: 180 },
-  nameOn: { color: colors.bg, fontWeight: font.semibold },
-  thumb: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surfaceGlass },
+  // The one in hand: the photograph's ink as a ground, black on it.
+  chipOn: { backgroundColor: onPhoto.text },
+  name: { color: onPhoto.text, fontSize: 14, fontWeight: font.medium, maxWidth: 180 },
+  nameOn: { color: '#141412', fontWeight: font.semibold },
+  thumb: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)' },
   emoji: { fontSize: 16 },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
 });

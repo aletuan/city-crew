@@ -72,8 +72,8 @@
 //
 // Not seen on a phone.
 
-import React, { useContext } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useContext, useRef } from 'react';
+import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -81,10 +81,14 @@ import PhotoCarousel from '../../components/PhotoCarousel';
 import PhotoViewer from '../../components/PhotoViewer';
 import { BarInk, PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
+import { CHIP_H, CHIP_SLOP } from '../../components/ui/layout';
+import { placeIn, type PlaceTrail } from '../../lib/placeTrail';
 import { photosOf, type Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
-import { colors, display, font, onPhoto, photoSheet, space } from '../../theme';
+import { colors, display, font, onPhoto, photoSheet, radius, space } from '../../theme';
+import type { CheckinControl } from './CheckinPill';
 import { useGoogleScore } from './googleScore';
+import { TrailStrip } from './Trail';
 import { s as page } from './styles';
 
 /** The photograph's share of the window's height at most — see the head
@@ -140,7 +144,7 @@ export function PlaceZoom({ onOpen, glass }: {
   );
 }
 
-export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing }: {
+export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing, trail, onGo, checkin }: {
   place: Place;
   /** The place's whole name, for what VoiceOver says of a photograph. */
   name: string;
@@ -162,6 +166,13 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
    */
   viewing: number | null;
   onViewing: (i: number | null) => void;
+  /** The list the place was opened from, and the way to another of its
+   *  places: the strip over the photographs (`Trail`). */
+  trail: PlaceTrail | undefined;
+  onGo: (slug: string) => void;
+  /** The page's check-in button, lent (`CheckinPill`): the one control
+   *  over the photographs. Null while the switch keeps it off the page. */
+  checkin: CheckinControl | null;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -169,6 +180,23 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
   const google = useGoogleScore(place);
   const open = () => onViewing(Math.min(at, photos.length - 1));
   const close = () => onViewing(null);
+  // Check in from over the photographs: they are put away first, and
+  // the press is made once they have gone. What the press opens is a
+  // sheet of the page's own, and iOS will not raise one sheet while
+  // another is still on its way down — the second is simply not shown.
+  // So the press waits for `onDismiss`, which only iOS reports;
+  // elsewhere it is made at once.
+  const pending = useRef<(() => void) | null>(null);
+  const settle = () => {
+    const press = pending.current;
+    pending.current = null;
+    press?.();
+  };
+  const checkInFromHere = () => {
+    pending.current = checkin?.press ?? null;
+    close();
+    if (Platform.OS !== 'ios') settle();
+  };
 
   const overlays = (
     <>
@@ -256,13 +284,36 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
         ) : null}
       </View>
       <View style={s.sheet} pointerEvents="none" testID="detail-sheet" />
-      <Modal visible={viewing !== null} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+      {/* Never up over nothing: a place come to with `viewing` and no
+          photograph of its own is its page, and a modal with nothing in
+          it would only take the page's touches. */}
+      <Modal visible={viewing !== null && photos.length > 0} transparent animationType="fade" onRequestClose={close} onDismiss={settle} statusBarTranslucent>
         {viewing !== null ? (
           <PhotoViewer
             photos={photos.map((ph) => ({ id: ph.photo_uri, photo_uri: ph.photo_uri, credit: ph.attribution_name }))}
             index={viewing}
             onIndex={onViewing}
             onClose={close}
+            title={title}
+            action={checkin ? (
+              <PressableScale
+                onPress={checkInFromHere}
+                haptic="selection"
+                hitSlop={CHIP_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={checkin.worn
+                  ? t('Visited — options', 'Đã qua — tuỳ chọn', '訪問済み — オプション', '已打卡 — 选项', '已打卡 — 選項')
+                  : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
+                contentStyle={s.viewerCheckin}
+                testID={checkin.worn ? 'viewer-checked-in' : 'viewer-checkin'}
+              >
+                <Glyph name={checkin.worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={onPhoto.text} />
+                <Text style={s.viewerCheckinText}>
+                  {checkin.worn ? t('Visited', 'Đã qua', '訪問済み', '已打卡', '已打卡') : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
+                </Text>
+              </PressableScale>
+            ) : undefined}
+            foot={placeIn(trail, place.slug) !== null ? <TrailStrip trail={trail} slug={place.slug} onGo={onGo} /> : undefined}
           />
         ) : null}
       </Modal>
@@ -281,6 +332,15 @@ const s = StyleSheet.create({
   // No photograph: the place's emoji on the same dark, for the same ink.
   none: { backgroundColor: '#1C1D1C' },
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0 },
+  // Check in over the photographs: glass, as the × beside it, and not
+  // the accent — nothing on a photograph is. Green is not it either:
+  // green on this page is a visit already made. A choice's 32, 44 to
+  // the thumb with its slop.
+  viewerCheckin: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H,
+    paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  viewerCheckinText: { color: onPhoto.text, fontSize: 13, fontWeight: font.semibold },
   // The way back's box, mirrored: the control's 44 less 4 a side is the
   // disc, and the disc's edge is 4 inside the page's margin.
   zoomBox: { marginRight: -4 },

@@ -69,17 +69,31 @@ export type ViewerPhoto = Pick<GalleryPhoto, 'id' | 'photo_uri'> & {
   credit?: string | null;
 };
 
-export default function PhotoViewer({ photos, index, onIndex, onClose }: {
+export default function PhotoViewer({ photos, index, onIndex, onClose, title, action, foot }: {
   photos: ViewerPhoto[];
   /** The photograph shown, by its place in `photos`. */
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
+  /**
+   * Whose photographs these are, over the count (a place's page, 29 Nov
+   * 2026): a reader who goes from one place's photographs to the next
+   * here has only this to say which place they are looking at.
+   */
+  title?: string;
+  /** One control at the bar's right end, opposite the ×: the caller's,
+   *  drawn and wired by it. Without one the × is balanced by a blank. */
+  action?: React.ReactNode;
+  /** A row of the caller's own at the foot, over the photograph: it
+   *  comes and goes with the bar at a tap, and the credit stands on it. */
+  foot?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [chrome, setChrome] = useState(true);
+  // The foot's height, so the credit can stand clear of it.
+  const [footH, setFootH] = useState(0);
   // Where the pages start, fixed at opening: the offset is the finger's
   // from then on, and moving it as the index follows would fight it.
   const start = useRef(index).current;
@@ -140,9 +154,13 @@ export default function PhotoViewer({ photos, index, onIndex, onClose }: {
             >
               <Glyph name="close" size={PHOTO_GLYPH} color={onPhoto.text} />
             </PressableScale>
-            <Text style={s.count} testID="photo-viewer-count">{count}</Text>
-            {/* The ×'s width on the other side, so the count is centred. */}
-            <View style={s.balance} />
+            <View style={s.middle}>
+              {title ? <Text style={s.title} numberOfLines={1} accessibilityRole="header" testID="photo-viewer-title">{title}</Text> : null}
+              <Text style={title ? s.countUnder : s.count} testID="photo-viewer-count">{count}</Text>
+            </View>
+            {/* The ×'s width on the other side, so the count is centred;
+                or the caller's one control, which sets its own. */}
+            {action ? <View style={s.action}>{action}</View> : <View style={s.balance} testID="photo-viewer-balance" />}
           </View>
 
           {p.score?.aesthetic != null && (
@@ -155,7 +173,20 @@ export default function PhotoViewer({ photos, index, onIndex, onClose }: {
       )}
       {/* The credit stays when the bar goes: it is owed while the
           picture shows, not while the controls do. */}
-      <PhotoCredit name={p.credit} style={[s.credit, { bottom: insets.bottom + 10 }]} testID="photo-viewer-credit" />
+      {chrome && foot ? (
+        <View
+          style={[s.foot, { paddingBottom: insets.bottom + 12 }]}
+          onLayout={(e) => setFootH(e.nativeEvent.layout.height)}
+          testID="photo-viewer-foot"
+        >
+          {foot}
+        </View>
+      ) : null}
+      <PhotoCredit
+        name={p.credit}
+        style={[s.credit, { bottom: chrome && foot ? footH + 6 : insets.bottom + 10 }]}
+        testID="photo-viewer-credit"
+      />
     </View>
   );
 }
@@ -172,6 +203,14 @@ const s = StyleSheet.create({
   // wears the card's, 44 to the thumb with `PHOTO_SLOP`.
   round: photoDisc,
   balance: { width: PHOTO_DISC },
+  // Between the × and what is opposite it: the count, and over it the
+  // title when there is one. It gives way; the two ends do not.
+  middle: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
+  title: { color: onPhoto.text, fontSize: 16, fontWeight: font.semibold },
+  countUnder: { color: onPhoto.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'], marginTop: 1 },
+  // At least the ×'s width, so a narrow control still centres the middle.
+  action: { minWidth: PHOTO_DISC, alignItems: 'flex-end' },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.page },
   count: { color: onPhoto.text, fontSize: 16, fontWeight: font.semibold, fontVariant: ['tabular-nums'] },
   credit: { position: 'absolute', left: space.page, color: onPhoto.textSecondary, fontSize: 11 },
   bottom: {
