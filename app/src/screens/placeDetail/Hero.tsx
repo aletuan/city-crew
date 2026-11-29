@@ -62,6 +62,19 @@
 //
 // No ribbon for the hours: the hours' own row is on this page.
 //
+// ── over the photographs, on the whole screen ──
+//
+// The place's name, the count, and the list's strip when there is a list
+// (`PhotoViewer`, `Trail`). No Check in there. There was one for an
+// afternoon, opposite the ×, as drawn the day before; the owner took it
+// out once the view had a name and a strip (29 Nov 2026). Looking
+// through photographs is what a reader does before going, and Check in
+// is what they do there, from the page, one press after closing this.
+// It also took a third of the bar from the name ("Cott.ON Hub
+// (Coworking and C…"), and to open its sheet it had to put the
+// photographs away first and wait for iOS to say they had gone — the
+// one part of this view never seen working on a phone.
+//
 // ── the sheet ──
 //
 // `photoSheet`, the pair Explore's hero and a person's cover end on, so
@@ -72,8 +85,8 @@
 //
 // Not seen on a phone.
 
-import React, { useContext, useRef } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useContext } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -81,12 +94,10 @@ import PhotoCarousel from '../../components/PhotoCarousel';
 import PhotoViewer from '../../components/PhotoViewer';
 import { BarInk, PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
-import { CHIP_H, CHIP_SLOP } from '../../components/ui/layout';
 import { placeIn, type PlaceTrail } from '../../lib/placeTrail';
 import { photosOf, type Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
-import { colors, display, font, onPhoto, photoSheet, radius, space } from '../../theme';
-import type { CheckinControl } from './CheckinPill';
+import { colors, display, font, onPhoto, photoSheet, space } from '../../theme';
 import { useGoogleScore } from './googleScore';
 import { TrailStrip } from './Trail';
 import { s as page } from './styles';
@@ -144,34 +155,7 @@ export function PlaceZoom({ onOpen, glass }: {
   );
 }
 
-/**
- * Check in over the photographs: the page's own button, lent, on glass
- * as the × beside it is. Not the accent — nothing on a photograph is —
- * and not green, which on this page is a visit already made.
- */
-function ViewerCheckin({ checkin, onPress }: { checkin: CheckinControl; onPress: () => void }) {
-  const { t } = useI18n();
-  return (
-    <PressableScale
-      onPress={onPress}
-      haptic="selection"
-      hitSlop={CHIP_SLOP}
-      accessibilityRole="button"
-      accessibilityLabel={checkin.worn
-        ? t('Visited — options', 'Đã qua — tuỳ chọn', '訪問済み — オプション', '已打卡 — 选项', '已打卡 — 選項')
-        : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
-      contentStyle={s.viewerCheckin}
-      testID={checkin.worn ? 'viewer-checked-in' : 'viewer-checkin'}
-    >
-      <Glyph name={checkin.worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={onPhoto.text} />
-      <Text style={s.viewerCheckinText}>
-        {checkin.worn ? t('Visited', 'Đã qua', '訪問済み', '已打卡', '已打卡') : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
-      </Text>
-    </PressableScale>
-  );
-}
-
-export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing, trail, onGo, checkin, photosPending }: {
+export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing, trail, onGo, photosPending }: {
   place: Place;
   /** The place's whole name, for what VoiceOver says of a photograph. */
   name: string;
@@ -197,9 +181,6 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
    *  places: the strip over the photographs (`Trail`). */
   trail: PlaceTrail | undefined;
   onGo: (slug: string) => void;
-  /** The page's check-in button, lent (`CheckinPill`): the one control
-   *  over the photographs. Null while the switch keeps it off the page. */
-  checkin: CheckinControl | null;
   /** The rest of the photographs are on their way (`usePlaceLookup`):
    *  the whole screen does not count them until they are here. */
   photosPending: boolean;
@@ -210,23 +191,6 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
   const google = useGoogleScore(place);
   const open = () => onViewing(Math.min(at, photos.length - 1));
   const close = () => onViewing(null);
-  // Check in from over the photographs: they are put away first, and
-  // the press is made once they have gone. What the press opens is a
-  // sheet of the page's own, and iOS will not raise one sheet while
-  // another is still on its way down — the second is simply not shown.
-  // So the press waits for `onDismiss`, which only iOS reports;
-  // elsewhere it is made at once.
-  const pending = useRef<(() => void) | null>(null);
-  const settle = () => {
-    const press = pending.current;
-    pending.current = null;
-    press?.();
-  };
-  const checkInFromHere = () => {
-    pending.current = checkin?.press ?? null;
-    close();
-    if (Platform.OS !== 'ios') settle();
-  };
 
   const overlays = (
     <>
@@ -317,7 +281,7 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
       {/* Never up over nothing: a place come to from another's
           photographs with none of its own is its page, and a modal with
           nothing in it would only take the page's touches. */}
-      <Modal visible={viewing !== null && photos.length > 0} transparent animationType="fade" onRequestClose={close} onDismiss={settle} statusBarTranslucent>
+      <Modal visible={viewing !== null && photos.length > 0} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
         {viewing !== null ? (
           <PhotoViewer
             // Going to another of the list's places from here keeps
@@ -330,7 +294,6 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
             onClose={close}
             title={title}
             countPending={photosPending}
-            action={checkin ? <ViewerCheckin checkin={checkin} onPress={checkInFromHere} /> : undefined}
             foot={placeIn(trail, place.slug) !== null ? <TrailStrip trail={trail} slug={place.slug} onGo={onGo} /> : undefined}
           />
         ) : null}
@@ -350,12 +313,6 @@ const s = StyleSheet.create({
   // No photograph: the place's emoji on the same dark, for the same ink.
   none: { backgroundColor: '#1C1D1C' },
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0 },
-  // `ViewerCheckin`: a choice's 32, 44 to the thumb with its slop.
-  viewerCheckin: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H,
-    paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)',
-  },
-  viewerCheckinText: { color: onPhoto.text, fontSize: 13, fontWeight: font.semibold },
   // The way back's box, mirrored: the control's 44 less 4 a side is the
   // disc, and the disc's edge is 4 inside the page's margin.
   zoomBox: { marginRight: -4 },
