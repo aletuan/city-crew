@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within } from '../../uitest/render';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../uitest/render';
 
 const data = vi.hoisted(() => ({
   reviews: null as unknown,
@@ -35,7 +35,6 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 
 import { forgetSignedPhotos } from '../../components/useSignedPhotos';
 import { TILE_GAP } from '../../components/VisitPhotos';
-import type { Place } from '../../lib/data';
 import { GuestReviews } from './GuestReviews';
 
 const ph = (id: string, owner = 'lan') => ({ id, path: `${owner}/k1/${id}.jpg`, width: 1200, height: 900 });
@@ -86,39 +85,6 @@ describe('GuestReviews', () => {
     data.reviews = { count: 12, visits: [] };
     await show();
     expect(screen.getByTestId('guest-reviews-count').textContent).toBe('12 check-ins');
-  });
-
-  // Google's score in words, beside the app's own count (29 Nov 2026):
-  // the photograph's pill says "4.6 (1.2k)" and not whose.
-  it('says whose the place’s score is under the heading, and nothing for a place with no score or none given', async () => {
-    data.reviews = { count: 3, visits: [review()] };
-    const scored = { rating: 4.6, rating_count: 1234 } as Place;
-    render(<GuestReviews slug="omu" scored={scored} />);
-    await settle();
-    const line = screen.getByTestId('guest-reviews-source');
-    expect(line.textContent).toBe('4.6 from 1.2k reviews on Google');
-    // One block with the heading's row, 4 under it: the card's 20 is
-    // between that block and the reviews, not between the two.
-    expect(line.parentElement).toBe(screen.getByTestId('guest-reviews-count').parentElement!.parentElement);
-    expect(line.parentElement!.parentElement).toBe(screen.getByTestId('guest-reviews'));
-    expect(getComputedStyle(line).marginTop).toBe('4px');
-    expect(viewStyleOf(line.parentElement!)?.gap).toBeUndefined();
-    // Under the heading's row, over the first review.
-    const ids = [...document.querySelectorAll('[data-testid]')].map((n) => n.getAttribute('data-testid'));
-    expect(ids.indexOf('guest-reviews-count')).toBeLessThan(ids.indexOf('guest-reviews-source'));
-    expect(ids.indexOf('guest-reviews-source')).toBeLessThan(ids.indexOf('guest-review'));
-    cleanup();
-    render(<GuestReviews slug="omu" scored={{ rating: 4, rating_count: null } as Place} />);
-    await settle();
-    expect(screen.getByTestId('guest-reviews-source').textContent).toBe('4.0 on Google');
-    cleanup();
-    render(<GuestReviews slug="omu" scored={{ rating: null, rating_count: 9 } as Place} />);
-    await settle();
-    expect(screen.queryByTestId('guest-reviews-source')).toBeNull();
-    cleanup();
-    await show();
-    expect(screen.getByTestId('guest-reviews')).toBeTruthy();
-    expect(screen.queryByTestId('guest-reviews-source')).toBeNull();
   });
 
   it('draws a review: who, the day, the note in full, its photos and its heart', async () => {

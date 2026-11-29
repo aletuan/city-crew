@@ -6,7 +6,7 @@
 // the screen's one function. They are one unit on the page (the desk's
 // reading of the place) and one here. The lines were moved, not retyped.
 import { Text, View } from 'react-native';
-import { Card, PressableScale } from '../../components/ui';
+import { PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { blurbCredit, blurbIcon, blurbLink } from '../../lib/blurbSource';
 import type { Place } from '../../lib/data';
@@ -113,7 +113,17 @@ export function BlurbCard({ place }: { place: Place }) {
 
         No chevron. There is no fuller version to open, and an arrow
         that leads nowhere is a promise the screen cannot keep. */}
-    {/* ── one card for the desk's words and the desk's tags ──
+    {/* ── on the page's sheet, not in a card (owner, 29 Nov 2026) ──
+        The words stand on the sheet, at the page's margin, with the
+        place's kinds under them (`PlaceDetailScreen`). Under a
+        photograph that now carries the name, three white cards one on
+        another read as a stack of boxes — the owner: "heavy on
+        containers" — and the paragraph is the page's own voice, not a
+        record like the address or a guest's review, which keep their
+        cards. What follows is why it *was* a card, kept for the
+        alternatives it weighed.
+
+        ── one card for the desk's words and the desk's tags ──
         Since 14 Oct 2026 the paragraph and the vibe chips sit in a
         `Card`, the same surface the address and hours below wear
         (`surfaceCard`), so the screen has two grounds and no more:
@@ -140,7 +150,7 @@ export function BlurbCard({ place }: { place: Place }) {
 
         Since 15 Oct 2026 the card holds the paragraph alone: the
         vibe chips left this screen (see "what the place is"). */}
-    <Card style={s.whyCard} testID="detail-why-card">
+    <View style={s.whyBlock} testID="detail-why-card">
       <View style={s.why} testID="detail-why">
         {/* A quotation mark, not a speech bubble. A bubble is what
             somebody else said — a review, a comment, a message — and
@@ -243,7 +253,7 @@ export function BlurbCard({ place }: { place: Place }) {
         </View>
       </View>
 
-    </Card>
+    </View>
     </>
   );
 }

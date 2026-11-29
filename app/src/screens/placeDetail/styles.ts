@@ -97,30 +97,11 @@ export const MARK_INSET = 12;
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
 
-  // The place's name, at the head of the page's sheet, two lines at
-  // most (`PlaceDetailScreen`). It was the bar's, at `titleCompact` and
-  // centred, until 29 Nov 2026.
-  //
-  // 22 on a 28 line: a person's name on their cover, to the point
-  // (`PersonScreen`), so the two pages that open on a photograph say
-  // whose they are at one size. It was `titleDetail`'s 26 for a morning
-  // (29 Nov 2026); on the owner's phone it stood a size over everything
-  // else a page reached from another one is titled at, and it wrapped
-  // twice as often. Measured in the face itself (Space Grotesk Bold, the
-  // 1,606 published places' names as `splitName` cuts them), on a 393pt
-  // phone's 357pt column:
-  //   26 — 26 characters to the line, 155 names on two lines (9.7%)
-  //   22 — 31 characters, 76 names (4.7%)
-  //   20 — 34 characters, 39 names (2.4%)
-  // 20 is the bar's size, and the name in the bar is what this one turns
-  // into as the page scrolls: the head has to stand over it.
-  name: { color: colors.text, fontSize: 22, lineHeight: 28, fontFamily: display.bold, letterSpacing: 0.2 },
 
   // Height comes from the call site — it is the safe-area inset plus the
   // frame, and only the screen knows the inset.
   hero: { backgroundColor: colors.surfaceGlass },
   heroFallback: { alignItems: 'center', justifyContent: 'center' },
-  heroScrimBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 116 },
   // Required attribution, kept quiet — see the note in PlaceCard.
   //
   // Above the page count, right-aligned to it: the line its old seat's note
@@ -138,14 +119,14 @@ export const s = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3,
   },
 
-  // 4 under the sheet's edge: with the sheet's own 18 the name starts 22
-  // under the photograph's visible foot, the page's margin.
+  // 4 under the sheet's edge: with the sheet's own 18 the buttons start
+  // 22 under the photograph's visible foot, the page's margin.
   body: { paddingHorizontal: space.page, paddingTop: 4 },
   // The price's line, when it is shown: 12 under the kinds.
   metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12, minHeight: 24 },
-  // 10 under the name: the kinds say what the name is, and stand nearer
-  // to it than to the button under them (16).
-  kindRow: { marginTop: 10 },
+  // The place's kinds, 14 under what is over them: the highlights'
+  // last line, or the buttons for a place with no paragraph.
+  kindRow: { marginTop: 14 },
   priceLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // Its own column, so a score and a price that wrap do not push it.
   checkinSlot: { flexShrink: 0, marginLeft: 12 },
@@ -170,9 +151,19 @@ export const s = StyleSheet.create({
   // banner's ground). Coral now means "do this", green "you did".
   // `okInk` on it: 5.1:1 on paper, 7.2:1 on charcoal.
   checkinOn: { backgroundColor: colors.okSoft, borderColor: 'transparent' },
-  // The page's one button — see `wide` on `CheckinPill`. Its own line,
-  // 16 under the kinds; the secondary control's 44, so no slop.
-  checkinWide: { alignSelf: 'stretch', marginTop: 16 },
+  // The page's one button — see `wide` on `CheckinPill`. It takes the
+  // row it shares with Directions; the secondary control's 44, so no
+  // slop.
+  checkinWide: { flex: 1 },
+  // The sheet's first row: Check in taking it, Directions a disc at its
+  // end, 10 apart. Both the secondary control's 44.
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // The accent's tint under a glyph with no word, as the address row's
+  // own Directions has (`go`): a ground that says "control" on its own.
+  headGo: {
+    width: SECONDARY_CONTROL_H, height: SECONDARY_CONTROL_H, borderRadius: SECONDARY_CONTROL_H / 2,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft,
+  },
   checkinFilled: {
     justifyContent: 'center', minHeight: SECONDARY_CONTROL_H,
     backgroundColor: colors.accentFill, borderColor: 'transparent',
@@ -206,10 +197,12 @@ export const s = StyleSheet.create({
   // fill rather than the filter's bare outline, because these are facts
   // to read, not controls to press, and the fill is what says so.
 
-  // Justified, as a collection's description and a role's sentence are
-  // (#1250, #1399; owner, 22 Nov 2026): a paragraph of prose in a card,
-  // read as one block. The last line stays left, as justify leaves it.
-  desc: { color: colors.textSecondary, ...type.body, lineHeight: 24, textAlign: 'justify' },
+  // Left, ragged. It was justified from 22 Nov 2026 (owner; #1250, #1399),
+  // as a collection's description is: a paragraph in a card, read as one
+  // block. With no hyphenation a 357pt column stretches the gaps between
+  // words — "of  27  Ngô  Đức  Kế," on the owner's screenshot of 29 Nov
+  // — and off the card there is no block for the right edge to square.
+  desc: { color: colors.textSecondary, ...type.body, lineHeight: 24 },
   // The mark sits in its own disc so the label and the text share one
   // left edge: a glyph inline with the heading would put the paragraph
   // under the heading and the heading beside the glyph, which is two
@@ -220,7 +213,10 @@ export const s = StyleSheet.create({
   // so the paragraph's left edge is the address's. 10 between the
   // paragraph block and the chips, the gap the chips used to carry as a
   // margin, now the card's so it holds whichever of the two is first.
-  whyCard: { marginTop: space.cardGap, padding: space.cardPadding, gap: 10 },
+  //
+  // No card since 29 Nov 2026 (`BlurbCard`): on the sheet, at the page's
+  // margin, 22 under the buttons — the sheet's own step from its edge.
+  whyBlock: { marginTop: 22, gap: 10 },
   why: { gap: 6 },
   // Baseline-aligned, not centred: the mark is a glyph beside a word and
   // sits on the word's line, its ink at cap height the way an opening
@@ -237,11 +233,6 @@ export const s = StyleSheet.create({
   // 16, the Local Guide panel's title, now that this is a heading row of
   // its own rather than a label tucked over the paragraph.
   whyLabel: { flex: 1, color: colors.accent, fontSize: 16, fontWeight: font.semibold },
-  // An eyebrow: 6 above the name, which is the gap a kicker keeps from
-  // its headline at this size. Spaced caps at 12 — the label's own size
-  // from the heading row — so it reads as a mark, not a second title.
-  pick: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 },
-  pickText: { color: colors.accent, fontSize: 12, fontWeight: font.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
 
   // The credit's line: 4 more than the body's 2-pt gap, so 6 between the
   // paragraph's last line and it — close enough to read as the quote's

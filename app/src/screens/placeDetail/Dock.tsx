@@ -3,10 +3,9 @@
 //
 // ── why ──
 //
-// The page's one button, Check in, stands under the name; the bookmark is
-// on the photograph; Directions is on the map, most of a page further
-// down. A reader who has read the highlights and the reviews has decided,
-// and all three are behind them by then. The dock is the slot the tab bar
+// Check in and Directions are the sheet's first row, and the bookmark is
+// on the photograph. A reader who has read the highlights and the
+// reviews has decided, and all three are behind them by then. The dock is the slot the tab bar
 // leaves when a reader scrolls down (`DockSlot`), in thumb reach however
 // deep the page goes: Explore lends it "Not finding it?", a collection
 // its plan, and a place lends it these.
@@ -51,13 +50,12 @@ import { useDuckOnScroll, useTabBarDucked } from '../../components/tabBarDuck';
 import { RoundIconButton } from '../../components/ui';
 import type { Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
-import { mapsRouteUrl } from '../../lib/maps';
 import { useIsSaved } from '../../lib/save';
 import { colors } from '../../theme';
 import type { Nav } from '../../nav';
 import { BAR_H } from '../person/Bar';
 import type { CheckinControl } from './CheckinPill';
-import { openLink } from './InfoCard';
+import { usePlaceRoute } from './route';
 
 type Scroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 
@@ -112,12 +110,7 @@ export function PlaceDock({ visible, place, name, checkin, onSave }: {
 }) {
   const { t } = useI18n();
   const saved = useIsSaved(place.slug);
-  // The route from wherever the reader is, driving: what the map's
-  // Directions opens, for its reasons (`InfoCard`).
-  const routeUrl = mapsRouteUrl([place], 'driving')?.url ?? null;
-  const toRoute = routeUrl
-    ? () => openLink(routeUrl, t('Could not open Maps', 'Không mở được bản đồ', 'マップを開けませんでした', '无法打开地图', '無法開啟地圖'))
-    : null;
+  const toRoute = usePlaceRoute(place);
   const directions = t('Directions', 'Chỉ đường', '経路', '路线', '路線');
   const saveLabel = saved
     ? t('Saved — change collections', 'Đã lưu — đổi bộ sưu tập', '保存済み — コレクションを変更', '已保存 — 更改合集', '已儲存 — 更改合集')

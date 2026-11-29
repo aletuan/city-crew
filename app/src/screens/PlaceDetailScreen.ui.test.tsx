@@ -419,16 +419,17 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(screen.queryByText('Hai Ba Trung')).toBeNull();
   });
 
-  // Over the name on the sheet and at its left edge, as the name is (29
-  // Nov 2026). Centred under the photograph while the name was the
-  // bar's, centred.
-  it('stands the pick mark over the name, at its left edge', () => {
+  // An eyebrow over the name, and so on the photograph with it (29 Nov
+  // 2026), in the photograph's ink: the accent does not read there.
+  it('stands the pick mark over the name, on the photograph', () => {
     show(place({ name_en: 'Jumarc - Korean Modern Bar Kitchen', is_featured: true }));
     const pick = screen.getByTestId('detail-pick');
-    expect(viewStyleOf(pick)?.justifyContent).toBeUndefined();
-    expect(viewStyleOf(pick)?.marginBottom).toBe(6);
     expect(docOrder('detail-pick')).toBeLessThan(docOrder('detail-name'));
     expect(pick.parentElement).toBe(screen.getByTestId('detail-name').parentElement);
+    expect(screen.getByTestId('detail-hero').contains(pick)).toBe(true);
+    expect(viewStyleOf(pick)?.marginBottom).toBe(4);
+    expect(pick.querySelector('[data-icon="ribbon-outline"]')!.getAttribute('data-color')).toBe(onPhoto.text);
+    expect(getComputedStyle(screen.getByText('City Crew pick')).color).toBe(rgb(onPhoto.text));
   });
 
   // A branch named for its street is still said once, by the address.
@@ -439,15 +440,14 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(screen.getByTestId('detail-address').textContent).toBe('152 Trieu Viet Vuong, Hai Ba Trung');
   });
 
-  it('prints the rating and the review count, compacted', () => {
+  it('prints the rating and the review count, compacted, and whose they are', () => {
     show();
-    expect(screen.getByText('4.6')).toBeTruthy();
-    expect(screen.getByText('(1.2k)')).toBeTruthy();
+    expect(screen.getByText('4.6 · 1.2k on Google')).toBeTruthy();
   });
 
   it('shows the rating without a count when nobody is counted', () => {
     show(place({ rating_count: null }));
-    expect(screen.getByText('4.6')).toBeTruthy();
+    expect(screen.getByText('4.6 on Google')).toBeTruthy();
     expect(screen.queryByText(/reviews/)).toBeNull();
   });
 
@@ -458,30 +458,51 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(document.querySelector('[data-icon="star"]')).toBeNull();
   });
 
-  // ── the rating is on the photograph, in the pill the card wears ──
+  // ── the name and the score are one block, on the photograph ──
   //
-  // A line of type under the name until 29 Nov 2026: a star, the score,
-  // "1.2k on Google". The owner wanted the place to say its score the
-  // way its card does, and found the words heavy at the head of a page.
-  // So: inside the hero, at the bottom left over the sheet, and no
-  // longer in the column under the name — which is what made it a line.
-  it('puts the rating on the photograph, at its bottom left, clear of the sheet', () => {
+  // A line of type under the name on the page until 29 Nov 2026; for a
+  // morning a pill on the photograph, as on the place's card, with the
+  // name on the sheet under it. The owner put the two together at the
+  // photograph's foot: the name, and under it the score with whose it
+  // is. Clear of the sheet, clear of the count at the right, and no
+  // press of its own: a touch there is the photograph's.
+  it('stands the name and the score under it at the photograph’s foot, clear of the sheet and the count', () => {
     state.checkin = true;
     show();
+    const words = screen.getByTestId('detail-words');
+    const name = screen.getByTestId('detail-name');
     const rating = screen.getByTestId('detail-rating');
-    expect(screen.getByTestId('detail-hero').contains(rating)).toBe(true);
+    expect(screen.getByTestId('detail-hero').contains(words)).toBe(true);
+    expect([name.parentElement, rating.parentElement]).toEqual([words, words]);
+    expect(docOrder('detail-name')).toBeLessThan(docOrder('detail-rating'));
     expect(screen.getByTestId('detail-meta').contains(rating)).toBe(false);
-    expect(docOrder('detail-rating')).toBeLessThan(docOrder('detail-name'));
-    const at = getComputedStyle(rating);
+    const at = getComputedStyle(words);
     expect([at.position, at.left, at.bottom]).toEqual(['absolute', `${space.page}px`, `${photoSheet.rise + 12}px`]);
-    // A fact, not a control: a press on it is the photograph's.
-    expect(propsWhere((p) => p.testID === 'detail-rating' && 'pointerEvents' in p).pointerEvents).toBe('none');
+    // The count's pill, the margin and 12 between.
+    expect(at.right).toBe(`${78 + space.page + 12}px`);
+    expect(propsWhere((p) => p.testID === 'detail-words').pointerEvents).toBe('none');
+    expect(getComputedStyle(rating).marginTop).toBe('4px');
   });
 
-  it('reads the mark, the score and the count as the card does, with no word for whose', () => {
+  // White type on any photograph: the dark under it is the strength a
+  // person's cover has under its words, at strength where the words are.
+  it('darkens the photograph’s foot under the words, to a person’s cover’s strength', () => {
     show();
-    expect(screen.getByTestId('detail-rating').textContent).toBe('★4.6(1.2k)');
-    expect(screen.queryByText(/on Google/)).toBeNull();
+    const scrim = propsWhere((p) => p.testID === 'detail-hero-scrim-foot');
+    expect(scrim.colors).toEqual(['rgba(10,11,10,0)', 'rgba(10,11,10,0.54)', 'rgba(10,11,10,0.54)']);
+    expect(scrim.locations).toEqual([0, 0.34, 1]);
+    expect(scrim.pointerEvents).toBe('none');
+    const at = getComputedStyle(screen.getByTestId('detail-hero-scrim-foot'));
+    expect([at.position, at.bottom, at.height]).toEqual(['absolute', '0px', '168px']);
+    expect(getComputedStyle(screen.getByTestId('detail-name')).color).toBe(rgb(onPhoto.text));
+  });
+
+  it('reads the mark, the score, a dot and whose count it is, on one line', () => {
+    show();
+    expect(screen.getByTestId('detail-rating').textContent).toBe('★4.6 · 1.2k on Google');
+    expect(propsWhere((p) => p.numberOfLines === 1 && p.children === '4.6 · 1.2k on Google')).toBeTruthy();
+    // Said once on the page: no second line of it under the reviews.
+    expect(screen.getAllByText(/on Google/)).toHaveLength(1);
   });
 
   // One decimal always, and the reader's decimal mark (28 Nov 2026).
@@ -489,8 +510,7 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     state.lang = 'vi';
     show(place({ rating: 5, rating_count: 18162 }));
     const rating = screen.getByTestId('detail-rating');
-    expect(rating.textContent).toBe('★5,0(18,2k)');
-    // The words the pill does not print are still said.
+    expect(rating.textContent).toBe('★5,0 · 18,2k trên Google');
     expect(rating.getAttribute('aria-label')).toBe('5,0 — 18,2k trên Google');
   });
 
@@ -515,14 +535,14 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
   // ── the kinds, as the card's pills ──
   //
   // The feed's card says "● Cafés | +1"; this page names every one, in
-  // the same pill, under the score (owner, 15 Oct 2026). Nothing on the
-  // cover any more, and nothing to tap: the words are there.
-  it('names every kind under the score, in the card’s pill, leading where the pin leads', () => {
+  // the same pill (owner, 15 Oct 2026). Under the highlights since 29
+  // Nov 2026, their foot; nothing to tap: the words are there.
+  it('names every kind in the card’s pill, leading where the pin leads', () => {
     show(place({ categories: ['views', 'cafes'] }));
     const kinds = screen.getByTestId('detail-kinds');
     expect(kinds.textContent).toBe('CafésViews');
-    // In the page's column, after the score, not on the photograph.
-    expect(docOrder('detail-rating')).toBeLessThan(docOrder('detail-kinds'));
+    // In the page's column, not on the photograph.
+    expect(screen.getByTestId('detail-hero').contains(kinds)).toBe(false);
     // A dot in each kind's own colour — the pin's — and no glyph.
     const cafes = screen.getByTestId('detail-kinds-cafes');
     expect(getComputedStyle(cafes.firstElementChild as HTMLElement).backgroundColor).toBe(rgb(CATEGORIES.cafes.color));
@@ -576,11 +596,11 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(spies.addCheckin).not.toHaveBeenCalled();
   });
 
-  // The page's one button (owner, 29 Nov 2026). It was a bordered pill
-  // at the right end of the score's line; the score is on the
-  // photograph and the bookmark with it, so the button has a line of
-  // its own, the page's width, and wears the fill an ask wears.
-  it('draws Check in as the page’s one button, filled and the width of the page, once the switch is on', () => {
+  // The sheet opens on what there is to do (owner, 29 Nov 2026): Check
+  // in, filled, taking the row, and Directions a disc at its end — the
+  // dock's pair. It was a bordered pill at the right of the score's
+  // line, then for a morning a button the page's whole width.
+  it('opens the sheet on Check in, filled, with Directions a disc at its end, once the switch is on', () => {
     state.checkin = true;
     state.uid = 'u1';
     show();
@@ -602,14 +622,42 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(inner.minHeight).toBe('44px');
     const props = propsWhere((p) => p.testID === 'detail-checkin');
     expect(props.hitSlop).toBeUndefined();
-    // The width of the column, under the name and the kinds.
-    const slot = StyleSheet.flatten(props.style as StyleProp<ViewStyle>) ?? {};
-    expect([slot.alignSelf, slot.marginTop, slot.marginLeft]).toEqual(['stretch', 16, undefined]);
-    const row = screen.getByTestId('detail-meta');
-    expect(pill.parentElement).toBe(row);
-    expect(getComputedStyle(row).flexDirection).not.toBe('row');
-    expect(row.parentElement).toBe(screen.getByTestId('detail-name').parentElement);
-    expect(docOrder('detail-kinds')).toBeLessThan(docOrder('detail-checkin'));
+    // It takes what the disc leaves of the row.
+    expect((StyleSheet.flatten(props.style as StyleProp<ViewStyle>) ?? {}).flex).toBe(1);
+    const row = pill.parentElement!;
+    expect([getComputedStyle(row).flexDirection, getComputedStyle(row).alignItems, getComputedStyle(row).gap]).toEqual(['row', 'center', '10px']);
+    expect(row.parentElement).toBe(screen.getByTestId('detail-meta'));
+    // Named as the map's own button further down is: one act, one name.
+    const go = screen.getByTestId('detail-head-directions');
+    expect([go.getAttribute('role'), go.getAttribute('aria-label')]).toEqual(['button', 'Directions']);
+    expect(row.lastElementChild).toBe(go);
+    const disc = getComputedStyle(go.firstElementChild!);
+    expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['44px', '44px', '22px']);
+    expect(disc.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(go.querySelector('[data-icon="navigate"]')!.getAttribute('data-color')).toBe(colors.accent);
+    // First on the sheet: nothing of the page before it but the photograph.
+    expect(screen.getByTestId('detail-head').firstElementChild).toBe(screen.getByTestId('detail-meta'));
+    expect(docOrder('detail-checkin')).toBeLessThan(docOrder('detail-kinds'));
+  });
+
+  // A route, from wherever the reader is: what the map's own button opens.
+  it('opens the route from the head’s Directions, and draws none for a place with nowhere to go', () => {
+    state.checkin = true;
+    show();
+    fireEvent.click(screen.getByTestId('detail-head-directions'));
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(String(openURL.mock.calls[0][0])).toContain('/maps/dir/');
+    cleanup();
+    show(place({ lat: null, lng: null, google_place_id: null, address: null }));
+    expect(screen.getByTestId('detail-checkin')).toBeTruthy();
+    expect(screen.queryByTestId('detail-head-directions')).toBeNull();
+  });
+
+  // Alone it would be a disc at the head of the page beside nothing.
+  it('draws no Directions at the head while check-in is switched off', () => {
+    show();
+    expect(screen.queryByTestId('detail-head-directions')).toBeNull();
+    expect(screen.queryByTestId('detail-meta')).toBeNull();
   });
 
   // A place with no score still has a visit to record: the line stands
@@ -1350,7 +1398,7 @@ describe('PlaceDetailScreen — the bar', () => {
   };
   const inkOf = (icon: string) => document.querySelector(`[data-icon="${icon}"]`)!.getAttribute('data-color');
 
-  it('holds back and the bookmark in one row over the photograph, and the name on the sheet under it', () => {
+  it('holds back and the bookmark in one row over the photograph, and says no name while the photograph does', () => {
     show(place({ place_photos: [photo('a.jpg', { is_cover: true })] }));
     const bar = screen.getByTestId('detail-bar');
     const back = screen.getByTestId('detail-back');
@@ -1359,9 +1407,10 @@ describe('PlaceDetailScreen — the bar', () => {
     expect(bar.contains(back) && bar.contains(save)).toBe(true);
     expect(back.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(getComputedStyle(bar).position).toBe('absolute');
-    // The name is the page's, after the photograph; the bar says
-    // nothing while the photograph is under it.
+    // The name is on the photograph; the bar says nothing while the
+    // photograph is under it.
     expect(bar.contains(name)).toBe(false);
+    expect(screen.getByTestId('detail-hero').contains(name)).toBe(true);
     expect(screen.queryByTestId('detail-bar-title')).toBeNull();
     const img = document.querySelector('img[src="a.jpg"]')!;
     expect(bar.contains(img)).toBe(false);
@@ -1385,7 +1434,7 @@ describe('PlaceDetailScreen — the bar', () => {
     expect([inkOf('chevron-back'), inkOf('bookmark-outline')]).toEqual([onPhoto.text, onPhoto.text]);
   });
 
-  it('writes the brand on the sheet, on two lines at most, as the page’s heading', () => {
+  it('writes the brand on the photograph, on two lines at most, as the page’s heading', () => {
     show(place({ name_en: 'Cộng Cà Phê - Old Quarter' }));
     const name = screen.getByTestId('detail-name');
     expect(name.textContent).toBe('Cộng Cà Phê');
@@ -2402,12 +2451,12 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     state.uid = 'u1';
     state.guide = true;
     show(place({ rating: 4.1, rating_count: 604, categories: ['cafes', 'eats'], submitted_by: 'u1' }));
-    // The score is on the photograph; the kinds sit under the name,
-    // before the paragraph.
-    expect(order('detail-rating')).toBeLessThan(order('detail-name'));
-    expect(order('detail-name')).toBeLessThan(order('detail-kinds'));
-    expect(order('detail-kinds')).toBeLessThan(order('detail-why'));
-    expect(order('detail-why')).toBeLessThan(order('guide-panel'));
+    // The name and the score are on the photograph; the paragraph, then
+    // the kinds as its foot.
+    expect(order('detail-name')).toBeLessThan(order('detail-rating'));
+    expect(order('detail-rating')).toBeLessThan(order('detail-why'));
+    expect(order('detail-why')).toBeLessThan(order('detail-kinds'));
+    expect(order('detail-kinds')).toBeLessThan(order('guide-panel'));
     expect(order('guide-panel')).toBeLessThan(order('detail-address'));
   });
 
@@ -2458,8 +2507,9 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     const head = screen.getByText('Highlights').parentElement!;
     const desc = screen.getByTestId('detail-desc');
     expect(head.contains(desc)).toBe(false);
-    // Justified, as a collection's description is (owner, 22 Nov 2026).
-    expect(getComputedStyle(desc).textAlign).toBe('justify');
+    // Ragged right since 29 Nov 2026: justified, with no hyphenation,
+    // the column stretched the gaps between words.
+    expect(getComputedStyle(desc).textAlign).not.toBe('justify');
     expect(head.textContent).toContain('\u201C');
     // A bare mark, no disc and no box: the first thing on the row is the
     // glyph itself, on the word's baseline, 6pt from it.
@@ -2497,20 +2547,36 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     expect(screen.queryByTestId('detail-why')).toBeNull();
   });
 
-  // One card for the paragraph, on the surface the address card wears:
-  // two grounds on the screen, the page and the cards. Not the accent's
-  // tint, which is for state; not the glass, which is a third ground. No
-  // card where there is no paragraph.
-  it('puts the highlights in a card on the info card’s surface, and no card without them', () => {
+  // On the sheet, not in a card (owner, 29 Nov 2026): the page's own
+  // words at the page's margin, where the address and a guest's review
+  // keep their cards. It was a card on the address card's surface from
+  // 14 Oct. Nothing where there is no paragraph.
+  it('stands the highlights on the sheet with no card under them, and nothing without them', () => {
     show(place({ desc_en: 'Brunch and counter food under the arches.' }));
-    const card = screen.getByTestId('detail-why-card');
-    expect(card.contains(screen.getByTestId('detail-why'))).toBe(true);
-    const fill = getComputedStyle(card).backgroundColor;
-    expect(fill).not.toBe('rgba(0, 0, 0, 0)');
-    expect(fill).toBe(getComputedStyle(screen.getByTestId('detail-info-card')).backgroundColor);
+    const block = screen.getByTestId('detail-why-card');
+    expect(block.contains(screen.getByTestId('detail-why'))).toBe(true);
+    const at = getComputedStyle(block);
+    expect(at.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect([at.paddingLeft, at.borderTopWidth]).toEqual(['0px', '0px']);
+    expect(getComputedStyle(screen.getByTestId('detail-info-card')).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     cleanup();
     show(place({ desc_en: null, desc_vi: null, desc_ja: null }));
     expect(screen.queryByTestId('detail-why-card')).toBeNull();
+  });
+
+  // The kinds are the highlights' foot, 14 under them; and for the 440
+  // of 1,606 places with no paragraph they stand alone under the
+  // buttons, the same 14.
+  it('puts the kinds under the highlights, and alone under the buttons where there are none', () => {
+    state.checkin = true;
+    show(place({ desc_en: 'Brunch and counter food under the arches.', categories: ['cafes', 'eats', 'views'] }));
+    const kinds = screen.getByTestId('detail-kinds');
+    expect(kinds.previousElementSibling).toBe(screen.getByTestId('detail-why-card'));
+    expect(getComputedStyle(kinds).marginTop).toBe('14px');
+    expect(screen.getByTestId('detail-why-card').contains(kinds)).toBe(false);
+    cleanup();
+    show(place({ desc_en: null, desc_vi: null, desc_ja: null, categories: ['cafes'] }));
+    expect(screen.getByTestId('detail-kinds').previousElementSibling).toBe(screen.getByTestId('detail-head'));
   });
 
   it.each([
@@ -2576,13 +2642,12 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
   // could only have been invented, so the line names the platform and the
   // tap goes to the place's own Maps page.
   // One step between the cards of the page (27 Nov 2026): `cardGap`
-  // above the highlights, the guide's panel, the reviews and the facts.
-  it('stands every card on the page the same gap from the one above', async () => {
+  // above the guide's panel, the reviews and the facts. The highlights
+  // are no card since 29 Nov: 22 under the buttons, the sheet's step.
+  it('stands every card on the page the same gap from the one above, and the highlights the sheet’s step', async () => {
     show(place({ ...blurb }));
-    for (const id of ['detail-why-card', 'detail-info-card']) {
-      expect(getComputedStyle(screen.getByTestId(id)).marginTop).toBe(`${space.cardGap}px`);
-    }
-    expect(getComputedStyle(screen.getByTestId('detail-kinds')).marginTop).toBe('10px');
+    expect(getComputedStyle(screen.getByTestId('detail-info-card')).marginTop).toBe(`${space.cardGap}px`);
+    expect(getComputedStyle(screen.getByTestId('detail-why-card')).marginTop).toBe('22px');
   });
 
   it('credits Google by platform alone and opens the Maps page', () => {
