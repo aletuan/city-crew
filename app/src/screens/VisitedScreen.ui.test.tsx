@@ -473,7 +473,8 @@ describe('VisitedScreen', () => {
     ];
     show();
     const [noted, bare] = screen.getAllByTestId('visit-row');
-    expect(within(noted).getByTestId('visit-note').textContent).toBe('Crisp sourdough.');
+    expect(within(noted).getByTestId('visit-note').getAttribute('aria-label')).toBe('Your note: Crisp sourdough.. Edit');
+    expect(within(noted).getByTestId('edit-own').textContent).toBe('Edit');
     expect(within(noted).queryByTestId('visit-note-add')).toBeNull();
     expect(within(bare).getByTestId('visit-note-add').textContent).toBe('Write a few lines about this visit');
   });

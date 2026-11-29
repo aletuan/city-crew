@@ -223,7 +223,7 @@ function FirstOfYours({ onCreate, onExplore }: { onCreate: () => void; onExplore
   );
 }
 
-export default function Shared({ me, person, lists, visits = NO_VISITS, visitCard, holding, seenOf, coverFor, onOpen, onComments, copyOf, reasonOf, missed, reach = 0, onCreate, onExplore, finding = false }: {
+export default function Shared({ me, person, lists, visits = NO_VISITS, visitCard, holding, seenOf, coverFor, onOpen, onEdit, onComments, copyOf, reasonOf, missed, reach = 0, onCreate, onExplore, finding = false }: {
   me: string | null;
   person: FriendProfile;
   /** The collections this reader may see here, newest first
@@ -242,6 +242,8 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
   seenOf: (c: Collection) => ListSeen;
   coverFor: (c: Collection) => string | undefined;
   onOpen: (c: Collection) => void;
+  /** Opens the form on one of the reader's own lists, from its card. */
+  onEdit?: (c: Collection) => void;
   /** Opens a collection's thread of comments — `useCardComments`. */
   onComments?: (c: Collection) => void;
   /** A card's copy button (`useCardCopy`), or none. */
@@ -314,12 +316,23 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
       face={person.avatar_url}
       who={person.full_name || atHandle(person.handle)}
       did={t(' created a collection', ' đã tạo bộ sưu tập', 'さんがコレクションを作成', ' 创建了合集', ' 建立了合集')}
+      // The mark of a collection after the sentence, as a visit has its
+      // pin (owner, 29 Nov 2026). The pin went in alone on 26 Nov, to
+      // tell the two kinds of card apart; one mark did that, and left a
+      // column where some sentences ended in a picture and some did not.
+      didGlyph="copy-outline"
       when={c.created_at ? agoLabel(c.created_at, Date.now(), lang, t) : undefined}
       mark={marks(seenOf(c), t)}
       title={localized(c, 'title', lang)}
       uri={coverFor(c)}
       meta={reasonOf?.(c) ?? placesWord(c.collection_places.length)}
       desc={localized(c, 'desc', lang)}
+      // Your own list's words are yours to change from the card, as a
+      // visit's note is (`ActivityCard` › `edit`).
+      edit={onEdit && !!me && c.owner_id === me ? {
+        onPress: () => onEdit(c),
+        ask: t('Write a few lines about this collection', 'Viết vài dòng về bộ sưu tập này', 'このコレクションについてひとこと書く', '为这个合集写几句介绍', '為這個合集寫幾句介紹'),
+      } : undefined}
       liked={!!c.id && myLikes.includes(c.id)}
       likes={likes[c.slug] ?? 0}
       onOpen={() => onOpen(c)}

@@ -388,6 +388,7 @@ export default function PersonScreen({ navigation, route, home }: {
         seenOf={seenOf}
         coverFor={coverFor}
         onOpen={(c) => navigation.navigate('CollectionDetail', { slug: c.slug })}
+        onEdit={(c) => navigation.navigate('CollectionForm', { slug: c.slug, title: t(c.title_en, c.title_vi, c.title_ja), desc: t(c.desc_en, c.desc_vi, c.desc_ja) })}
         onComments={(c) => navigation.navigate('Comments', { subject: { kind: 'collection', id: c.id as string } })}
         reach={end.reach}
         onCreate={() => navigation.navigate('CollectionForm')}
