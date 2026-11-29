@@ -16,7 +16,7 @@
 // behaviour under test.
 
 import React from 'react';
-import { Alert, Linking, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Alert, Linking, Platform, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within } from '../uitest/render';
 import { pinImage } from '../components/mapPins';
@@ -2349,12 +2349,12 @@ describe('PlaceDetailScreen — the pill under the name', () => {
 // ── the list it was opened from ──
 //
 // A place opened from a collection carries the collection: its name and
-// its places as the reader had them (`nav`'s `trail`). The page lists
-// them as chips under its actions — a picture and a name each, the owner
-// having asked that a reader "know something of the places they are
-// about to go to" (29 Nov 2026). At the page's foot, and alone there:
-// for an hour it stood under the actions with a "Next in <list>" row at
-// the foot as well, and the two said one thing twice.
+// its places as the reader had them (`nav`'s `trail`). Over the place's
+// photographs, when they have the whole screen, those places are a strip
+// of chips — a picture and a name each, the owner having asked that a
+// reader "know something of the places they are about to go to" (29 Nov
+// 2026). Only there: it was under the page's actions for an hour, then
+// at the page's foot for another.
 describe('PlaceDetailScreen — the list it was opened from', () => {
   const trail = {
     title: 'Saigon Pizza Night',
@@ -2365,17 +2365,29 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
       { slug: 'bare', name: 'Bare', cover: null, emoji: null },
     ],
   };
-  const from = (slug = 'cong-caphe', over: Partial<typeof trail> = {}, p: Place = place({ slug })) => {
+  const shots = [photo('a.jpg', { is_cover: true }), photo('b.jpg', { sort_order: 1 })];
+  type From = { slug?: string; over?: Partial<typeof trail>; viewing?: boolean; p?: Place };
+  const from = ({ slug = 'cong-caphe', over = {}, viewing, p = place({ slug, place_photos: shots }) }: From = {}) => {
     const n = nav();
     state.catalog = { loading: false, data: [p] };
-    render(<PlaceDetailScreen navigation={n} route={{ params: { slug, trail: { ...trail, ...over } } } as RootRoute<'PlaceDetail'>} />);
+    render(<PlaceDetailScreen navigation={n} route={{ params: { slug, trail: { ...trail, ...over }, viewing } } as RootRoute<'PlaceDetail'>} />);
     return n as unknown as { replace: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> };
   };
+  const zoom = () => fireEvent.click(screen.getByTestId('detail-zoom'));
   const chips = () => [...screen.getByTestId('detail-trail-strip').querySelectorAll<HTMLElement>('[role="button"]')];
 
-  it('lists the list’s places at the page’s foot, by name and picture, and says which list and where in it', () => {
+  it('is nowhere on the page: the strip is the photographs’ own', () => {
     from();
+    expect(screen.queryByTestId('detail-trail')).toBeNull();
+    expect(screen.queryByTestId('detail-next')).toBeNull();
+    expect(screen.getByTestId('detail-info-card').nextElementSibling).toBeNull();
+  });
+
+  it('lists the list’s places at the foot of the photographs, by name and picture, and says which list and where in it', () => {
+    from();
+    zoom();
     const strip = screen.getByTestId('detail-trail');
+    expect(screen.getByTestId('photo-viewer-foot').contains(strip)).toBe(true);
     expect(strip.textContent).toContain('Saigon Pizza Night');
     expect(screen.getByTestId('detail-trail-count').textContent).toBe('2 / 4');
     // The collections' own mark beside the name.
@@ -2385,44 +2397,69 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     // A cover where there is one; the place's emoji, or a pin, where not.
     expect(chips()[0].querySelector('img')!.getAttribute('src')).toBe('pazzi.jpg');
     expect(chips()[2].querySelector('img')).toBeNull();
-    // Last on the page, under its last card; nothing of it up by the actions.
-    expect(strip.previousElementSibling).toBe(screen.getByTestId('detail-info-card'));
-    expect(strip.nextElementSibling).toBeNull();
-    expect(getComputedStyle(strip).marginTop).toBe('20px');
-    expect(screen.getByTestId('detail-head').nextElementSibling).toBe(screen.getByTestId('detail-why-card'));
-    // And no second way to the next place: the strip is the one.
-    expect(screen.queryByTestId('detail-next')).toBeNull();
   });
 
-  // The secondary control's 44, round-ended; the one in hand in the
-  // page's ink, and not a press.
-  it('draws the place in hand as the dark chip, which does not press', () => {
+  // Whose photographs: the reader may be four places from where they began.
+  it('names the place over its photographs', () => {
+    from();
+    zoom();
+    expect(screen.getByTestId('photo-viewer-title').textContent).toBe('Cộng Cà Phê');
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/2');
+  });
+
+  // The secondary control's 44, round-ended, glass over the photograph;
+  // the one in hand in the photograph's ink, and not a press.
+  it('draws the place in hand as the light chip, which does not press', () => {
     const n = from();
+    zoom();
     const [other, here] = chips();
     const face = (c: Element) => getComputedStyle(c.firstElementChild!);
     expect([face(other).height, face(other).borderTopLeftRadius]).toEqual(['44px', '999px']);
-    expect(face(here).backgroundColor).toBe(rgb(String(colors.text)));
-    expect(face(other).backgroundColor).toBe(getComputedStyle(screen.getByTestId('detail-info-card')).backgroundColor);
-    expect(getComputedStyle(within(here).getByText('Cộng Cà Phê')).color).toBe(rgb(String(colors.bg)));
+    expect(face(here).backgroundColor).toBe(rgb(onPhoto.text));
+    expect(face(other).backgroundColor).toBe('rgba(255, 255, 255, 0.16)');
+    expect(getComputedStyle(within(other).getByText('Pazzi Pizza')).color).toBe(rgb(onPhoto.text));
+    expect(getComputedStyle(within(here).getByText('Cộng Cà Phê')).color).toBe('rgb(20, 20, 18)');
     expect(propsWhere((p) => p.testID === 'detail-trail-cong-caphe').accessibilityState).toEqual({ selected: true });
     expect(propsWhere((p) => p.testID === 'detail-trail-pazzi').accessibilityState).toEqual({ selected: false });
     fireEvent.click(here);
     expect(n.replace).not.toHaveBeenCalled();
   });
 
-  // In place, so the way back is still the list; and with the list, so
-  // the next page has its strip too.
-  it('goes to a chip’s place in place, taking the list along', () => {
+  // In place, so the way back is still the list; with the list, so the
+  // next place has its strip; and with the photographs still up.
+  it('goes to a chip’s place in place, taking the list along and keeping the photographs up', () => {
     const n = from();
+    zoom();
     fireEvent.click(screen.getByTestId('detail-trail-xoa'));
-    expect(n.replace).toHaveBeenCalledWith('PlaceDetail', { slug: 'xoa', trail });
+    expect(n.replace).toHaveBeenCalledWith('PlaceDetail', { slug: 'xoa', trail, viewing: true });
     expect(n.navigate).not.toHaveBeenCalled();
+  });
+
+  // The other end of that: a place come to this way opens on its first
+  // photograph, and closing lands on its page — this place's, not the
+  // one the reader started from.
+  it('opens on its photographs when it is come to from another’s, and closes onto its own page', () => {
+    from({ viewing: true });
+    expect(screen.getByTestId('photo-viewer-count').textContent).toBe('1/2');
+    expect(screen.getByTestId('detail-trail-count').textContent).toBe('2 / 4');
+    fireEvent.click(screen.getByTestId('photo-viewer-close'));
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    expect(screen.getByTestId('detail-name').textContent).toBe('Cộng Cà Phê');
+  });
+
+  // Nothing to show over nothing: the page, and its touches its own.
+  it('is its page, not an empty screen, when the place come to has no photograph', () => {
+    from({ viewing: true, p: place({ place_photos: [] }) });
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    expect(propsWhere((p) => 'onRequestClose' in p && 'visible' in p).visible).toBe(false);
+    expect(screen.getByTestId('detail-no-photo')).toBeTruthy();
   });
 
   // The strip opens on the place in hand, a piece of the one before it
   // showing: 40 of it, inside the page's margin.
   it('opens the strip on the place in hand, with the one before it showing', () => {
     from();
+    zoom();
     const scrollTo = vi.fn();
     const strip = screen.getByTestId('detail-trail-strip') as unknown as { scrollTo: typeof scrollTo };
     strip.scrollTo = scrollTo;
@@ -2435,21 +2472,138 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ x: 0, animated: false });
   });
 
+  // The credit is owed while the picture shows; with the strip up it
+  // stands 6 over it, and back at the screen's foot when a tap puts the
+  // strip away.
+  it('stands the photographer’s credit on the strip, and at the foot without it', () => {
+    state.credit = true;
+    from({ p: place({ place_photos: [photo('a.jpg', { is_cover: true, attribution_name: 'Linh' })] }) });
+    zoom();
+    act(() => {
+      (propsWhere((p) => p.testID === 'photo-viewer-foot').onLayout as (e: unknown) => void)({ nativeEvent: { layout: { height: 92 } } });
+    });
+    const credit = () => getComputedStyle(screen.getByTestId('photo-viewer-credit')).bottom;
+    expect(credit()).toBe('98px');
+    fireEvent.click(screen.getByTestId('photo-viewer-page-a.jpg'));
+    expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
+    expect(credit()).toBe('10px');
+  });
+
   it('keeps the strip on the list’s last place', () => {
-    from('bare');
+    from({ slug: 'bare' });
+    zoom();
     expect(screen.getByTestId('detail-trail-count').textContent).toBe('4 / 4');
   });
 
   // Explore, a search, a link, a check-in: no list, no strip.
-  it('draws none for a place opened from anywhere else, a list of one, or a list it is not in', () => {
-    show();
-    expect(screen.queryByTestId('detail-trail')).toBeNull();
+  it('draws none over the photographs of a place opened from anywhere else, a list of one, or a list it is not in', () => {
+    show(place({ place_photos: shots }));
+    zoom();
+    expect(screen.getByTestId('photo-viewer')).toBeTruthy();
+    expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
     cleanup();
-    from('cong-caphe', { places: [trail.places[1]] });
-    expect(screen.queryByTestId('detail-trail')).toBeNull();
+    from({ over: { places: [trail.places[1]] } });
+    zoom();
+    expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
     cleanup();
-    from('cong-caphe', { places: [trail.places[0], trail.places[2]] });
-    expect(screen.queryByTestId('detail-trail')).toBeNull();
+    from({ over: { places: [trail.places[0], trail.places[2]] } });
+    zoom();
+    expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
+  });
+});
+
+// ── Check in, from over the photographs ──
+//
+// The one control there, opposite the ×: the page's own button, lent.
+// Glass, not the accent and not green — green on this page is a visit
+// made. The photographs are put away first, because what the press
+// opens is a sheet of the page's, and iOS shows no second sheet while a
+// first is on its way down.
+describe('PlaceDetailScreen — check in from the photographs', () => {
+  const shots = [photo('a.jpg', { is_cover: true })];
+  const open = () => fireEvent.click(screen.getByTestId('detail-zoom'));
+  const modal = () => propsWhere((p) => 'onRequestClose' in p && 'visible' in p) as unknown as { visible: boolean; onDismiss: () => void };
+  const platform = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+  const was = Platform.OS;
+  afterEach(() => platform(was));
+
+  it('is there while the switch is on, on glass, by its own name', () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    show(place({ place_photos: shots }));
+    open();
+    const btn = screen.getByTestId('viewer-checkin');
+    expect([btn.getAttribute('role'), btn.getAttribute('aria-label'), btn.textContent]).toEqual(['button', 'Check in', 'Check in']);
+    const face = getComputedStyle(btn.firstElementChild!);
+    expect([face.height, face.backgroundColor]).toEqual(['32px', 'rgba(255, 255, 255, 0.16)']);
+    expect(btn.querySelector('[data-icon="checkmark-circle-outline"]')!.getAttribute('data-color')).toBe(onPhoto.text);
+    const slop = propsWhere((p) => p.testID === 'viewer-checkin').hitSlop as unknown as { top: number; bottom: number };
+    expect(32 + slop.top + slop.bottom).toBe(44);
+    // Opposite the ×, in the bar.
+    expect(screen.getByTestId('photo-viewer-close').parentElement!.lastElementChild!.contains(btn)).toBe(true);
+  });
+
+  it('is not there while the switch is off', () => {
+    show(place({ place_photos: shots }));
+    open();
+    expect(screen.queryByTestId('viewer-checkin')).toBeNull();
+    expect(screen.getByTestId('photo-viewer-balance')).toBeTruthy();
+  });
+
+  it('puts the photographs away and checks in once they have gone, on iOS', async () => {
+    platform('ios');
+    state.checkin = true;
+    state.uid = 'u1';
+    show(place({ place_photos: shots }));
+    open();
+    fireEvent.click(screen.getByTestId('viewer-checkin'));
+    expect(modal().visible).toBe(false);
+    // Not yet: the sheet the press opens would not be shown.
+    expect(spies.addCheckin).not.toHaveBeenCalled();
+    act(() => modal().onDismiss());
+    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledWith({ ownerId: 'u1', placeSlug: 'cong-caphe', cityId: 'hanoi' }));
+    // Once: a later closing of the photographs checks nobody in.
+    act(() => modal().onDismiss());
+    expect(spies.addCheckin).toHaveBeenCalledTimes(1);
+  });
+
+  // `onDismiss` is iOS's alone; elsewhere the press is made at once.
+  it('checks in at once where no dismissal is reported', async () => {
+    platform('android');
+    state.checkin = true;
+    state.uid = 'u1';
+    show(place({ place_photos: shots }));
+    open();
+    fireEvent.click(screen.getByTestId('viewer-checkin'));
+    expect(modal().visible).toBe(false);
+    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledTimes(1));
+  });
+
+  // Closed by its ×, the photographs check nobody in.
+  it('checks nobody in when the photographs are simply closed', () => {
+    platform('ios');
+    state.checkin = true;
+    state.uid = 'u1';
+    show(place({ place_photos: shots }));
+    open();
+    fireEvent.click(screen.getByTestId('photo-viewer-close'));
+    act(() => modal().onDismiss());
+    expect(spies.addCheckin).not.toHaveBeenCalled();
+  });
+
+  it('says a visit made today, and opens the page’s options for it', async () => {
+    platform('android');
+    state.checkin = true;
+    state.uid = 'u1';
+    state.checkins = [{ id: 'k1', place_slug: 'cong-caphe', city_id: 'hanoi', at: new Date(WED_10AM).toISOString() }];
+    show(place({ place_photos: shots }));
+    open();
+    const worn = screen.getByTestId('viewer-checked-in');
+    expect([worn.textContent, worn.getAttribute('aria-label')]).toEqual(['Visited', 'Visited — options']);
+    expect(worn.querySelector('[data-icon="checkmark-circle"]')).toBeTruthy();
+    fireEvent.click(worn);
+    expect(await screen.findByTestId('checkin-head')).toBeTruthy();
+    expect(spies.addCheckin).not.toHaveBeenCalled();
   });
 });
 

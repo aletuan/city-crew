@@ -7,7 +7,7 @@
 // UIScrollView's own, which jsdom cannot play, and is left to the phone.
 
 import React from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '../uitest/render';
 import type { GalleryPhoto } from '../lib/gallery';
@@ -74,6 +74,20 @@ const pressable = (id: string): Record<string, unknown> => {
   throw new Error(`no PressableScale ${id}`);
 };
 const flat = (v: unknown) => StyleSheet.flatten(v as StyleProp<ViewStyle>) ?? {};
+/** The flattened style of the first committed element whose testID is `id`. */
+const styleOf = (id: string): Record<string, unknown> => {
+  type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps: Record<string, unknown> | null };
+  const host = document.body.firstElementChild as unknown as Record<string, { stateNode: { current: Fiber } }>;
+  const key = Object.keys(host).find((k) => k.startsWith('__reactContainer'))!;
+  const stack: Fiber[] = [host[key].stateNode.current];
+  while (stack.length) {
+    const f = stack.pop()!;
+    if (f.memoizedProps?.testID === id) return flat(f.memoizedProps.style) as Record<string, unknown>;
+    if (f.sibling) stack.push(f.sibling);
+    if (f.child) stack.push(f.child);
+  }
+  throw new Error(`no element ${id}`);
+};
 
 describe('PhotoViewer', () => {
   // The disc every control over a photo wears (owner, 4 Nov 2026): it
@@ -88,7 +102,7 @@ describe('PhotoViewer', () => {
     expect(face.borderWidth).toBeGreaterThan(0);
     expect(36 + 2 * (close.hitSlop as number)).toBe(44);
     expect(document.querySelector('[data-icon="close"]')!.getAttribute('data-size')).toBe('18');
-    // The empty view after the count, by its committed props: jsdom does
+    // The empty view opposite the ×, by its committed props: jsdom does
     // not resolve the class react-native-web writes its width to.
     type Fiber = { child: Fiber | null; sibling: Fiber | null; memoizedProps: Record<string, unknown> | null };
     const host = document.body.firstElementChild as unknown as Record<string, { stateNode: { current: Fiber } }>;
@@ -97,7 +111,7 @@ describe('PhotoViewer', () => {
     let balance: Record<string, unknown> | undefined;
     while (stack.length && !balance) {
       const f = stack.pop()!;
-      if (f.memoizedProps?.testID === 'photo-viewer-count') balance = f.sibling?.memoizedProps ?? undefined;
+      if (f.memoizedProps?.testID === 'photo-viewer-balance') balance = f.memoizedProps;
       if (f.sibling) stack.push(f.sibling);
       if (f.child) stack.push(f.child);
     }
@@ -176,5 +190,55 @@ describe('PhotoViewer', () => {
     const viewer = screen.getByTestId('photo-viewer');
     expect(viewer.querySelector('[data-icon="ellipsis-horizontal"]')).toBeNull();
     expect(viewer.textContent).not.toMatch(/cover|Hide|Delete/);
+  });
+
+  // ── a caller's own: a title, one control, a row at the foot ──
+  //
+  // A place's page (29 Nov 2026): whose photographs these are, a Check in
+  // opposite the ×, and the strip of the list's other places.
+  describe('with a caller’s title, control and foot', () => {
+    const Action = () => <Text testID="act">act</Text>;
+    const Foot = () => <Text testID="strip">strip</Text>;
+
+    it('says whose photographs they are over the count, as the heading', () => {
+      render(<PhotoViewer photos={gallery(3)} index={1} onIndex={() => {}} onClose={() => {}} title="Pizza 4P’s" />);
+      const title = screen.getByRole('heading');
+      expect(title).toBe(screen.getByTestId('photo-viewer-title'));
+      expect(title.textContent).toBe('Pizza 4P’s');
+      const count = screen.getByTestId('photo-viewer-count');
+      expect(count.textContent).toBe('2/3');
+      expect(title.parentElement).toBe(count.parentElement);
+      expect(title.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The count steps down under a title: 12 where it is 16 alone.
+      expect(styleOf('photo-viewer-count').fontSize).toBe(12);
+    });
+
+    it('is as it was with none: the count alone, at its own size', () => {
+      render(<PhotoViewer photos={gallery(3)} index={1} onIndex={() => {}} onClose={() => {}} />);
+      expect(screen.queryByTestId('photo-viewer-title')).toBeNull();
+      expect(styleOf('photo-viewer-count').fontSize).toBe(16);
+      expect(styleOf('photo-viewer-balance')).toEqual({ width: 36 });
+      expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
+    });
+
+    it('puts the caller’s control opposite the ×, in the bar', () => {
+      render(<PhotoViewer photos={gallery(2)} index={0} onIndex={() => {}} onClose={() => {}} action={<Action />} />);
+      const bar = screen.getByTestId('photo-viewer-close').parentElement!;
+      expect(bar.contains(screen.getByTestId('act'))).toBe(true);
+      expect(bar.lastElementChild!.contains(screen.getByTestId('act'))).toBe(true);
+    });
+
+    it('lays the caller’s row at the foot, and takes it away with the bar at a tap', () => {
+      const photos = gallery(2);
+      render(<PhotoViewer photos={photos} index={0} onIndex={() => {}} onClose={() => {}} action={<Action />} foot={<Foot />} />);
+      const foot = screen.getByTestId('photo-viewer-foot');
+      expect(foot.contains(screen.getByTestId('strip'))).toBe(true);
+      expect([getComputedStyle(foot).position, getComputedStyle(foot).bottom]).toEqual(['absolute', '0px']);
+      fireEvent.click(screen.getByTestId(`photo-viewer-page-${photos[0].id}`));
+      expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
+      expect(screen.queryByTestId('act')).toBeNull();
+      fireEvent.click(screen.getByTestId(`photo-viewer-page-${photos[0].id}`));
+      expect(screen.getByTestId('strip')).toBeTruthy();
+    });
   });
 });

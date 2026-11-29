@@ -109,14 +109,20 @@ export type RootStackParamList = {
   /**
    * `trail`: the list the place was opened from, as its reader had it —
    * a collection's places in the order on screen, the kinds chosen there
-   * applied (29 Nov 2026). With it the page offers the list's other
-   * places by name and picture and goes from one to the next in place
-   * (`placeDetail/Trail`). Absent from everywhere else a place opens:
+   * applied (29 Nov 2026). With it the place's photographs, on the whole
+   * screen, offer the list's other places by name and picture and go
+   * from one to the next in place (`placeDetail/Trail`). Absent from everywhere else a place opens:
    * Explore, a search, a link, a check-in. What a chip draws travels in
    * the params because a list can hold places the catalog in hand does
    * not — another city's.
    */
-  PlaceDetail: { slug: string; trail?: PlaceTrail };
+  /**
+   * `viewing`: the page opens with its photographs on the whole screen,
+   * at the first. Set when a reader goes from one of a list's places to
+   * another from inside that view (`placeDetail/Trail`): the page under
+   * it changes, and they are still looking at photographs.
+   */
+  PlaceDetail: { slug: string; trail?: PlaceTrail; viewing?: boolean };
   /** The place's photographs, for the guide who brought the place in.
    *  Keyed by slug like the detail it opens from, and registered in every
    *  stack that has `PlaceDetail`: the door is on that screen, and a

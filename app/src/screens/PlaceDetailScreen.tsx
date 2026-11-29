@@ -63,7 +63,6 @@ import { CoverBar, usePastCover } from './person/Bar';
 import type { CheckinControl } from './placeDetail/CheckinPill';
 import { PlaceActions, useStuckActions } from './placeDetail/Actions';
 import { heroHeight, PlaceHero, PlaceZoom } from './placeDetail/Hero';
-import { TrailStrip } from './placeDetail/Trail';
 import { ScoreRow } from './placeDetail/ScoreRow';
 import { s } from './placeDetail/styles';
 
@@ -82,11 +81,13 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   const stuck = useStuckActions({ heroH, barScroll: bar.onScroll, scroll: bar.scroll });
   const [checkin, setCheckin] = useState<CheckinControl | null>(null);
   // The photograph the whole screen shows — `PlaceHero`'s `viewing`.
-  const [viewing, setViewing] = useState<number | null>(null);
+  // Open from the start for a place come to from another's photographs.
+  const [viewing, setViewing] = useState<number | null>(route.params.viewing ? 0 : null);
   // The list the place was opened from, and the way to another of its
-  // places: in place, so the way back is still the list (`Trail`).
+  // places from over the photographs: in place, so the way back is still
+  // the list, and with the photographs still up (`Trail`).
   const { trail } = route.params;
-  const toPlace = (slug: string) => navigation.replace('PlaceDetail', { slug, trail });
+  const toPlace = (slug: string) => navigation.replace('PlaceDetail', { slug, trail, viewing: true });
   const { place, loading } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
   const { photoIndex, setPhotoIndex, pageKey, coverUri } = usePhotoPage(place);
@@ -184,6 +185,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
           place={place} name={fullName} title={name.title} width={width} height={heroH}
           page={photoIndex} onPage={setPhotoIndex} scrollKey={pageKey}
           viewing={viewing} onViewing={setViewing}
+          trail={trail} onGo={toPlace} checkin={checkin}
         />
 
         <View style={s.body}>
@@ -250,11 +252,6 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
 
           {/* ── info card ── */}
           <InfoCard place={place} address={address} tz={cityTz(cities, place.city_id)} />
-
-          {/* The list's other places, when the page was opened from one:
-              at the page's foot, where a reader who has read this place
-              is ready for another (`Trail`). */}
-          <TrailStrip trail={trail} slug={place.slug} onGo={toPlace} />
 
         </View>
       </ScrollView>
