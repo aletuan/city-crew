@@ -187,6 +187,35 @@ describe('GuestReviews', () => {
     expect(getComputedStyle(screen.getByTestId('guest-reviews')).marginTop).toBe('14px');
   });
 
+  // A third of the column each, on any phone (owner, 29 Nov 2026): the
+  // row is always three equal slots, and a review with fewer photos
+  // leaves the rest empty rather than stretching what it has.
+  it('gives each photo a third of the row, and leaves the rest of the row empty', async () => {
+    data.reviews = {
+      count: 3,
+      visits: [
+        review({ id: 'a', photos: [ph('p1')] }),
+        review({ id: 'b', handle: 'b', photos: [ph('p1'), ph('p2'), ph('p3')] }),
+      ],
+    };
+    await show();
+    const [one, three] = screen.getAllByTestId('guest-review');
+    await waitFor(() => expect(three.querySelectorAll('img').length).toBe(3));
+    const row = within(one).getByTestId('guest-review-photos');
+    expect(row.children.length).toBe(3);
+    expect(within(one).getAllByTestId('guest-review-slot').length).toBe(2);
+    expect(within(three).queryByTestId('guest-review-slot')).toBeNull();
+    for (const slot of [...row.children, ...within(three).getByTestId('guest-review-photos').children]) {
+      const st = getComputedStyle(slot);
+      expect(st.flexGrow).toBe('1');
+      expect(st.flexBasis).toBe('0%');
+    }
+    const img = one.querySelector('img') as HTMLElement;
+    const box = (img.closest('[style*="aspect-ratio"]') ?? img) as HTMLElement;
+    expect(getComputedStyle(box).aspectRatio).toBe('1');
+    expect(getComputedStyle(box).width).toBe('100%');
+  });
+
   // Two, then the rest (owner, 27 Nov 2026).
   it('draws the two newest, and the rest only after "Show more"', async () => {
     data.reviews = {
