@@ -365,7 +365,7 @@ describe('whose page it is', () => {
     // it hangs under the cover any more, and the row sits at its foot.
     const row = screen.getByTestId('person-head-row');
     expect(viewStyleOf(row).marginTop).toBeUndefined();
-    // 18 under it to the counts: the level's pill hangs off the face.
+    // 18 under it to the sheet: the level's pill hangs off the face.
     expect(viewStyleOf(row)).toMatchObject({ alignItems: 'center', paddingHorizontal: space.page, paddingBottom: 18 });
     expect(viewStyleOf(head).justifyContent).toBe('flex-end');
   });
@@ -528,8 +528,7 @@ describe('the bio, and the way to write one', () => {
   });
 
   // The head on the photograph (owner, 28 Nov 2026, after a reference):
-  // picture, names and — on your own page — the four counts, all inside
-  // the cover's box, and the page rising over its foot as a sheet.
+  // picture and names inside the cover's box, and the page rising over its foot as a sheet.
   it('stands the whole head on the photograph, over a scrim at its foot, and the page rises over it as a sheet', async () => {
     await show();
     const head = screen.getByTestId('person-head');
@@ -573,11 +572,10 @@ describe('the bio, and the way to write one', () => {
   // The owner's recording (28 Nov 2026): a second into a scroll the face
   // was under the clock and the name cut by the tools. The head fades as
   // it reaches the bar's foot, by Explore's rule for its hero's words.
-  it('fades the head, and your counts with it, as the page carries them under the bar', async () => {
+  it('fades the head as the page carries it under the bar', async () => {
     state.me = LAN.id;
     await show();
     const row = screen.getByTestId('person-head-row');
-    const counts = screen.getByTestId('owner-counts').parentElement!;
     const seen = (el: Element) => Number(getComputedStyle(el).opacity || '1');
     // Not measured yet: nothing fades, however far the page has gone.
     scrollTo(120);
@@ -592,7 +590,6 @@ describe('the bio, and the way to write one', () => {
     expect(seen(row)).toBe(1);
     scrollTo(58);
     expect(seen(row)).toBeCloseTo(0.5, 2);
-    expect(seen(counts)).toBeCloseTo(0.5, 2);
     scrollTo(100);
     expect(seen(row)).toBe(0);
     // Gone before the bar says the name again (from 178).
@@ -642,15 +639,20 @@ describe('the bio, and the way to write one', () => {
     expect(viewStyleOf(screen.getByTestId('role-disc')).backgroundColor).toBe(onPhoto.text);
   });
 
-  it('draws your own counts on the photograph, in its light ink, between the names and the sheet', async () => {
+  // On the photograph under the names for one day, 28 Nov 2026; on the
+  // page since (owner, 29 Nov): the cover is the owner's choice, and the
+  // row is four doors, read in the page's ink whatever the picture is.
+  it('draws your own counts on the page under the cover, in the page’s ink, over the requests', async () => {
     state.me = LAN.id;
     await show();
     const head = screen.getByTestId('person-head');
     const counts = screen.getByTestId('owner-counts');
-    expect(head.contains(counts)).toBe(true);
-    expect(counts.getAttribute('data-light')).toBe('true');
-    expect([...head.children].map((c) => c.getAttribute('data-testid') ?? (c.contains(counts) ? 'counts' : ''))).toEqual(['person-cover', 'person-head-row', 'counts', 'person-sheet']);
-    // Once: they left the page under the cover.
+    expect(head.contains(counts)).toBe(false);
+    expect(counts.getAttribute('data-light')).toBe('false');
+    // The cover holds the names and nothing under them but the sheet.
+    expect([...head.children].map((c) => c.getAttribute('data-testid'))).toEqual(['person-cover', 'person-head-row', 'person-sheet']);
+    // After the cover, in the page's order.
+    expect(head.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByTestId('owner-counts')).toHaveLength(1);
   });
 
