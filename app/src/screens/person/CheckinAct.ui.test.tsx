@@ -428,17 +428,27 @@ describe('your own visits', () => {
     expect(screen.getByTestId('activity-heart')).toBeTruthy();
   });
 
-  it('asks for a note where there is none, and reads one back as a control — never as the plain line', async () => {
+  // Your own note is words, as a friend's is (owner, 29 Nov 2026): it was
+  // a control until then, cut at four lines with no read-more.
+  it('asks for a note where there is none, and reads one back as plain words — never as a control', async () => {
     await show('me', ME, [visit('k1', { audience: 'private' }), visit('k2', { audience: 'friends', note: 'Mine.' })]);
     const [bare, noted] = cards();
     expect(within(bare).getByTestId('visit-note-add')).toBeTruthy();
-    expect(within(noted).getByTestId('visit-note').getAttribute('aria-label')).toBe('Your note: Mine.. Edit');
-    expect(within(noted).getByTestId('edit-own').textContent).toBe('Edit');
+    expect(within(noted).getByTestId('person-visit-note').textContent).toBe('Mine.');
+    expect(within(noted).queryByTestId('visit-note')).toBeNull();
+    expect(within(noted).queryByTestId('pencil-glyph')).toBeNull();
     expect(screen.queryByTestId('activity-desc')).toBeNull();
     // Both lead their cards, the ask where a note would stand.
-    expect(within(noted).getByTestId('activity-lead').contains(within(noted).getByTestId('visit-note'))).toBe(true);
+    expect(within(noted).getByTestId('activity-lead').contains(within(noted).getByTestId('person-visit-note'))).toBe(true);
     expect(within(noted).queryByTestId('visit-note-add')).toBeNull();
     expect(within(bare).getByTestId('activity-lead').contains(within(bare).getByTestId('visit-note-add'))).toBe(true);
+  });
+
+  it('opens nothing from a press on your own note: Edit is in the ⋯', async () => {
+    await show('me', ME, [visit('k1', { audience: 'friends', note: 'Mine.' })]);
+    fireEvent.click(screen.getByTestId('person-visit-note'));
+    expect(screen.queryByTestId('checkin-sheet')).toBeNull();
+    expect(screen.getByTestId('activity-more')).toBeTruthy();
   });
 
   // Once, on the newest visit without a note (owner, 28 Nov 2026): said on
@@ -460,16 +470,16 @@ describe('your own visits', () => {
     expect(screen.queryByTestId('visit-note-add')).toBeNull();
   });
 
-  it('opens the sheet over that visit from its note, not the place, with its words, its day and its answer', async () => {
-    await show('me', ME, [visit('k1', { audience: 'friends', note: 'Mine.', day: '2026-10-08' })]);
+  it('opens the sheet over that visit from the line that asks, not the place, with its day and its answer', async () => {
+    await show('me', ME, [visit('k1', { audience: 'friends', day: '2026-10-08' })]);
     expect(screen.queryByTestId('checkin-sheet')).toBeNull();
-    fireEvent.click(screen.getByTestId('visit-note'));
+    fireEvent.click(screen.getByTestId('visit-note-add'));
     const sheet = await screen.findByTestId('checkin-sheet');
     expect(onPlace).not.toHaveBeenCalled();
     expect(within(sheet).getByTestId('checkin-sheet-name').textContent).toBe('Place k1');
     // The 8th on any clock: the day is read at local noon.
     expect(within(sheet).getByTestId('checkin-sheet-when').textContent).toBe('8 Oct');
-    expect((within(sheet).getByTestId('checkin-sheet-note') as HTMLTextAreaElement).value).toBe('Mine.');
+    expect((within(sheet).getByTestId('checkin-sheet-note') as HTMLTextAreaElement).value).toBe('');
     expect(within(sheet).getByTestId('checkin-sheet-seen-friends').getAttribute('aria-checked')).toBe('true');
   });
 

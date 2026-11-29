@@ -230,39 +230,35 @@ describe('what kind, and where the press goes', () => {
   });
 });
 
-// A description its reader owns (owner, 29 Nov 2026): "Edit" after it,
-// and the line that asks where there is none — `WordsThenEdit`.
-describe('a description that is yours to change', () => {
-  const edit = { onPress: vi.fn(), ask: 'Write a few lines about this collection' };
+// Words are for reading; the line that asks stands only where there are
+// none (owner, 29 Nov 2026) — `EditInvite`.
+describe('a description, and the line that asks for one', () => {
+  const invite = { onPress: vi.fn(), ask: 'Write a few lines about this collection' };
 
-  it('is plain words, with nothing asked, on a card that is not', () => {
-    render(<ActivityCard {...base} desc="Where the broth is." />);
+  it('is plain words on two lines, with or without an invitation to hand', () => {
+    render(<ActivityCard {...base} desc="Where the broth is." invite={invite} />);
     expect(screen.getByTestId('activity-desc').textContent).toBe('Where the broth is.');
-    expect(screen.queryByTestId('edit-own')).toBeNull();
-    cleanup();
+    expect(propsWhere((q) => q.testID === 'activity-desc' && 'numberOfLines' in q).numberOfLines).toBe(2);
+    // Nothing in the words edits them, and nothing asks.
+    expect(propsWhere((q) => q.testID === 'activity-desc' && 'numberOfLines' in q).onPress).toBeUndefined();
+    expect(screen.queryByTestId('activity-desc-add')).toBeNull();
+    expect(screen.queryByTestId('pencil-glyph')).toBeNull();
+  });
+
+  it('draws nothing in a description’s place on a card that is not the reader’s', () => {
     render(<ActivityCard {...base} desc={null} />);
+    expect(screen.queryByTestId('activity-desc')).toBeNull();
     expect(screen.queryByTestId('activity-desc-add')).toBeNull();
   });
 
-  it('carries "Edit", a press of its own that leaves the card’s alone', () => {
+  it('asks for one where there is none, in the caller’s words, and leaves the card’s press alone', () => {
     const onOpen = vi.fn();
-    render(<ActivityCard {...base} onOpen={onOpen} desc="Where the broth is." edit={edit} />);
-    expect(screen.getByTestId('activity-desc').textContent).toBe('Where the broth is.');
-    // The description's own face and its two lines.
-    const words = propsWhere((q) => q.testID === 'activity-desc' && 'numberOfLines' in q);
-    expect(words.numberOfLines).toBe(2);
-    fireEvent.click(screen.getByTestId('edit-own'));
-    expect(edit.onPress).toHaveBeenCalledTimes(1);
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('activity-desc-add')).toBeNull();
-  });
-
-  it('asks for one where there is none, in the caller’s words', () => {
-    render(<ActivityCard {...base} desc="" edit={edit} />);
+    render(<ActivityCard {...base} onOpen={onOpen} desc="" invite={invite} />);
     const add = screen.getByTestId('activity-desc-add');
     expect(add.textContent).toBe('Write a few lines about this collection');
     expect(screen.queryByTestId('activity-desc')).toBeNull();
     fireEvent.click(add);
-    expect(edit.onPress).toHaveBeenCalledTimes(1);
+    expect(invite.onPress).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });

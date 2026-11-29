@@ -108,6 +108,7 @@ import { actsOn, type ListSeen } from '../../lib/person';
 import { useSaveActions } from '../../lib/save';
 import { SEEN_GLYPH, seenName } from '../../lib/shares';
 import { colors, font, space, type } from '../../theme';
+import ListMenu from './ListMenu';
 import { useCardComments } from './useCardComments';
 
 /** No visits, the same array every render: `actsOn` is memoised on it. */
@@ -223,7 +224,7 @@ function FirstOfYours({ onCreate, onExplore }: { onCreate: () => void; onExplore
   );
 }
 
-export default function Shared({ me, person, lists, visits = NO_VISITS, visitCard, holding, seenOf, coverFor, onOpen, onEdit, onComments, copyOf, reasonOf, missed, reach = 0, onCreate, onExplore, finding = false }: {
+export default function Shared({ me, person, lists, visits = NO_VISITS, visitCard, holding, seenOf, coverFor, onOpen, onEdit, onAddPlace, onComments, copyOf, reasonOf, missed, reach = 0, onCreate, onExplore, finding = false }: {
   me: string | null;
   person: FriendProfile;
   /** The collections this reader may see here, newest first
@@ -244,6 +245,8 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
   onOpen: (c: Collection) => void;
   /** Opens the form on one of the reader's own lists, from its card. */
   onEdit?: (c: Collection) => void;
+  /** Opens Search to add a place to one of the reader's own lists. */
+  onAddPlace?: (c: Collection) => void;
   /** Opens a collection's thread of comments — `useCardComments`. */
   onComments?: (c: Collection) => void;
   /** A card's copy button (`useCardCopy`), or none. */
@@ -309,6 +312,11 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
     drawn.flatMap((a) => (a.kind === 'list' ? [a.list] : [])), (c) => seenOf(c).kind === 'public', (c) => localized(c, 'title', lang), onComments,
   );
 
+  // Yours, and with somewhere for its ⋯ to go: the page says how to edit.
+  const [menuFor, setMenuFor] = useState<Collection | null>(null);
+  const mine = (c: Collection) => !!onEdit && !!me && c.owner_id === me;
+  const ASK = t('Write a few lines about this collection', 'Viết vài dòng về bộ sưu tập này', 'このコレクションについてひとこと書く', '为这个合集写几句介绍', '為這個合集寫幾句介紹');
+
   const listCard = (c: Collection) => (
     <ActivityCard
       key={c.slug}
@@ -327,11 +335,14 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
       uri={coverFor(c)}
       meta={reasonOf?.(c) ?? placesWord(c.collection_places.length)}
       desc={localized(c, 'desc', lang)}
-      // Your own list's words are yours to change from the card, as a
-      // visit's note is (`ActivityCard` › `edit`).
-      edit={onEdit && !!me && c.owner_id === me ? {
-        onPress: () => onEdit(c),
-        ask: t('Write a few lines about this collection', 'Viết vài dòng về bộ sưu tập này', 'このコレクションについてひとこと書く', '为这个合集写几句介绍', '為這個合集寫幾句介紹'),
+      // Your own list on your own page: the line that asks for words
+      // where it has none (the card draws it only then), and the ⋯ a
+      // visit's card has, with Edit in it (`ListMenu`). Written words are
+      // only words — `EditInvite`.
+      invite={mine(c) ? { onPress: () => onEdit?.(c), ask: ASK } : undefined}
+      onMore={mine(c) ? {
+        onPress: () => setMenuFor(c),
+        label: t('More about this collection', 'Thêm về bộ sưu tập này', 'このコレクションのその他', '关于此合集的更多操作', '關於此合集的更多操作'),
       } : undefined}
       liked={!!c.id && myLikes.includes(c.id)}
       likes={likes[c.slug] ?? 0}
@@ -345,6 +356,10 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
   const none = acts.length === 0;
   return (
     <>
+      <ListMenu
+        list={menuFor} title={menuFor ? localized(menuFor, 'title', lang) : ''} person={person}
+        onEdit={(c) => onEdit?.(c)} onAdd={(c) => onAddPlace?.(c)} onOpen={onOpen} onClose={() => setMenuFor(null)}
+      />
       {holding ? (
         <ActivityIndicator color={colors.accent} style={s.wait} testID="person-activity-wait" />
       ) : missed ? (

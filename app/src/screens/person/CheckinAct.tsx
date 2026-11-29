@@ -29,7 +29,15 @@
 //
 // A visit with a note leads with it (`ActivityCard` › `lead`): a friend's
 // at 16pt in the page's ink, four lines and a "Read more" (`MoreText`);
-// your own the same size as the control that edits it (`VisitNote`).
+// your own exactly the same (owner, 29 Nov 2026). Until then yours was a
+// control: one press on the note edited it, a pencil after it said so,
+// and for a few hours "Edit" in words. But a note of 280 characters is
+// seven lines here and yours was cut at four with no read-more, so its
+// own writer could read it whole only by opening the sheet that edits
+// it — while a friend had "Read more". Words are read where they stand
+// and Edit is in the ⋯, the first row of it; `EditInvite` has what other
+// apps do and what was drawn. The line that asks for a note where there
+// is none is still `VisitNote`'s.
 // Every visit's card is then in one order, words or none — who, the
 // words, the place as a row, the picture (`placeRow`, where the head
 // naming the place, tried the same morning, is written up).
@@ -70,8 +78,8 @@
 // The ⋯ is on your own cards too (owner, 26 Nov 2026), in the same place
 // with your own things in it: Edit check-in — the note, the photos, who
 // sees it — See the place, and Remove this visit. A reader had two presses on the card and
-// nothing to say which was which; the ⋯ names both, the pencil after the
-// note and the › after the place's name say them where they are.
+// nothing to say which was which; the ⋯ names both, and the › after the
+// place's name says the one that is left on the card.
 //
 // What the desk took down is said on your own card: a hidden visit wears
 // "Hidden by City Crew" for its mark, a hidden note a line under it.
@@ -238,7 +246,7 @@ export function useVisitCards({ me, person, onPlace }: {
     // What leads the card: a note, yours or a friend's; on your newest
     // visit without one, the ask for one.
     const said = v.note
-      ? (own ? <VisitNote note={v.note} onEdit={() => setNoteFor(v)} lead /> : <MoreText text={v.note} style={s.said} testID="person-visit-note" />)
+      ? <MoreText text={v.note} style={s.said} testID="person-visit-note" />
       : own && v.id === askOn ? <VisitNote note={null} onEdit={() => setNoteFor(v)} /> : null;
     const taken = own && v.note_hidden ? (
       <Text style={s.taken} testID="person-visit-note-hidden">
