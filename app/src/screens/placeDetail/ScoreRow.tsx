@@ -23,16 +23,19 @@ import { Glyph, ICON } from '../../components/ui/glyph';
 import { isFree, type Place } from '../../lib/data';
 import { useFlag } from '../../lib/useFlag';
 import { colors } from '../../theme';
-import { CheckinPill } from './CheckinPill';
+import { CheckinPill, type CheckinControl } from './CheckinPill';
 import { s } from './styles';
 
 /** Nothing when neither switch draws its part. */
-export function ScoreRow({ place, name, cover, cityId, askToSignIn }: {
+export function ScoreRow({ place, name, cover, cityId, askToSignIn, onCheckin }: {
   place: Place;
   name: string;
   cover: string | null;
   cityId: string | null;
   askToSignIn: (why: 'checkin') => void;
+  /** The check-in button, lent to the dock — see `CheckinPill`. Never
+   *  called while the switch keeps the button off the page. */
+  onCheckin?: (control: CheckinControl | null) => void;
 }) {
   const showPrice = useFlag('place_price');
   const showCheckin = useFlag('place_checkin');
@@ -68,7 +71,7 @@ export function ScoreRow({ place, name, cover, cityId, askToSignIn }: {
         <CheckinPill
           place={place} name={name} cover={cover}
           cityId={cityId} askToSignIn={askToSignIn}
-          wide
+          wide onControl={onCheckin}
         />
       )}
     </View>

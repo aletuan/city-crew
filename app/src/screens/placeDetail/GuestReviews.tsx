@@ -149,20 +149,27 @@ export function GuestReviews({ slug, onPerson, scored }: {
 
   return (
     <Card style={s.card} testID="guest-reviews">
-      <View style={s.head}>
-        <Text style={page.whyLabel}>{t('Guest reviews', 'Đánh giá từ khách', 'ゲストの声', '访客评价', '訪客評價')}</Text>
-        {n > 0 ? (
-          <View style={s.count} accessible testID="guest-reviews-count">
-            <Glyph name="location-outline" size={ICON.meta} color={colors.textTertiary} />
-            <Text style={s.countText}>
-              {n === 1
-                ? t('1 check-in', '1 lượt check-in', 'チェックイン1件', '1 次打卡', '1 次打卡')
-                : t(`${n} check-ins`, `${n} lượt check-in`, `チェックイン${n}件`, `${n} 次打卡`, `${n} 次打卡`)}
-            </Text>
-          </View>
-        ) : null}
+      {/* The heading's row and Google's line under it are one block:
+          the card's 20 is between it and the reviews, not inside it.
+          As two children of the card the line stood 24 under the
+          heading, alone in the middle of a card with no review yet
+          (owner's screenshot, 29 Nov 2026). */}
+      <View>
+        <View style={s.head}>
+          <Text style={page.whyLabel}>{t('Guest reviews', 'Đánh giá từ khách', 'ゲストの声', '访客评价', '訪客評價')}</Text>
+          {n > 0 ? (
+            <View style={s.count} accessible testID="guest-reviews-count">
+              <Glyph name="location-outline" size={ICON.meta} color={colors.textTertiary} />
+              <Text style={s.countText}>
+                {n === 1
+                  ? t('1 check-in', '1 lượt check-in', 'チェックイン1件', '1 次打卡', '1 次打卡')
+                  : t(`${n} check-ins`, `${n} lượt check-in`, `チェックイン${n}件`, `${n} 次打卡`, `${n} 次打卡`)}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        {google ? <Text style={s.source} testID="guest-reviews-source">{google.line}</Text> : null}
       </View>
-      {google ? <Text style={s.source} testID="guest-reviews-source">{google.line}</Text> : null}
       {shown.map((v) => {
         const liked = pressed[v.id] ?? v.liked;
         return (

@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../uitest/render';
+import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within } from '../../uitest/render';
 
 const data = vi.hoisted(() => ({
   reviews: null as unknown,
@@ -97,6 +97,12 @@ describe('GuestReviews', () => {
     await settle();
     const line = screen.getByTestId('guest-reviews-source');
     expect(line.textContent).toBe('4.6 from 1.2k reviews on Google');
+    // One block with the heading's row, 4 under it: the card's 20 is
+    // between that block and the reviews, not between the two.
+    expect(line.parentElement).toBe(screen.getByTestId('guest-reviews-count').parentElement!.parentElement);
+    expect(line.parentElement!.parentElement).toBe(screen.getByTestId('guest-reviews'));
+    expect(getComputedStyle(line).marginTop).toBe('4px');
+    expect(viewStyleOf(line.parentElement!)?.gap).toBeUndefined();
     // Under the heading's row, over the first review.
     const ids = [...document.querySelectorAll('[data-testid]')].map((n) => n.getAttribute('data-testid'));
     expect(ids.indexOf('guest-reviews-count')).toBeLessThan(ids.indexOf('guest-reviews-source'));

@@ -1,29 +1,39 @@
-// Place detail — a bar with the way back, the place's name and its
-// bookmark; under it the photographs as a rounded card with a page count;
-// the score with check-in beside it, the place's kinds as the card's pills,
-// and one grouped card of Address / Hours / Call / Website rows, the weekly
-// table folded behind the open-now line.
+// Place detail — the photographs as a square to the screen's edges, the
+// way back and the bookmark on them in discs of glass; the page risen
+// over their foot as a sheet: the name, the place's kinds as the card's
+// pills, Check in as the one button; then the highlights, the guests'
+// reviews, and one grouped card of Address / Hours / Call / Website rows,
+// the weekly table folded behind the open-now line. Once the head has
+// scrolled away its actions are in the tab bar's dock (`placeDetail/Dock`).
 //
-// ── the owner's shape (12 Nov 2026) ──
+// ── the shape, and the two it was before ──
 //
-// The hero was full-bleed, up under the clock, with back, share and the
-// bookmark floating on it in dark discs and the name in 26pt under it.
-// The owner sent a mock-up of this screen and chose it over that, "simpler":
-// a plain bar on the paper — the chevron bare at the left, the name centred
+// Until 12 Nov 2026 the hero was full-bleed, up under the clock, with
+// back, share and the bookmark floating on it in dark discs and the name
+// in 26pt under it.
+//
+// On 12 Nov the owner sent a mock-up and chose it over that, "simpler": a
+// plain bar on the paper — the chevron bare at the left, the name centred
 // on one line, the bookmark bare at the right — and the photograph as a
-// card under the bar. A bar on paper needs no discs, no scrim and no
-// light ink under the clock, which is three things this screen no longer
-// has to manage. What it costs is written where it is paid: a long name is
-// cut to one line (see `s.barName`), and share is not on the screen.
+// 5:8 card under the bar. A day earlier the same screen had tried a name
+// bar that came in only once the photograph had scrolled away, the
+// photograph staying full-bleed with its discs; the owner saw it on the
+// phone and called it not pretty.
 //
-// A day earlier the same screen tried a name bar that came in only once
-// the photograph had scrolled away, the photograph staying full-bleed with
-// its discs. Measured, it was defensible — 41–47% of covers leave a bare
-// white glyph on the photo under 3:1, and 18% of names do not fit one
-// centred line — but the owner saw it on the phone and called it not
-// pretty. On paper neither number applies to the glyphs: they are ink.
+// On 29 Nov the owner went back to the photograph at full width, for a
+// reason the mock-up did not weigh: the photograph "bigger and covering
+// more", and this page and the place's card saying the same place one
+// way. It is not the screen of 11 Nov again — a square where that was
+// wide, ending on a sheet as Explore's hero and a person's cover have
+// since, the score on the photograph, and the bar a person's cover's own
+// (`person/Bar`). What the paper bar had spared the screen comes back
+// with it and is that bar's to manage: the discs, the scrim, the light
+// ink under the clock. What was measured against bare glyphs on a
+// photograph then (41–47% of covers leave a white glyph under 3:1) is
+// why they are in discs.
 
 import { useTourAnchor } from '../components/SignupTour';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -51,6 +61,8 @@ import { GuestReviews } from './placeDetail/GuestReviews';
 import { InfoCard } from './placeDetail/InfoCard';
 import { usePhotoPage, usePlaceLookup } from './placeDetail/usePlacePage';
 import { CoverBar, usePastCover } from './person/Bar';
+import type { CheckinControl } from './placeDetail/CheckinPill';
+import { PlaceDock, usePlaceDock } from './placeDetail/Dock';
 import { heroHeight, PlaceHero } from './placeDetail/Hero';
 import { PlaceSave } from './placeDetail/PlaceBar';
 import { ScoreRow } from './placeDetail/ScoreRow';
@@ -66,6 +78,10 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // The bar over the photograph, and the page's ground once it has gone:
   // a person's cover's (`person/Bar`), with nobody to wait for.
   const bar = usePastCover(heroH, null, false, true);
+  // The page's actions in the tab bar's slot, once the head has gone
+  // under the bar; and the head's check-in button, lent to it — `Dock`.
+  const dock = usePlaceDock({ heroH, barScroll: bar.onScroll, navigation });
+  const [checkin, setCheckin] = useState<CheckinControl | null>(null);
   const { place, loading } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
   const { photoIndex, setPhotoIndex, pageKey, coverUri } = usePhotoPage(place);
@@ -135,7 +151,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         testID={`detail-place-${place.slug}`}
         contentContainerStyle={{ paddingBottom: tabClearance }}
         showsVerticalScrollIndicator={false}
-        onScroll={bar.onScroll}
+        onScroll={dock.onScroll}
         scrollEventThrottle={16}
         // For the sheet that follows a check-in, which is drawn in a
         // `Modal` but is this scroll view's descendant in React's tree
@@ -156,78 +172,83 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         />
 
         <View style={s.body}>
-          {/* ── the head: the name, what it is, the one thing to do ──
-              On the page's sheet since 29 Nov 2026, in the order the
-              place's card has them under its photograph: the name, then
-              what kind of place. The name was the bar's from 12 Nov
-              (centred, 20pt, shrunk to fit) while the photograph was a
-              card under the bar; the photograph runs under the clock
-              now and the bar says the name only once the photograph has
-              gone (`CoverBar`). Two lines at most at the page's title
-              size: 7% of names wrapped at this width when the name last
-              stood here, and a name cut to one line is a place the
-              reader cannot tell from its neighbour.
+          {/* Measured as one block: the dock waits until all of it,
+              the button last, has gone under the bar (`usePlaceDock`). */}
+          <View onLayout={dock.onHeadLayout} testID="detail-head">
+            {/* ── the head: the name, what it is, the one thing to do ──
+                On the page's sheet since 29 Nov 2026, in the order the
+                place's card has them under its photograph: the name, then
+                what kind of place. The name was the bar's from 12 Nov
+                (centred, 20pt, shrunk to fit) while the photograph was a
+                card under the bar; the photograph runs under the clock
+                now and the bar says the name only once the photograph has
+                gone (`CoverBar`). Two lines at most, at 22 (`styles.name`
+                has the measurement: 4.7% of names wrap): a name cut to
+                one line is a place the reader cannot tell from its
+                neighbour.
 
-              The score is not here: it is on the photograph, where the
-              card has it (`PlaceHero`). */}
-          {/* ── "City Crew pick", the first line under the photograph ──
-              Over the name until the name moved into the bar; it stays the
-              first thing read on the page, for the reasons below.
-              `is_featured` chose Explore's hero and was said nowhere else;
-              since 12 Oct 2026 it is said here, and since 14 Oct it is said
-              over the name rather than at the right of the Highlights
-              heading. "Chosen" is a claim about the place, and the name is
-              what the place is called; on the heading row it read as a
-              claim about the paragraph, and it was lost on a featured
-              place with no paragraph — 6 of the 21 featured places had
-              none until 13 Oct, so that was not the empty case the old
-              comment took it for. An eyebrow: the kicker above a title is
-              where an editor's mark lives on a listing, read before the
-              name and gone from the way of everything after it.
-              A glyph and the accent on the words, small caps and spaced;
-              not a tinted fill, because the accent as a surface is for
-              state (`theme.ts`) and a place being featured is not
-              something the reader did. The uppercase is a no-op on the
-              Japanese, which has no case, so one style serves three.
-              Centred from 15 Nov 2026, under a centred name in the bar;
-              at the margin since 29 Nov, over a name that starts there. The name's qualifier sat under it until 28 Nov
-              2026; see the note at `splitName` above. */}
-          {place.is_featured ? (
-            <View style={s.pick} testID="detail-pick">
-              <Glyph name="ribbon-outline" size={ICON.meta} color={colors.accent} />
-              <Text style={s.pickText}>{t('City Crew pick', 'City Crew chọn', 'City Crew のおすすめ', 'City Crew 精选', 'City Crew 精選')}</Text>
-            </View>
-          ) : null}
-          <Text style={s.name} numberOfLines={2} accessibilityRole="header" testID="detail-name">{name.title}</Text>
+                The score is not here: it is on the photograph, where the
+                card has it (`PlaceHero`). */}
+            {/* ── "City Crew pick", the first line under the photograph ──
+                Over the name until the name moved into the bar; it stays the
+                first thing read on the page, for the reasons below.
+                `is_featured` chose Explore's hero and was said nowhere else;
+                since 12 Oct 2026 it is said here, and since 14 Oct it is said
+                over the name rather than at the right of the Highlights
+                heading. "Chosen" is a claim about the place, and the name is
+                what the place is called; on the heading row it read as a
+                claim about the paragraph, and it was lost on a featured
+                place with no paragraph — 6 of the 21 featured places had
+                none until 13 Oct, so that was not the empty case the old
+                comment took it for. An eyebrow: the kicker above a title is
+                where an editor's mark lives on a listing, read before the
+                name and gone from the way of everything after it.
+                A glyph and the accent on the words, small caps and spaced;
+                not a tinted fill, because the accent as a surface is for
+                state (`theme.ts`) and a place being featured is not
+                something the reader did. The uppercase is a no-op on the
+                Japanese, which has no case, so one style serves three.
+                Centred from 15 Nov 2026, under a centred name in the bar;
+                at the margin since 29 Nov, over a name that starts there. The name's qualifier sat under it until 28 Nov
+                2026; see the note at `splitName` above. */}
+            {place.is_featured ? (
+              <View style={s.pick} testID="detail-pick">
+                <Glyph name="ribbon-outline" size={ICON.meta} color={colors.accent} />
+                <Text style={s.pickText}>{t('City Crew pick', 'City Crew chọn', 'City Crew のおすすめ', 'City Crew 精选', 'City Crew 精選')}</Text>
+              </View>
+            ) : null}
+            <Text style={s.name} numberOfLines={2} accessibilityRole="header" testID="detail-name">{name.title}</Text>
 
-          {/* ── what the place is ──
-              Every category, as the pill the feed's card wears — the card
-              says "● Cà phê | +1" because its line has room for one, and
-              this is where the "+1" is named (owner, 15 Oct 2026). Same
-              component (`KindPill`), so the two cannot drift.
+            {/* ── what the place is ──
+                Every category, as the pill the feed's card wears — the card
+                says "● Cà phê | +1" because its line has room for one, and
+                this is where the "+1" is named (owner, 15 Oct 2026). Same
+                component (`KindPill`), so the two cannot drift.
 
-              It replaces the glyphs that sat on the cover since #854. They
-              said the same categories a second way — no words, a tap to
-              name them — and the reader who came from "+1" did not find
-              it there: three of the nine glyphs do not say their kind on
-              sight, and the chips under the rating, which were the vibes,
-              read as the "+1" instead. The vibes are gone from this
-              screen too (the owner's call, the same day): the four
-              judgements are on 123 of 976 places, so their absence read
-              as a verdict it was not, and the planner, which is what
-              they were for, still reads them from the row.
+                It replaces the glyphs that sat on the cover since #854. They
+                said the same categories a second way — no words, a tap to
+                name them — and the reader who came from "+1" did not find
+                it there: three of the nine glyphs do not say their kind on
+                sight, and the chips under the rating, which were the vibes,
+                read as the "+1" instead. The vibes are gone from this
+                screen too (the owner's call, the same day): the four
+                judgements are on 123 of 976 places, so their absence read
+                as a verdict it was not, and the planner, which is what
+                they were for, still reads them from the row.
 
-              In `kindsInOrder`: the pin's category first, so the pill that
-              leads here is the one the card led with, then the filter
-              row's order. 14 under the meta row, the step the vibes kept
-              from it. */}
-          <KindPills kinds={kindOrder} style={s.kindRow} testID="detail-kinds" />
+                In `kindsInOrder`: the pin's category first, so the pill that
+                leads here is the one the card led with, then the filter
+                row's order. 14 under the meta row, the step the vibes kept
+                from it. */}
+            <KindPills kinds={kindOrder} style={s.kindRow} testID="detail-kinds" />
 
-          {/* The price, when it is shown, and Check in — `ScoreRow`. */}
-          <ScoreRow
-            place={place} name={fullName} cover={coverUri}
-            cityId={place.city_id ?? city?.id ?? null} askToSignIn={askToSignIn}
-          />
+            {/* The price, when it is shown, and Check in — `ScoreRow`. */}
+            <ScoreRow
+              place={place} name={fullName} cover={coverUri}
+              cityId={place.city_id ?? city?.id ?? null} askToSignIn={askToSignIn}
+              onCheckin={setCheckin}
+            />
+          </View>
 
           <BlurbCard place={place} />
 
@@ -274,6 +295,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
 
         </View>
       </ScrollView>
+      <PlaceDock visible={dock.dock} place={place} name={name.title} checkin={checkin} onSave={() => save(place)} />
     </View>
   );
 }
