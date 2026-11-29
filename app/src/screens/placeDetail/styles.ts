@@ -97,10 +97,24 @@ export const MARK_INSET = 12;
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
 
-  // The place's name, at the head of the page's sheet: the page's title
-  // size, two lines at most (`PlaceDetailScreen`). It was the bar's, at
-  // `titleCompact` and centred, until 29 Nov 2026.
-  name: { color: colors.text, ...type.titleDetail, lineHeight: 31 },
+  // The place's name, at the head of the page's sheet, two lines at
+  // most (`PlaceDetailScreen`). It was the bar's, at `titleCompact` and
+  // centred, until 29 Nov 2026.
+  //
+  // 22 on a 28 line: a person's name on their cover, to the point
+  // (`PersonScreen`), so the two pages that open on a photograph say
+  // whose they are at one size. It was `titleDetail`'s 26 for a morning
+  // (29 Nov 2026); on the owner's phone it stood a size over everything
+  // else a page reached from another one is titled at, and it wrapped
+  // twice as often. Measured in the face itself (Space Grotesk Bold, the
+  // 1,606 published places' names as `splitName` cuts them), on a 393pt
+  // phone's 357pt column:
+  //   26 — 26 characters to the line, 155 names on two lines (9.7%)
+  //   22 — 31 characters, 76 names (4.7%)
+  //   20 — 34 characters, 39 names (2.4%)
+  // 20 is the bar's size, and the name in the bar is what this one turns
+  // into as the page scrolls: the head has to stand over it.
+  name: { color: colors.text, fontSize: 22, lineHeight: 28, fontFamily: display.bold, letterSpacing: 0.2 },
 
   // Height comes from the call site — it is the safe-area inset plus the
   // frame, and only the screen knows the inset.

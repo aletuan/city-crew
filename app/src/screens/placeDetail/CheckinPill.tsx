@@ -8,7 +8,7 @@
 // drawn (`place_checkin`). The lines were moved, not retyped. Both sheets
 // are Modals, so drawing them from inside the score's row puts them where
 // they always appeared.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import ActionSheet, { type SheetAction } from '../../components/ActionSheet';
 import { CountBadge, GradientCta, PressableScale } from '../../components/ui';
@@ -30,7 +30,14 @@ import { useCheckIn } from './useCheckIn';
 /** The 8 between the drawn pill and a 44pt target, half above, half below. */
 const PILL_SLOP = { top: (44 - PILL_HEIGHT) / 2, bottom: (44 - PILL_HEIGHT) / 2, left: 0, right: 0 };
 
-export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = false }: {
+/**
+ * The button as something else on the page can press it: the dock, once
+ * the head has scrolled away (`Dock`). `worn` is today's visit, which
+ * decides what the press does and so what the dock calls it.
+ */
+export type CheckinControl = { worn: boolean; press: () => void };
+
+export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = false, onControl }: {
   place: Place;
   name: string;
   cover: string | null;
@@ -50,6 +57,13 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
    * `accentInk`). Worn is unchanged: green, a state.
    */
   wide?: boolean;
+  /**
+   * Told what the button is, on mount and whenever today's visit comes
+   * or goes; null when the button leaves the page. The visits, the sheets and the rules of a second visit all
+   * live here; lending the press out keeps one of each on the page,
+   * where a second button with its own copy would be a second sheet.
+   */
+  onControl?: (control: CheckinControl | null) => void;
 }) {
   const { t, lang } = useI18n();
   // The door before the room: see `place_checkin` in `lib/flags`. For
@@ -101,6 +115,15 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
   // for a slip is on its row above. Hidden rather than dimmed: the
   // sheet is most often opened in the minutes after a check-in, and a
   // big dimmed button there would read as a button that is broken.
+  // Worn, the press opens what was written; plain, it writes.
+  const press = worn ? () => setCheckinMenu(true) : () => { void checkIn(); };
+  // The press as it is at the moment it is made: the one lent out is
+  // made once per state, and must not hold a render's stale visits.
+  const pressNow = useRef(press);
+  pressNow.current = press;
+  useEffect(() => { onControl?.({ worn, press: () => pressNow.current() }); }, [worn, onControl]);
+  // Gone with the button: a switch thrown mid-visit takes both.
+  useEffect(() => () => onControl?.(null), [onControl]);
   const canAgain = canRepeat(visits.data, place.slug, new Date());
   // Below it, what else a visit might lead to. The review is a door
   // drawn before its room, as the Check-in pill itself was (#812): the
@@ -170,7 +193,7 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
         <PressableScale
           // Rest: the tap is the visit. Worn: the tap is the menu —
           // again, or undo — so a slip never writes a second row.
-          onPress={worn ? () => setCheckinMenu(true) : () => { void checkIn(); }}
+          onPress={press}
           disabled={tap.checking}
           haptic="selection"
           accessibilityRole="button"

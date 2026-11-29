@@ -46,6 +46,8 @@ const state = vi.hoisted(() => ({
   // The rest of a catalog place's photographs, as `usePlacePhotos` answers.
   photos: { loading: false, data: {} as Record<string, unknown[]> },
   saved: [] as string[],
+  // Whether the tab bar has ducked (`tabBarDuck`).
+  ducked: false,
   credit: false,
   city: null as null | Record<string, string>,
   lang: 'en' as 'en' | 'vi' | 'ja',
@@ -57,6 +59,8 @@ const state = vi.hoisted(() => ({
 }));
 const spies = vi.hoisted(() => ({
   save: vi.fn(),
+  // The tab bar's reading of the page's scroll.
+  duck: vi.fn(),
   reviews: vi.fn(),
   askToSignIn: vi.fn(),
   addCheckin: vi.fn(async (_at?: unknown): Promise<string> => 'k-new'),
@@ -143,6 +147,13 @@ vi.mock('../lib/save', () => {
     useIsSaved: (slug: string) => useSave().isSaved(slug) };
 });
 vi.mock('../lib/tasteProfile', () => ({ useNoteEvent: () => spies.note }));
+vi.mock('../components/tabBarDuck', () => ({ useDuckOnScroll: () => spies.duck, useTabBarDucked: () => state.ducked }));
+// The dock's settle gate is the dock's own business (DockSlot's tests);
+// here "may show" is "shows".
+vi.mock('../components/DockSlot', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  useDockOffer: (on: boolean) => on,
+}));
 // Two switches now, and they are not the same answer. `place_price` ships
 // off, which is what the screen draws for everybody until a row in
 // `app_flags` says otherwise — so that is what these tests see unless one
@@ -309,6 +320,8 @@ beforeEach(() => {
   state.photos = { loading: false, data: {} };
   spies.photos.mockReset();
   state.saved = [];
+  state.ducked = false;
+  spies.duck.mockClear();
   state.credit = false;
   state.price = false;
   state.checkin = false;
@@ -1379,7 +1392,8 @@ describe('PlaceDetailScreen — the bar', () => {
     const props = propsWhere((p) => p.testID === 'detail-name');
     const text = flat(props.style) as TextStyle;
     expect(text.textAlign).toBeUndefined();
-    expect(text.fontSize).toBe(26);
+    // A person's name on their cover, to the point.
+    expect([text.fontSize, text.lineHeight]).toEqual([22, 28]);
     expect(props.numberOfLines).toBe(2);
     expect(props.accessibilityRole).toBe('header');
   });
@@ -2026,6 +2040,143 @@ describe('PlaceDetailScreen — opening hours (Wednesday 10:00, Hanoi)', () => {
     expect(screen.getByText('Closed')).toBeTruthy();
     fireEvent.click(hoursButton());
     expect(screen.queryByText('Mon–Sat')).toBeNull();
+  });
+});
+
+// ── the dock ──
+//
+// The page's actions in the tab bar's slot once the head has scrolled
+// away (`placeDetail/Dock`, where each offer is tested). What is pinned
+// here is the wiring: when it comes, and that its presses are the page's
+// own — the head's check-in, the bar's save.
+describe('PlaceDetailScreen — the dock', () => {
+  const page = () => propsWhere((p) => typeof p.onScroll === 'function' && p.scrollEventThrottle === 16 && p.horizontal !== true);
+  const scrollTo = (y: number) => act(() => {
+    (page().onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { y } } });
+  });
+  /** The head as a phone would report it: within the body, under the photograph. */
+  const layHead = (y: number, height: number) => act(() => {
+    (propsWhere((p) => p.testID === 'detail-head').onLayout as (e: unknown) => void)({ nativeEvent: { layout: { y, height } } });
+  });
+  const island = () => within(screen.getByTestId('detail-dock')).getAllByRole('button')[0];
+
+  // 400 of photograph and a head 160 tall: its foot meets the top bar's
+  // (50 under a clock of 0 here) at 510.
+  it('comes once the bar has ducked and the head’s button has gone under the top bar, not before', () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    state.ducked = true;
+    show();
+    scrollTo(2000);
+    // Unmeasured, the head is nowhere: no dock on a guess.
+    expect(screen.queryByTestId('detail-dock')).toBeNull();
+    layHead(0, 160);
+    scrollTo(510);
+    expect(screen.queryByTestId('detail-dock')).toBeNull();
+    scrollTo(511);
+    expect(screen.getByTestId('detail-dock')).toBeTruthy();
+    expect(island().textContent).toBe('Check inCộng Cà Phê');
+  });
+
+  it('stays away while the tab bar is in its slot, however far the page has gone', () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    show();
+    layHead(0, 160);
+    scrollTo(900);
+    expect(screen.queryByTestId('detail-dock')).toBeNull();
+  });
+
+  it('hands the page’s scroll to the tab bar and the top bar as well', () => {
+    show();
+    scrollTo(400);
+    expect(spies.duck).toHaveBeenCalledWith({ nativeEvent: { contentOffset: { y: 400 } } });
+    expect(screen.getByTestId('detail-bar-title')).toBeTruthy();
+  });
+
+  it('checks in from the dock as the head’s button does, and saves as the bar does', async () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    state.ducked = true;
+    const p = place();
+    show(p);
+    layHead(0, 160);
+    scrollTo(600);
+    fireEvent.click(island());
+    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledWith({ ownerId: 'u1', placeSlug: 'cong-caphe', cityId: 'hanoi' }));
+    expect(spies.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('detail-dock-save'));
+    expect(spies.save).toHaveBeenCalledWith(p);
+  });
+
+  // A switch thrown while the page is open takes the button and the
+  // dock's loan of it together: a dock still saying "Check in" would
+  // press a button that is no longer there.
+  it('gives the press back when the head’s button leaves the page', () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    state.ducked = true;
+    const p = place();
+    const n = nav();
+    state.catalog = { loading: false, data: [p] };
+    const { rerender } = render(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
+    layHead(0, 160);
+    scrollTo(600);
+    expect(island().textContent).toBe('Check inCộng Cà Phê');
+    state.checkin = false;
+    rerender(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
+    expect(island().textContent).toBe('DirectionsCộng Cà Phê');
+  });
+
+  it('says a visit made today in the dock, and opens the head’s options from it', async () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    state.ducked = true;
+    state.checkins = [{ id: 'k1', place_slug: 'cong-caphe', city_id: 'hanoi', at: new Date(WED_10AM).toISOString() }];
+    show();
+    layHead(0, 160);
+    scrollTo(600);
+    expect(island().textContent).toBe('VisitedCộng Cà Phê');
+    fireEvent.click(island());
+    expect(await screen.findByTestId('checkin-head')).toBeTruthy();
+    expect(spies.addCheckin).not.toHaveBeenCalled();
+  });
+
+  // The loan is of the press as it is when it is made, and is told
+  // again when a visit lands: a dock holding the first render's press
+  // would send a reader who has since signed in back to the door, and
+  // one never told would go on saying "Check in" over a visit.
+  it('follows the head’s button as the reader signs in and as a visit lands', async () => {
+    state.checkin = true;
+    state.ducked = true;
+    const p = place();
+    const n = nav();
+    state.catalog = { loading: false, data: [p] };
+    const again = () => rerender(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
+    const { rerender } = render(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
+    layHead(0, 160);
+    scrollTo(600);
+    state.uid = 'u1';
+    again();
+    spies.askToSignIn.mockClear();
+    fireEvent.click(island());
+    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledTimes(1));
+    expect(spies.askToSignIn).not.toHaveBeenCalled();
+    state.checkins = [{ id: 'k1', place_slug: 'cong-caphe', city_id: 'hanoi', at: new Date(WED_10AM.getTime() - 5 * 60000).toISOString() }];
+    again();
+    await waitFor(() => expect(island().textContent).toBe('VisitedCộng Cà Phê'));
+  });
+
+  // The switch off: no button in the head to lend, so the sentence is
+  // the next thing the page can offer.
+  it('leads with Directions while check-in is switched off', () => {
+    state.ducked = true;
+    show();
+    layHead(0, 90);
+    scrollTo(600);
+    expect(island().textContent).toBe('DirectionsCộng Cà Phê');
+    expect(screen.queryByTestId('detail-dock-directions')).toBeNull();
+    expect(screen.getByTestId('detail-dock-save')).toBeTruthy();
   });
 });
 
