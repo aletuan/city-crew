@@ -15,7 +15,7 @@ import { useNoteEvent } from '../../lib/tasteProfile';
 
 /** The place for `slug`, `undefined` until (or unless) it is found, and
  *  whether anything is still being asked. Notes the opening once it is. */
-export function usePlaceLookup(slug: string): { place: Place | undefined; loading: boolean } {
+export function usePlaceLookup(slug: string): { place: Place | undefined; loading: boolean; photosPending: boolean } {
   const { loading: catalogLoading, data: places } = usePlaces();
   const inCatalog = useMemo(
     () => places.find((p) => p.slug === slug),
@@ -37,6 +37,10 @@ export function usePlaceLookup(slug: string): { place: Place | undefined; loadin
     [inCatalog, allPhotos.data, elsewhere.data],
   );
   const loading = catalogLoading || elsewhere.loading;
+  // The catalog gives a place its cover; the rest of its photographs are
+  // asked for and not here yet. False once they are, and false if the
+  // asking failed: then the cover is all there is to count.
+  const photosPending = !!inCatalog && allPhotos.loading && !allPhotos.data[inCatalog.slug];
 
   // Opening a place is the one signal the app has to observe for itself:
   // everything else the reader tells us out loud. Noted once per visit and
@@ -52,7 +56,7 @@ export function usePlaceLookup(slug: string): { place: Place | undefined; loadin
   // and the slug is what identifies the visit.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place?.slug, note]);
-  return { place, loading };
+  return { place, loading, photosPending };
 }
 
 /** The photograph the carousel is on, put back to the first when the

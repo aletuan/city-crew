@@ -144,7 +144,34 @@ export function PlaceZoom({ onOpen, glass }: {
   );
 }
 
-export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing, trail, onGo, checkin }: {
+/**
+ * Check in over the photographs: the page's own button, lent, on glass
+ * as the × beside it is. Not the accent — nothing on a photograph is —
+ * and not green, which on this page is a visit already made.
+ */
+function ViewerCheckin({ checkin, onPress }: { checkin: CheckinControl; onPress: () => void }) {
+  const { t } = useI18n();
+  return (
+    <PressableScale
+      onPress={onPress}
+      haptic="selection"
+      hitSlop={CHIP_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={checkin.worn
+        ? t('Visited — options', 'Đã qua — tuỳ chọn', '訪問済み — オプション', '已打卡 — 选项', '已打卡 — 選項')
+        : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
+      contentStyle={s.viewerCheckin}
+      testID={checkin.worn ? 'viewer-checked-in' : 'viewer-checkin'}
+    >
+      <Glyph name={checkin.worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={onPhoto.text} />
+      <Text style={s.viewerCheckinText}>
+        {checkin.worn ? t('Visited', 'Đã qua', '訪問済み', '已打卡', '已打卡') : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
+      </Text>
+    </PressableScale>
+  );
+}
+
+export function PlaceHero({ place, name, title, width, height, page: at, onPage, scrollKey, viewing, onViewing, trail, onGo, checkin, photosPending }: {
   place: Place;
   /** The place's whole name, for what VoiceOver says of a photograph. */
   name: string;
@@ -173,6 +200,9 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
   /** The page's check-in button, lent (`CheckinPill`): the one control
    *  over the photographs. Null while the switch keeps it off the page. */
   checkin: CheckinControl | null;
+  /** The rest of the photographs are on their way (`usePlaceLookup`):
+   *  the whole screen does not count them until they are here. */
+  photosPending: boolean;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -299,24 +329,8 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
             onIndex={onViewing}
             onClose={close}
             title={title}
-            action={checkin ? (
-              <PressableScale
-                onPress={checkInFromHere}
-                haptic="selection"
-                hitSlop={CHIP_SLOP}
-                accessibilityRole="button"
-                accessibilityLabel={checkin.worn
-                  ? t('Visited — options', 'Đã qua — tuỳ chọn', '訪問済み — オプション', '已打卡 — 选项', '已打卡 — 選項')
-                  : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
-                contentStyle={s.viewerCheckin}
-                testID={checkin.worn ? 'viewer-checked-in' : 'viewer-checkin'}
-              >
-                <Glyph name={checkin.worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={onPhoto.text} />
-                <Text style={s.viewerCheckinText}>
-                  {checkin.worn ? t('Visited', 'Đã qua', '訪問済み', '已打卡', '已打卡') : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
-                </Text>
-              </PressableScale>
-            ) : undefined}
+            countPending={photosPending}
+            action={checkin ? <ViewerCheckin checkin={checkin} onPress={checkInFromHere} /> : undefined}
             foot={placeIn(trail, place.slug) !== null ? <TrailStrip trail={trail} slug={place.slug} onGo={onGo} /> : undefined}
           />
         ) : null}
@@ -336,10 +350,7 @@ const s = StyleSheet.create({
   // No photograph: the place's emoji on the same dark, for the same ink.
   none: { backgroundColor: '#1C1D1C' },
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0 },
-  // Check in over the photographs: glass, as the × beside it, and not
-  // the accent — nothing on a photograph is. Green is not it either:
-  // green on this page is a visit already made. A choice's 32, 44 to
-  // the thumb with its slop.
+  // `ViewerCheckin`: a choice's 32, 44 to the thumb with its slop.
   viewerCheckin: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H,
     paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)',

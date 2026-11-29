@@ -105,7 +105,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const shownSlug = route.params.slug;
   useEffect(() => { pageRef.current?.scrollTo({ y: 0, animated: false }); }, [shownSlug]);
-  const { place, loading } = usePlaceLookup(route.params.slug);
+  const { place, loading, photosPending } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
   const { photoIndex, setPhotoIndex, pageKey, coverUri } = usePhotoPage(place);
   const tabClearance = useTabBarClearance();
@@ -203,7 +203,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
           place={place} name={fullName} title={name.title} width={width} height={heroH}
           page={photoIndex} onPage={setPhotoIndex} scrollKey={pageKey}
           viewing={viewing} onViewing={setViewing}
-          trail={trail} onGo={toPlace} checkin={checkin}
+          trail={trail} onGo={toPlace} checkin={checkin} photosPending={photosPending}
         />
 
         <View style={s.body} key={place.slug}>
