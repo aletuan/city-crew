@@ -98,7 +98,7 @@ import { PressableScale } from './ui/controls';
 import { CONTROL_H } from './ui/layout';
 import PhotoCarousel, { type PageSize } from './PhotoCarousel';
 import { Avatar, Card } from './ui/surfaces';
-import WordsThenEdit, { EditInvite } from './WordsThenEdit';
+import EditInvite from './EditInvite';
 import { useI18n } from '../lib/i18n';
 import type { Preview } from '../lib/comments';
 import { likesWorthShowing } from '../lib/likes';
@@ -157,11 +157,11 @@ function CopyFoot({ copy }: { copy: CardCopy }) {
  *  and the press that opens them, on the one pressed. */
 export type CardPhoto = { pages: readonly { uri: string; cacheKey: string }[]; onPress: (i: number) => void };
 
-/** The description as its owner's to edit — see `edit` below. */
-export type CardEdit = { onPress: () => void; ask: string };
+/** The line that asks for a description — see `invite` below. */
+export type CardInvite = { onPress: () => void; ask: string };
 
 export default function ActivityCard({
-  face, who, did, didGlyph, when, mark, lead, title, uri, photo, meta, desc, edit, under, placeRow, liked, likes, onOpen, onHeart, comments, onComments, commentsOff, copy, onMore, goes, testID,
+  face, who, did, didGlyph, when, mark, lead, title, uri, photo, meta, desc, invite, under, placeRow, liked, likes, onOpen, onHeart, comments, onComments, commentsOff, copy, onMore, goes, testID,
 }: {
   /** Whose face, as `Avatar` takes it. */
   face?: string | null;
@@ -189,13 +189,14 @@ export default function ActivityCard({
   photo?: CardPhoto;
   meta: string;
   desc?: string | null;
-  /** The description is the reader's own to change (owner, 29 Nov 2026 —
-   *  a visit's note had a pencil on its card and a list's words had no
-   *  way in): "Edit" after its last word, and with none written yet the
-   *  line that asks for one, in `ask`'s words. Both from
-   *  `WordsThenEdit`, which has what was drawn. Inside the card's press;
-   *  React Native gives the press to the inner one. */
-  edit?: CardEdit;
+  /** The card is about something of the reader's own that has no
+   *  description yet: the line that asks for one, in `ask`'s words, in
+   *  the description's place (owner, 29 Nov 2026 — an empty visit asked
+   *  and an empty list did not). With a description there is nothing
+   *  here but the words; editing them is in the ⋯ (`EditInvite`, which
+   *  has why). Inside the card's press; React Native gives the press to
+   *  the inner one. */
+  invite?: CardInvite;
   /** Drawn under the words, in the description's place, by a card whose
    *  last line is a control of its own — a visit's note on its owner's
    *  page, which a press edits (`VisitNote`). Inside the card's press,
@@ -294,7 +295,7 @@ export default function ActivityCard({
             testID="activity-open"
           >
             {photo ? null : <Cover uri={uri} />}
-            <Words title={title} meta={meta} desc={desc} under={under} goes={goes} edit={edit} />
+            <Words title={title} meta={meta} desc={desc} under={under} goes={goes} invite={invite} />
           </PressableScale>
         </>
       )}
@@ -388,8 +389,8 @@ function PhotoPress({ photo }: { photo: CardPhoto }) {
 
 /** The words under the picture: the title, a › when the press goes
  *  elsewhere, the meta line, the description and whatever is drawn under. */
-function Words({ title, meta, desc, under, goes, edit }: {
-  title: string; meta: string; desc?: string | null; under?: React.ReactNode; goes?: boolean; edit?: CardEdit;
+function Words({ title, meta, desc, under, goes, invite }: {
+  title: string; meta: string; desc?: string | null; under?: React.ReactNode; goes?: boolean; invite?: CardInvite;
 }) {
   return (
     <View style={s.words}>
@@ -400,9 +401,8 @@ function Words({ title, meta, desc, under, goes, edit }: {
         </View>
       ) : <Text style={s.title} numberOfLines={2}>{title}</Text>}
       <Text style={s.meta} numberOfLines={1}>{meta}</Text>
-      {desc && edit ? <WordsThenEdit text={desc} style={s.desc} lines={2} onEdit={edit.onPress} testID="activity-desc" />
-        : desc ? <Text style={s.desc} numberOfLines={2} testID="activity-desc">{desc}</Text>
-          : edit ? <EditInvite ask={edit.ask} onEdit={edit.onPress} testID="activity-desc-add" /> : null}
+      {desc ? <Text style={s.desc} numberOfLines={2} testID="activity-desc">{desc}</Text>
+        : invite ? <EditInvite ask={invite.ask} onEdit={invite.onPress} testID="activity-desc-add" /> : null}
       {under}
     </View>
   );

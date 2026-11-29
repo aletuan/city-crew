@@ -2670,45 +2670,74 @@ describe('copying from a card', () => {
   });
 });
 
-// A list's words are its owner's to change from the card, as a visit's
-// note is (owner, 29 Nov 2026) — and nobody else's.
-describe('your own list’s words on its card', () => {
+// Your own collection's card on your own page (owner, 29 Nov 2026): its
+// words are words, the ⋯ a visit's card has is there with Edit in it,
+// and only a list with no words asks for some. Nobody else has either.
+describe('your own collection’s card', () => {
   const ASK = 'Write a few lines about this collection';
+  const mineWith = (c: Collection) => { state.me = LAN.id; state.shelf = [c]; state.mine = [c]; };
+  const card = () => within(screen.getAllByTestId('person-act')[0]);
 
-  it('carries "Edit" after a description, and opens the form on that list', async () => {
-    state.me = LAN.id;
-    state.shelf = [list('said', { desc_en: 'Where the broth is.' })];
-    state.mine = state.shelf;
+  /** Press a row of the open ⋯: the sheet closes, then the row acts. */
+  const row = (key: string) => {
+    fireEvent.click(screen.getByTestId(`sheet-action-${key}`));
+    act(() => { vi.advanceTimersByTime(220); });
+  };
+
+  it('reads its description as plain words, and edits from the ⋯', async () => {
+    mineWith(list('said', { desc_en: 'Where the broth is.' }));
     const navigation = await show();
-    const card = within(screen.getAllByTestId('person-act')[0]);
-    expect(card.getByTestId('activity-desc').textContent).toBe('Where the broth is.');
-    fireEvent.click(card.getByTestId('edit-own'));
+    expect(card().getByTestId('activity-desc').textContent).toBe('Where the broth is.');
+    expect(card().queryByTestId('pencil-glyph')).toBeNull();
+    expect(card().queryByTestId('activity-desc-add')).toBeNull();
+    const more = card().getByTestId('activity-more');
+    expect(more.getAttribute('aria-label')).toBe('More about this collection');
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      fireEvent.click(more);
+      // A visit's three rows, in a collection's words; no Delete.
+      expect(screen.getAllByTestId(/^sheet-action-/).map((r) => r.textContent)).toEqual(['Edit collection', 'Add place', 'See the collection']);
+      row('edit');
+    } finally { vi.useRealTimers(); }
     expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', { slug: 'said', title: 'List said', desc: 'Where the broth is.' });
-    expect(navigation.navigate).not.toHaveBeenCalledWith('CollectionDetail', expect.anything());
   });
 
-  it('asks for a description where there is none', async () => {
-    state.me = LAN.id;
-    state.shelf = [list('bare')];
-    state.mine = state.shelf;
+  it('adds a place, and opens the collection, from the same ⋯', async () => {
+    mineWith(list('said', { desc_en: 'Where the broth is.' }));
     const navigation = await show();
-    const add = within(screen.getAllByTestId('person-act')[0]).getByTestId('activity-desc-add');
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      fireEvent.click(card().getByTestId('activity-more'));
+      row('add');
+      expect(navigation.navigate).toHaveBeenCalledWith('Search', { addTo: 'said' });
+      fireEvent.click(card().getByTestId('activity-more'));
+      row('open');
+      expect(navigation.navigate).toHaveBeenCalledWith('CollectionDetail', { slug: 'said' });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('asks for a description where there is none, and opens the form', async () => {
+    mineWith(list('bare'));
+    const navigation = await show();
+    const add = card().getByTestId('activity-desc-add');
     expect(add.textContent).toBe(ASK);
     fireEvent.click(add);
     expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', expect.objectContaining({ slug: 'bare', title: 'List bare' }));
+    // The ⋯ is on it too.
+    expect(card().getByTestId('activity-more')).toBeTruthy();
   });
 
-  it('offers neither on somebody else’s page, nor to a reader signed out', async () => {
+  it('has no ⋯ and asks nothing on somebody else’s page, nor for a reader signed out', async () => {
     state.me = 'me-id';
     state.shelf = [list('said', { desc_en: 'Where the broth is.' }), list('bare')];
     await show();
     expect(screen.getByTestId('activity-desc').textContent).toBe('Where the broth is.');
-    expect(screen.queryByTestId('edit-own')).toBeNull();
+    expect(screen.queryByTestId('activity-more')).toBeNull();
     expect(screen.queryByText(ASK)).toBeNull();
     cleanup();
     state.me = null;
     await show();
-    expect(screen.queryByTestId('edit-own')).toBeNull();
+    expect(screen.queryByTestId('activity-more')).toBeNull();
     expect(screen.queryByText(ASK)).toBeNull();
   });
 });
