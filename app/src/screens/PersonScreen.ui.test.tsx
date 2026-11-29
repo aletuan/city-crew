@@ -628,6 +628,9 @@ describe('the bio, and the way to write one', () => {
     expect(screen.getByTestId('person-cover').contains(camera)).toBe(false);
     // Its 36 and 4 a side: the 44 a thumb is owed.
     expect(propsWhere((p) => p.testID === 'person-cover-edit').hitSlop).toBe(4);
+    // Under the gear, middle over middle (owner, 29 Nov 2026): the gear's
+    // is 22 − 13 inside the page's margin, the disc's 18, so it hangs 9.
+    expect(at.marginRight).toBe(-9);
     // The mark on the photograph's light ground: its own soft tint is a
     // wash of the role's colour, and nothing on a picture.
     const disc = screen.getByTestId('role-badge').querySelector('[data-icon]')!.parentElement!;
