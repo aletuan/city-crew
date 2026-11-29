@@ -74,8 +74,10 @@ export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept,
       testID="collection-count"
     >
       {kinds.length > 0 ? <View style={s.countRule} testID="collection-count-rule" /> : null}
-      <Glyph name="location-outline" size={ICON.meta} color={colors.textTertiary} />
-      <Text style={s.placeCountText}>{members.length}</Text>
+      <Glyph name="location-outline" size={ICON.meta} color={colors.textSecondary} />
+      {/* The figure and its word (owner's reference, 29 Nov 2026): it was
+          the figure alone beside the pin, in the tertiary grey. */}
+      <Text style={s.placeCountText}>{`${members.length} ${placesWord}`}</Text>
     </View>
   ) : null;
   return kinds.length > 0 || placeCount ? (

@@ -17,7 +17,7 @@ type Cell = Place | typeof ADD_CELL;
 
 export function PlaceList({
   kit, introCard, addCell, onAdd, onCardLayout, onScroll, onRefresh, refreshing, loading, found, owned,
-  narrowed, kinds, chosen, foot,
+  narrowed, kinds, chosen, foot, top = 8,
 }: {
   kit: ListArrange;
   /** The card under the header, which scrolls away with the places. */
@@ -38,6 +38,8 @@ export function PlaceList({
   chosen: Parameters<typeof chipFor>[2];
   /** What the list leaves clear under its last row: the floating bar. */
   foot: number;
+  /** Over the first thing in the list: 8 under a header, none under a cover that runs to the top. */
+  top?: number;
 }) {
   const {
     view, grid, shown, canArrange, tile, adding, lead, listRef, count,
@@ -82,7 +84,7 @@ export function PlaceList({
           </>
         )}
         ListHeaderComponentStyle={s.headerAbove}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: foot }}
+        contentContainerStyle={{ paddingTop: top, paddingBottom: foot }}
         showsVerticalScrollIndicator={false}
       />
     </View>
