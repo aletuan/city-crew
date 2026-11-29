@@ -257,7 +257,7 @@ describe('PhotoViewer', () => {
         if (f.sibling) stack.push(f.sibling);
         if (f.child) stack.push(f.child);
       }
-      expect(flat(picture!.style)).toEqual({ position: 'absolute', left: 0, right: 0, top: 105, bottom: 34 });
+      expect(flat(picture!.style)).toEqual({ position: 'absolute', left: 0, right: 0, top: 105 + 12, bottom: 34 + 12 });
       inset.top = 0;
       inset.bottom = 0;
     });

@@ -65,6 +65,12 @@ export const SET_FADE_MS = 220;
 /** The bar's own height before it is measured: 8 over it, and the taller
  *  of its parts — the title's line and the count's under it, 38, against
  *  the ×'s 36. */
+/** What the picture's frame keeps from the bar over it and the foot
+ *  under it. It kept nothing at first, and on the owner's phone a tall
+ *  photograph's edge stood against the count's own line above and the
+ *  list's name below (screenshot, 29 Nov 2026: about a point each). 12,
+ *  the step the foot keeps from the screen's safe edge. */
+const FRAME_GAP = 12;
 const BAR_PAD = 8;
 const BAR_ROW = 38;
 
@@ -145,7 +151,7 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
   const [barH, setBarH] = useState(insets.top + BAR_PAD + BAR_ROW);
   const [footH, setFootH] = useState(0);
   const frame = framed
-    ? { position: 'absolute' as const, left: 0, right: 0, top: barH, bottom: foot ? footH : insets.bottom }
+    ? { position: 'absolute' as const, left: 0, right: 0, top: barH + FRAME_GAP, bottom: (foot ? footH : insets.bottom) + FRAME_GAP }
     : StyleSheet.absoluteFill;
   // Where the pages start, fixed at opening — and again for each new
   // set: the offset is the finger's from then on, and moving it as the
@@ -261,7 +267,7 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
         name={p.credit}
         // On the picture's own foot: over the strip's place whether the
         // strip is showing or not, since the frame does not move.
-        style={[s.credit, { bottom: foot ? footH + 6 : insets.bottom + 10 }]}
+        style={[s.credit, { bottom: foot ? footH + FRAME_GAP + 6 : insets.bottom + 10 }]}
         testID="photo-viewer-credit"
       />
     </View>

@@ -2599,10 +2599,11 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
       (propsWhere((p) => p.testID === 'photo-viewer-foot').onLayout as (e: unknown) => void)({ nativeEvent: { layout: { height: 92 } } });
     });
     const credit = () => getComputedStyle(screen.getByTestId('photo-viewer-credit')).bottom;
-    expect(credit()).toBe('98px');
+    // 92 of strip, the frame's 12 over it, and 6.
+    expect(credit()).toBe('110px');
     fireEvent.click(screen.getByTestId('photo-viewer-page-a.jpg'));
     expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
-    expect(credit()).toBe('98px');
+    expect(credit()).toBe('110px');
   });
 
   // ── the picture in a frame ──
@@ -2621,12 +2622,14 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     from();
     zoom();
     // Before either is measured: the bar's parts added up (8 + 38 under
-    // a clock of 0 here), and no foot yet.
-    expect(frameOf('a.jpg')).toEqual(['absolute', 46, 0, 0, 0]);
+    // a clock of 0 here), and no foot yet. 12 clear of each, always: at
+    // none the picture's edge stood against the count's line and the
+    // list's name (owner's screenshot).
+    expect(frameOf('a.jpg')).toEqual(['absolute', 46 + 12, 12, 0, 0]);
     measure('photo-viewer-bar', 111);
     measure('photo-viewer-foot', 126);
-    expect(frameOf('a.jpg')).toEqual(['absolute', 111, 126, 0, 0]);
-    expect(frameOf('b.jpg')).toEqual(['absolute', 111, 126, 0, 0]);
+    expect(frameOf('a.jpg')).toEqual(['absolute', 123, 138, 0, 0]);
+    expect(frameOf('b.jpg')).toEqual(['absolute', 123, 138, 0, 0]);
   });
 
   // The owner did not want the picture changing size under a finger.
@@ -2637,7 +2640,7 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     measure('photo-viewer-foot', 126);
     fireEvent.click(screen.getByTestId('photo-viewer-page-a.jpg'));
     expect(screen.queryByTestId('photo-viewer-bar')).toBeNull();
-    expect(frameOf('a.jpg')).toEqual(['absolute', 111, 126, 0, 0]);
+    expect(frameOf('a.jpg')).toEqual(['absolute', 123, 138, 0, 0]);
   });
 
   // No strip, opened from anywhere else: the bar's room at the top, and
@@ -2646,7 +2649,7 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     show(place({ place_photos: shots }));
     zoom();
     measure('photo-viewer-bar', 111);
-    expect(frameOf('a.jpg')).toEqual(['absolute', 111, 0, 0, 0]);
+    expect(frameOf('a.jpg')).toEqual(['absolute', 123, 12, 0, 0]);
   });
 
   // "1/1" for a beat, then "1/6": one photograph, said of a place with
