@@ -3,7 +3,6 @@
 
 import { StyleSheet } from 'react-native';
 import { PAGE_COUNT_H } from '../../components/PageCount';
-import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { colors, display, font, radius, space, type } from '../../theme';
 
 /** The check-in sheet's history: five rows in view, the rest scroll.
@@ -122,54 +121,16 @@ export const s = StyleSheet.create({
   // 4 under the sheet's edge: with the sheet's own 18 the buttons start
   // 22 under the photograph's visible foot, the page's margin.
   body: { paddingHorizontal: space.page, paddingTop: 4 },
-  // The price's line, when it is shown: 12 under the kinds.
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12, minHeight: 24 },
+  // The pill's copy in the bar: the page's margins, 4 under the name's
+  // row and 8 over the bar's hairline.
+  stuck: { paddingHorizontal: space.page, paddingTop: 4, paddingBottom: 8 },
+  // The price's line, when it is shown, and the pill 12 under it.
+  metaRow: { flexDirection: 'row', alignItems: 'center', minHeight: 24 },
+  underPrice: { marginTop: 12 },
   // The place's kinds alone, for a place with no paragraph: 16 under the
   // buttons. With one, they are the card's foot (`whyCard`).
   kindRow: { marginTop: 16 },
   priceLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // Its own column, so a score and a price that wrap do not push it.
-  checkinSlot: { flexShrink: 0, marginLeft: 12 },
-  // The category chip's box — padding, radius, gap — with the fill taken
-  // out and the hairline recoloured, from the days it sat at the end of
-  // that row; the chips are gone and the box is still this app's pill.
-  checkin: {
-    flexDirection: 'row', alignItems: 'center', gap: 7,
-    borderWidth: 1, borderColor: colors.accentLine, borderRadius: radius.pill,
-    paddingHorizontal: 12, paddingVertical: 4, minHeight: PILL_HEIGHT,
-  },
-  // Worn: the one fill this row is allowed, because it is a state. The
-  // hairline stays, transparent, so the pill keeps its exact size. It
-  // took the fill's colour first, `okSoft`, and on a phone in Dark under
-  // the app's Light that border resolved to the charcoal side and drew a
-  // near-black ring round a pale green pill — see `bgHex` in theme.ts.
-  //
-  // Green, not the coral it wore first. Solid coral said "done" loudly,
-  // but it is also the colour of every button on this screen that asks
-  // for something, and the owner's reference drew a visit as the quiet
-  // green the app already uses for good news (`okSoft`, the public-list
-  // banner's ground). Coral now means "do this", green "you did".
-  // `okInk` on it: 5.1:1 on paper, 7.2:1 on charcoal.
-  checkinOn: { backgroundColor: colors.okSoft, borderColor: 'transparent' },
-  // The page's one button — see `wide` on `CheckinPill`. It takes the
-  // row it shares with Directions; the secondary control's 44, so no
-  // slop.
-  checkinWide: { flex: 1 },
-  // The sheet's first row: Check in taking it, Directions a disc at its
-  // end, 10 apart. Both the secondary control's 44.
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  // The accent's tint under a glyph with no word, as the address row's
-  // own Directions has (`go`): a ground that says "control" on its own.
-  headGo: {
-    width: SECONDARY_CONTROL_H, height: SECONDARY_CONTROL_H, borderRadius: SECONDARY_CONTROL_H / 2,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft,
-  },
-  checkinFilled: {
-    justifyContent: 'center', minHeight: SECONDARY_CONTROL_H,
-    backgroundColor: colors.accentFill, borderColor: 'transparent',
-  },
-  checkinFilledText: { color: colors.accentInk, fontSize: 16 },
-  checkinOnText: { color: colors.okInk },
   // The two words stacked; see "one width in both states" at the pill.
   checkinWords: { alignItems: 'center' },
   // The word not being shown: it keeps its width and gives up its height,

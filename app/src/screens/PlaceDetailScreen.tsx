@@ -1,10 +1,10 @@
 // Place detail — the photographs as a square to the screen's edges, the
-// way back and the bookmark on them in discs of glass and the name and
-// Google's score at their foot; the page risen over them as a sheet:
-// Check in and Directions, the highlights and the place's kinds under
+// way back on them in a disc of glass and the name and Google's score at
+// their foot; the page risen over them as a sheet: Check in, Directions
+// and Save as one pill, the highlights and the place's kinds under
 // them, the guests' reviews, and one grouped card of Address / Hours / Call / Website rows,
 // the weekly table folded behind the open-now line. Once the head has
-// scrolled away its actions are in the tab bar's dock (`placeDetail/Dock`).
+// scrolled away its actions are under the name in the bar (`placeDetail/Actions`).
 //
 // ── the shape, and the two it was before ──
 //
@@ -36,6 +36,7 @@ import { useTourAnchor } from '../components/SignupTour';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   ScrollView,
   useWindowDimensions,
   View,
@@ -59,9 +60,8 @@ import { InfoCard } from './placeDetail/InfoCard';
 import { usePhotoPage, usePlaceLookup } from './placeDetail/usePlacePage';
 import { CoverBar, usePastCover } from './person/Bar';
 import type { CheckinControl } from './placeDetail/CheckinPill';
-import { PlaceDock, usePlaceDock } from './placeDetail/Dock';
+import { PlaceActions, useStuckActions } from './placeDetail/Actions';
 import { heroHeight, PlaceHero } from './placeDetail/Hero';
-import { PlaceSave } from './placeDetail/PlaceBar';
 import { ScoreRow } from './placeDetail/ScoreRow';
 import { s } from './placeDetail/styles';
 
@@ -75,9 +75,9 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // The bar over the photograph, and the page's ground once it has gone:
   // a person's cover's (`person/Bar`), with nobody to wait for.
   const bar = usePastCover(heroH, null, false, true);
-  // The page's actions in the tab bar's slot, once the head has gone
-  // under the bar; and the head's check-in button, lent to it — `Dock`.
-  const dock = usePlaceDock({ heroH, barScroll: bar.onScroll, navigation });
+  // The page's pill of actions, again under the name once it has gone
+  // under the bar; and the page's check-in button, lent to it — `Actions`.
+  const stuck = useStuckActions({ heroH, barScroll: bar.onScroll, scroll: bar.scroll });
   const [checkin, setCheckin] = useState<CheckinControl | null>(null);
   const { place, loading } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
@@ -142,13 +142,19 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         onBack={() => navigation.goBack()}
         backTestID="detail-back"
         ownGlass
-        tools={<PlaceSave slug={route.params.slug} onSave={() => save(place)} saveAnchor={saveAnchor} glass={bar.glass} />}
+        // No tool of its own: Save is in the pill, on the page and here.
+        tools={null}
+        under={stuck.stuck ? (
+          <Animated.View style={[s.stuck, stuck.style]} testID="detail-stuck">
+            <PlaceActions place={place} lent={checkin} onSave={() => save(place)} compact />
+          </Animated.View>
+        ) : null}
       />
       <ScrollView
         testID={`detail-place-${place.slug}`}
         contentContainerStyle={{ paddingBottom: tabClearance }}
         showsVerticalScrollIndicator={false}
-        onScroll={dock.onScroll}
+        onScroll={stuck.onScroll}
         scrollEventThrottle={16}
         // For the sheet that follows a check-in, which is drawn in a
         // `Modal` but is this scroll view's descendant in React's tree
@@ -169,16 +175,18 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         />
 
         <View style={s.body}>
-          {/* The sheet opens on what there is to do: Check in and
-              Directions (`ScoreRow`). The name and the score are on the
+          {/* The sheet opens on what there is to do: Check in,
+              Directions and Save, one pill (`ScoreRow`). The name and the score are on the
               photograph (`PlaceHero`), the kinds under the highlights.
-              Measured, so the dock waits until the buttons have gone
-              under the bar (`usePlaceDock`). */}
-          <View onLayout={dock.onHeadLayout} testID="detail-head">
+              Measured, here and at the pill, so the bar's copy comes in
+              as the pill meets the bar's foot (`useStuckActions`). */}
+          <View onLayout={stuck.onHeadLayout} testID="detail-head">
             <ScoreRow
               place={place} name={fullName} cover={coverUri}
               cityId={place.city_id ?? city?.id ?? null} askToSignIn={askToSignIn}
               onCheckin={setCheckin}
+              onSave={() => save(place)} saveAnchor={saveAnchor}
+              onPillLayout={stuck.onPillLayout}
             />
           </View>
 
@@ -233,7 +241,6 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
 
         </View>
       </ScrollView>
-      <PlaceDock visible={dock.dock} place={place} name={name.title} checkin={checkin} onSave={() => save(place)} />
     </View>
   );
 }

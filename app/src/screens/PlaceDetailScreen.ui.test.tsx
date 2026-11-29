@@ -6,7 +6,7 @@
 // costs, whether it is open *right now* on Hanoi's clock, and that each row
 // of the info card goes where it says — Google Maps for the address, the
 // dialler for the phone, the browser for the website. The bar at the top
-// goes back and hands the place to the save sheet. Loading and not-found each get their own face.
+// goes back; the pill under the photograph hands the place to the save sheet. Loading and not-found each get their own face.
 //
 // The catalog, the one-off fetch, the save flow, the taste log and the
 // photo-credit flag are mocked at the screen's own imports. The pure
@@ -22,7 +22,7 @@ import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within }
 import { pinImage } from '../components/mapPins';
 import type { Place } from '../lib/data';
 import type { Nav, RootRoute } from '../nav';
-import { colors, onPhoto, photoSheet, space } from '../theme';
+import { colors, font, onPhoto, photoSheet, space } from '../theme';
 import { CATEGORIES } from '../lib/categories';
 import { clockOf } from '../lib/format';
 
@@ -147,6 +147,13 @@ vi.mock('../lib/save', () => {
     useIsSaved: (slug: string) => useSave().isSaved(slug) };
 });
 vi.mock('../lib/tasteProfile', () => ({ useNoteEvent: () => spies.note }));
+// The sign-up tour's anchor for "save": the ref the screen is handed, so
+// a test can see which control it ends up on.
+const tour = vi.hoisted(() => ({ save: { current: null as unknown } }));
+vi.mock('../components/SignupTour', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  useTourAnchor: () => tour.save,
+}));
 vi.mock('../components/tabBarDuck', () => ({ useDuckOnScroll: () => spies.duck, useTabBarDucked: () => state.ducked }));
 // The dock's settle gate is the dock's own business (DockSlot's tests);
 // here "may show" is "shows".
@@ -320,6 +327,7 @@ beforeEach(() => {
   state.photos = { loading: false, data: {} };
   spies.photos.mockReset();
   state.saved = [];
+  tour.save.current = null;
   state.ducked = false;
   spies.duck.mockClear();
   state.credit = false;
@@ -596,52 +604,74 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(spies.addCheckin).not.toHaveBeenCalled();
   });
 
-  // The sheet opens on what there is to do (owner, 29 Nov 2026): Check
-  // in, filled, taking the row, and Directions a disc at its end — the
-  // dock's pair. It was a bordered pill at the right of the score's
-  // line, then for a morning a button the page's whole width.
-  it('opens the sheet on Check in, filled, with Directions a disc at its end, once the switch is on', () => {
+  // ── what there is to do, as one pill ──
+  //
+  // Check in, Directions and Save in one flat pill with hairlines
+  // between (owner's reference, 29 Nov 2026): the sheet's first row. It
+  // was a filled Check in with a disc for Directions that morning, and
+  // the bookmark on the photograph. No part is filled: three parts in a
+  // pill is also the shape of a switch, and a fill would say "on".
+  const parts = () => [...screen.getByTestId('detail-actions').querySelectorAll<HTMLElement>('[role="button"]')];
+
+  it('opens the sheet on one pill: Check in, Directions, Save, each with its glyph and its word', () => {
     state.checkin = true;
     state.uid = 'u1';
     show();
-    const pill = screen.getByTestId('detail-checkin');
+    const pill = screen.getByTestId('detail-actions');
+    expect(parts().map((b) => b.getAttribute('data-testid'))).toEqual(['detail-checkin', 'detail-head-directions', 'detail-save']);
+    expect(parts().map((b) => b.textContent)).toEqual(['Check inVisited', 'Directions', 'Save']);
+    expect(parts().map((b) => b.querySelector('[data-icon]')!.getAttribute('data-icon')))
+      .toEqual(['checkmark-circle-outline', 'navigate-outline', 'bookmark-outline']);
+    // One pill: a row on the card's ground inside a hairline, round-ended.
+    const at = getComputedStyle(pill);
+    expect([at.flexDirection, at.alignItems]).toEqual(['row', 'center']);
+    expect(at.backgroundColor).toBe(getComputedStyle(screen.getByTestId('detail-info-card')).backgroundColor);
+    expect(at.borderTopLeftRadius).toBe('999px');
+    // Three equal parts, the primary control's 52 tall, none filled.
+    for (const part of parts()) {
+      expect(getComputedStyle(part).flexGrow).toBe('1');
+      const face = getComputedStyle(part.firstElementChild!);
+      expect([face.height, face.backgroundColor, face.justifyContent]).toEqual(['52px', 'rgba(0, 0, 0, 0)', 'center']);
+    }
+    // A hairline between each two, shorter than the pill.
+    const rules = [...pill.children].filter((c) => c.getAttribute('role') !== 'button');
+    expect(rules).toHaveLength(2);
+    expect(getComputedStyle(rules[0]).height).toBe('22px');
+    expect([...pill.children].map((c) => (c.getAttribute('role') === 'button' ? 'part' : 'rule')))
+      .toEqual(['part', 'rule', 'part', 'rule', 'part']);
+    // First on the sheet: nothing of the page before it but the photograph.
+    expect(screen.getByTestId('detail-head').contains(pill)).toBe(true);
+    expect(docOrder('detail-actions')).toBeLessThan(docOrder('detail-kinds'));
+  });
+
+  // Check in leads: the accent in its glyph and its word, a weight up.
+  // The other two are the page's ink.
+  it('leads with Check in in the accent, and leaves the other two in ink', () => {
+    state.checkin = true;
+    state.uid = 'u1';
+    show();
+    const [checkin, route, save] = parts();
     // A verb, because a button is one; the hyphenated noun was the label
     // until the worn state needed a word that did not share it.
-    expect(pill.getAttribute('aria-label')).toBe('Check in');
-    expect(pill.getAttribute('role')).toBe('button');
+    expect([checkin.getAttribute('aria-label'), checkin.getAttribute('role')]).toEqual(['Check in', 'button']);
     // A ringed tick, hollow: not a pin, which the address row and the
-    // map tab already wear on this screen. In the fill's ink.
-    expect(pill.querySelector('[data-icon="checkmark-circle-outline"]')!.getAttribute('data-color')).toBe(colors.accentInk);
-    expect(pill.querySelector('[data-icon="location"]')).toBeNull();
-    expect(getComputedStyle(within(pill).getByText('Check in')).color).toBe(rgb(String(colors.accentInk)));
-    // `firstElementChild` is the inner view `PressableScale` styles.
-    const inner = getComputedStyle(pill.firstElementChild!);
-    expect(inner.backgroundColor).toBe(rgb(String(colors.accentFill)));
-    expect(inner.justifyContent).toBe('center');
-    // 44 drawn: a thumb's own, so no slop is lent to it.
-    expect(inner.minHeight).toBe('44px');
-    const props = propsWhere((p) => p.testID === 'detail-checkin');
-    expect(props.hitSlop).toBeUndefined();
-    // It takes what the disc leaves of the row.
-    expect((StyleSheet.flatten(props.style as StyleProp<ViewStyle>) ?? {}).flex).toBe(1);
-    const row = pill.parentElement!;
-    expect([getComputedStyle(row).flexDirection, getComputedStyle(row).alignItems, getComputedStyle(row).gap]).toEqual(['row', 'center', '10px']);
-    expect(row.parentElement).toBe(screen.getByTestId('detail-meta'));
+    // map tab already wear on this screen.
+    expect(checkin.querySelector('[data-icon]')!.getAttribute('data-color')).toBe(colors.accent);
+    expect(checkin.querySelector('[data-icon="location"]')).toBeNull();
+    expect(getComputedStyle(within(checkin).getByText('Check in')).color).toBe(rgb(String(colors.accent)));
+    const weightOf = (word: string) =>
+      (StyleSheet.flatten(propsWhere((p) => p.children === word && p.numberOfLines === 1).style as StyleProp<TextStyle>) ?? {}).fontWeight;
+    expect(weightOf('Check in')).toBe(font.semibold);
+    for (const part of [route, save]) expect(part.querySelector('[data-icon]')!.getAttribute('data-color')).toBe(String(colors.text));
+    expect([weightOf('Directions'), weightOf('Save')]).toEqual([font.medium, font.medium]);
+    expect(getComputedStyle(within(route).getByText('Directions')).color).toBe(rgb(String(colors.text)));
     // Named as the map's own button further down is: one act, one name.
-    const go = screen.getByTestId('detail-head-directions');
-    expect([go.getAttribute('role'), go.getAttribute('aria-label')]).toEqual(['button', 'Directions']);
-    expect(row.lastElementChild).toBe(go);
-    const disc = getComputedStyle(go.firstElementChild!);
-    expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['44px', '44px', '22px']);
-    expect(disc.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    expect(go.querySelector('[data-icon="navigate"]')!.getAttribute('data-color')).toBe(colors.accent);
-    // First on the sheet: nothing of the page before it but the photograph.
-    expect(screen.getByTestId('detail-head').firstElementChild).toBe(screen.getByTestId('detail-meta'));
-    expect(docOrder('detail-checkin')).toBeLessThan(docOrder('detail-kinds'));
+    expect(route.getAttribute('aria-label')).toBe('Directions');
+    expect(save.getAttribute('aria-label')).toBe('Save to a collection');
   });
 
   // A route, from wherever the reader is: what the map's own button opens.
-  it('opens the route from the head’s Directions, and draws none for a place with nowhere to go', () => {
+  it('opens the route from the pill’s Directions, and is two parts for a place with nowhere to go', () => {
     state.checkin = true;
     show();
     fireEvent.click(screen.getByTestId('detail-head-directions'));
@@ -649,15 +679,50 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(String(openURL.mock.calls[0][0])).toContain('/maps/dir/');
     cleanup();
     show(place({ lat: null, lng: null, google_place_id: null, address: null }));
-    expect(screen.getByTestId('detail-checkin')).toBeTruthy();
-    expect(screen.queryByTestId('detail-head-directions')).toBeNull();
+    expect(parts().map((b) => b.getAttribute('data-testid'))).toEqual(['detail-checkin', 'detail-save']);
   });
 
-  // Alone it would be a disc at the head of the page beside nothing.
-  it('draws no Directions at the head while check-in is switched off', () => {
+  // Every place can be saved, so there is always a pill; Check in is its
+  // first part only while the switch is on.
+  it('is Directions and Save while check-in is switched off', () => {
     show();
-    expect(screen.queryByTestId('detail-head-directions')).toBeNull();
-    expect(screen.queryByTestId('detail-meta')).toBeNull();
+    expect(parts().map((b) => b.getAttribute('data-testid'))).toEqual(['detail-head-directions', 'detail-save']);
+    expect(screen.queryByTestId('detail-checkin')).toBeNull();
+  });
+
+  // The tour's second step points at Save. It pointed at the bookmark on
+  // the photograph; it points at the page's pill now, not the bar's copy.
+  it('is where the sign-up tour points for "save"', () => {
+    show();
+    const save = screen.getByTestId('detail-save');
+    const anchored = tour.save.current as Element;
+    expect(anchored).toBeTruthy();
+    expect(save === anchored || save.contains(anchored) || anchored.contains(save)).toBe(true);
+    expect(screen.getByTestId('detail-head-directions').contains(anchored)).toBe(false);
+  });
+
+  it('hands the place to the save sheet from the pill, and says a saved place is saved', () => {
+    const p = place();
+    show(p);
+    const save = screen.getByTestId('detail-save');
+    expect(a11yState('Save to a collection')).toEqual({ selected: false });
+    fireEvent.click(save);
+    expect(spies.save).toHaveBeenCalledWith(p);
+    cleanup();
+    state.saved = ['cong-caphe'];
+    show(p);
+    // The bookmark filled and the word, in the accent; and still a press,
+    // to change which collections.
+    const saved = screen.getByTestId('detail-saved');
+    expect(screen.queryByTestId('detail-save')).toBeNull();
+    expect(saved.getAttribute('aria-label')).toBe('Saved — change collections');
+    expect(a11yState('Saved — change collections')).toEqual({ selected: true });
+    expect(saved.textContent).toBe('Saved');
+    expect(saved.querySelector('[data-icon="bookmark"]')!.getAttribute('data-color')).toBe(String(colors.accent));
+    expect(getComputedStyle(within(saved).getByText('Saved')).color).toBe(rgb(String(colors.accent)));
+    expect(getComputedStyle(saved.firstElementChild!).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    fireEvent.click(saved);
+    expect(spies.save).toHaveBeenCalledTimes(2);
   });
 
   // A place with no score still has a visit to record: the line stands
@@ -670,9 +735,11 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(screen.getByTestId('detail-meta').contains(screen.getByTestId('detail-checkin'))).toBe(true);
   });
 
-  it('draws no line at all with no score, no check-in and no price', () => {
+  it('draws the pill alone with no score, no check-in and no price', () => {
     show(place({ rating: null, rating_count: null }));
-    expect(screen.queryByTestId('detail-meta')).toBeNull();
+    const meta = screen.getByTestId('detail-meta');
+    expect(meta.children).toHaveLength(1);
+    expect(meta.firstElementChild!.firstElementChild).toBe(screen.getByTestId('detail-actions'));
   });
 
   // ── the visit itself: one row, now, at this place ──
@@ -849,7 +916,7 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(spies.review).not.toHaveBeenCalled();
   });
 
-  it('wears the visit once it is written: solid, ticked, and named as a state', () => {
+  it('wears the visit once it is written: green, ticked, and named as a state', () => {
     state.checkin = true;
     state.uid = 'u1';
     state.checkins = [visit('k1', 60)];
@@ -864,16 +931,12 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     // The other word is in the pill too, as a ghost that sizes it (see
     // below) — hidden from the reader and from VoiceOver.
     expect(within(pill).getByText(/check in/i).getAttribute('aria-hidden')).toBe('true');
-    // Green, filled: a different hue from the coral rest state, not only
-    // a fill. Coral here read as one more ask on a screen of coral asks.
+    // Green in the word and the glyph (above), and no fill: a part of
+    // three with a fill would read as a switch set to it. It was a green
+    // fill while this was a button of its own.
     const inner = getComputedStyle(pill.firstElementChild!);
-    expect(inner.backgroundColor).toBe('rgb(24, 42, 28)'); // okSoft, dark (charcoal)
-    // The hairline stays to hold the size, and is transparent: as
-    // `okSoft` it resolved to the phone's side of the pair rather than
-    // the app's, a charcoal ring round a pale pill (theme.ts, `bgHex`).
-    expect(inner.borderTopColor).toBe('rgba(0, 0, 0, 0)');
-    expect(inner.borderTopWidth).toBe('1px');
-    // `okInk` on it, word and glyph (above) both.
+    expect(inner.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(inner.borderTopWidth).toBe('0px');
     expect(getComputedStyle(word).color).toBe('rgb(143, 191, 138)'); // okInk, dark
     expect(a11yState('Visited — options').selected).toBe(true);
   });
@@ -1398,15 +1461,17 @@ describe('PlaceDetailScreen — the bar', () => {
   };
   const inkOf = (icon: string) => document.querySelector(`[data-icon="${icon}"]`)!.getAttribute('data-color');
 
-  it('holds back and the bookmark in one row over the photograph, and says no name while the photograph does', () => {
+  it('holds the way back alone over the photograph, and says no name while the photograph does', () => {
     show(place({ place_photos: [photo('a.jpg', { is_cover: true })] }));
     const bar = screen.getByTestId('detail-bar');
     const back = screen.getByTestId('detail-back');
-    const save = screen.getByTestId('detail-save');
     const name = screen.getByTestId('detail-name');
-    expect(bar.contains(back) && bar.contains(save)).toBe(true);
-    expect(back.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.contains(back)).toBe(true);
     expect(getComputedStyle(bar).position).toBe('absolute');
+    // No bookmark up here since 29 Nov 2026: Save is a part of the pill.
+    expect(within(bar).getAllByRole('button')).toEqual([back]);
+    expect(bar.querySelector('[data-icon="bookmark-outline"]')).toBeNull();
+    expect(screen.queryByTestId('detail-tools-glass')).toBeNull();
     // The name is on the photograph; the bar says nothing while the
     // photograph is under it.
     expect(bar.contains(name)).toBe(false);
@@ -1414,24 +1479,15 @@ describe('PlaceDetailScreen — the bar', () => {
     expect(screen.queryByTestId('detail-bar-title')).toBeNull();
     const img = document.querySelector('img[src="a.jpg"]')!;
     expect(bar.contains(img)).toBe(false);
-    expect(img.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('draws both controls in a disc of glass, in the photograph’s ink', () => {
+  it('draws the way back in a disc of glass, in the photograph’s ink', () => {
     show();
-    for (const id of ['detail-back-glass', 'detail-save-glass']) {
-      const disc = getComputedStyle(screen.getByTestId(id));
-      expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['36px', '36px', '18px']);
-      expect(disc.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    }
-    // One glass for the bookmark, its own: no pill behind the tools.
-    expect(screen.queryByTestId('detail-tools-glass')).toBeNull();
-    const save = propsWhere((p) => p.accessibilityLabel === 'Save to a collection' && 'contentStyle' in p);
-    const face = flat(save.contentStyle);
-    expect([face.width, face.height]).toEqual([44, 44]);
-    const size = (icon: string) => document.querySelector(`[data-icon="${icon}"]`)!.getAttribute('data-size');
-    expect([size('chevron-back'), size('bookmark-outline')]).toEqual(['22', '22']);
-    expect([inkOf('chevron-back'), inkOf('bookmark-outline')]).toEqual([onPhoto.text, onPhoto.text]);
+    const disc = getComputedStyle(screen.getByTestId('detail-back-glass'));
+    expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['36px', '36px', '18px']);
+    expect(disc.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    const back = screen.getByTestId('detail-back').querySelector('[data-icon="chevron-back"]')!;
+    expect([back.getAttribute('data-size'), back.getAttribute('data-color')]).toEqual(['22', onPhoto.text]);
   });
 
   it('writes the brand on the photograph, on two lines at most, as the page’s heading', () => {
@@ -1455,10 +1511,10 @@ describe('PlaceDetailScreen — the bar', () => {
     scrollTo(350);
     expect(screen.getByTestId('detail-bar-title').textContent).toBe('Cộng Cà Phê');
     expect(propsWhere((p) => p.testID === 'detail-bar-title').accessibilityRole).toBe('header');
-    expect([inkOf('chevron-back'), inkOf('bookmark-outline')]).toEqual([String(colors.text), String(colors.text)]);
+    expect(inkOf('chevron-back')).toBe(String(colors.text));
     scrollTo(0);
     expect(screen.queryByTestId('detail-bar-title')).toBeNull();
-    expect(inkOf('bookmark-outline')).toBe(onPhoto.text);
+    expect(inkOf('chevron-back')).toBe(onPhoto.text);
   });
 
   // A square on a phone; `heroHeight` holds it to 58% of a window
@@ -1512,30 +1568,6 @@ describe('PlaceDetailScreen — the bar', () => {
     expect(n.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('hands the place to the save sheet', () => {
-    const p = place();
-    show(p);
-    const btn = screen.getByRole('button', { name: 'Save to a collection' });
-    expect(a11yState('Save to a collection')).toEqual({ selected: false });
-    expect(btn.querySelector('[data-icon="bookmark-outline"]')).toBeTruthy();
-    fireEvent.click(btn);
-    expect(spies.save).toHaveBeenCalledWith(p);
-  });
-
-  // Over the photograph the fill says "saved", as on a card's bookmark;
-  // on the page's ground the accent says it too.
-  it('says a saved place is saved, filled, in the accent off the photograph, and still opens the sheet to change lists', () => {
-    state.saved = ['cong-caphe'];
-    show();
-    const btn = screen.getByRole('button', { name: 'Saved — change collections' });
-    expect(btn).toBe(screen.getByTestId('detail-saved'));
-    expect(a11yState('Saved — change collections')).toEqual({ selected: true });
-    expect(inkOf('bookmark')).toBe(onPhoto.text);
-    scrollTo(400);
-    expect(inkOf('bookmark')).toBe(String(colors.accent));
-    fireEvent.click(btn);
-    expect(spies.save).toHaveBeenCalledTimes(1);
-  });
 });
 
 // ── the outside links ──
@@ -1920,7 +1952,8 @@ describe('PlaceDetailScreen — info card', () => {
 
   it('names that button for VoiceOver', () => {
     show();
-    expect(screen.getByRole('button', { name: 'Directions' })).toBeTruthy();
+    const go = screen.getByTestId('detail-directions');
+    expect([go.getAttribute('role'), go.getAttribute('aria-label')]).toEqual(['button', 'Directions']);
   });
 
   it('routes to the coordinate when the place has no Google id', () => {
@@ -1974,7 +2007,9 @@ describe('PlaceDetailScreen — info card', () => {
   ])('says so when the %s row cannot be opened', async (row, words) => {
     openURL.mockImplementation(async () => { throw new Error('no handler'); });
     show();
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(row) }));
+    // The card's own row: the pill at the head of the page has a
+    // Directions too, tested with the pill.
+    fireEvent.click(within(screen.getByTestId('detail-info-card')).getByRole('button', { name: new RegExp(row) }));
     await settle();
     expect(alert).toHaveBeenCalledWith(words);
   });
@@ -2092,140 +2127,189 @@ describe('PlaceDetailScreen — opening hours (Wednesday 10:00, Hanoi)', () => {
   });
 });
 
-// ── the dock ──
+// ── the pill again, under the name ──
 //
-// The page's actions in the tab bar's slot once the head has scrolled
-// away (`placeDetail/Dock`, where each offer is tested). What is pinned
-// here is the wiring: when it comes, and that its presses are the page's
-// own — the head's check-in, the bar's save.
-describe('PlaceDetailScreen — the dock', () => {
+// Once the page's pill has scrolled under the bar, the same three are
+// under the place's name in the bar (owner, 29 Nov 2026) — where a dock
+// in the tab bar's slot stood for a morning. A second pill, coming in as
+// the first meets the bar's foot; its Check in is the page's own, lent.
+// What is pinned here: when it is there, that it moves with the finger,
+// and whose presses its parts are.
+describe('PlaceDetailScreen — the pill under the name', () => {
   const page = () => propsWhere((p) => typeof p.onScroll === 'function' && p.scrollEventThrottle === 16 && p.horizontal !== true);
   const scrollTo = (y: number) => act(() => {
     (page().onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { y } } });
   });
-  /** The head as a phone would report it: within the body, under the photograph. */
-  const layHead = (y: number, height: number) => act(() => {
-    (propsWhere((p) => p.testID === 'detail-head').onLayout as (e: unknown) => void)({ nativeEvent: { layout: { y, height } } });
+  /** The head in the body and the pill in the head, as a phone reports them. */
+  const lay = (headY: number, pillY: number) => act(() => {
+    (propsWhere((p) => p.testID === 'detail-head').onLayout as (e: unknown) => void)({ nativeEvent: { layout: { y: headY, height: 60 } } });
+    (propsWhere((p) => typeof p.onLayout === 'function' && p.testID === undefined && 'style' in p && p.children !== undefined
+      && (p.children as { type?: { name?: string } }).type?.name === 'PlaceActions').onLayout as (e: unknown) => void)({ nativeEvent: { layout: { y: pillY, height: 52 } } });
   });
-  const island = () => within(screen.getByTestId('detail-dock')).getAllByRole('button')[0];
+  const stuckParts = () => [...screen.getByTestId('detail-stuck-actions').querySelectorAll('[role="button"]')];
 
-  // 400 of photograph and a head 160 tall: its foot meets the top bar's
-  // (50 under a clock of 0 here) at 510.
-  it('comes once the bar has ducked and the head’s button has gone under the top bar, not before', () => {
+  // 400 of photograph, the head 4 into the body: the pill's top meets
+  // the bar's foot (50, under a clock of 0 here) at 354. The bar's own
+  // comes in over the 12 before that.
+  it('is under the name from 12 before the page’s pill meets the bar’s foot, and not before', () => {
     state.checkin = true;
     state.uid = 'u1';
-    state.ducked = true;
     show();
     scrollTo(2000);
-    // Unmeasured, the head is nowhere: no dock on a guess.
-    expect(screen.queryByTestId('detail-dock')).toBeNull();
-    layHead(0, 160);
-    scrollTo(510);
-    expect(screen.queryByTestId('detail-dock')).toBeNull();
-    scrollTo(511);
-    expect(screen.getByTestId('detail-dock')).toBeTruthy();
-    expect(island().textContent).toBe('Check inCộng Cà Phê');
+    // Unmeasured, the pill is nowhere: no second one on a guess.
+    expect(screen.queryByTestId('detail-stuck')).toBeNull();
+    scrollTo(0);
+    lay(4, 0);
+    scrollTo(341);
+    expect(screen.queryByTestId('detail-stuck')).toBeNull();
+    scrollTo(342);
+    const stuck = screen.getByTestId('detail-stuck');
+    // In the bar, under its row: on the bar's ground, inside its hairline.
+    const bar = screen.getByTestId('detail-bar');
+    expect(bar.contains(stuck)).toBe(true);
+    expect(bar.lastElementChild).toBe(stuck);
+    expect(stuckParts().map((b) => b.textContent)).toEqual(['Check in', 'Directions', 'Save']);
+    scrollTo(341);
+    expect(screen.queryByTestId('detail-stuck')).toBeNull();
   });
 
-  it('stays away while the tab bar is in its slot, however far the page has gone', () => {
+  it('counts the price’s row over the pill, and a pill measured after the page has moved', () => {
     state.checkin = true;
-    state.uid = 'u1';
     show();
-    layHead(0, 160);
+    scrollTo(380);
+    // Measured late, 36 down the head: 400 + 4 + 36 - 50 = 390, less 12.
+    lay(4, 36);
+    expect(screen.getByTestId('detail-stuck')).toBeTruthy();
+    scrollTo(377);
+    expect(screen.queryByTestId('detail-stuck')).toBeNull();
+  });
+
+  // In step with the finger, not on a timer: opacity and 8 of drop, both
+  // read off the page's own offset over those 12 points.
+  it('comes in with the scroll: from nothing and 8 above its seat, over the 12 points', () => {
+    show();
+    lay(4, 0);
+    scrollTo(348);
+    const style = StyleSheet.flatten(propsWhere((p) => p.testID === 'detail-stuck').style as StyleProp<ViewStyle>) as unknown as {
+      opacity: { __getValue: () => number }; transform: { translateY: { __getValue: () => number } }[];
+    };
+    expect(style.opacity.__getValue()).toBeCloseTo(0.5);
+    expect(style.transform[0].translateY.__getValue()).toBeCloseTo(-4);
+    scrollTo(354);
+    expect(style.opacity.__getValue()).toBe(1);
+    expect(style.transform[0].translateY.__getValue()).toBe(0);
     scrollTo(900);
-    expect(screen.queryByTestId('detail-dock')).toBeNull();
+    expect(style.opacity.__getValue()).toBe(1);
   });
 
-  it('hands the page’s scroll to the tab bar and the top bar as well', () => {
-    show();
-    scrollTo(400);
-    expect(spies.duck).toHaveBeenCalledWith({ nativeEvent: { contentOffset: { y: 400 } } });
-    expect(screen.getByTestId('detail-bar-title')).toBeTruthy();
-  });
-
-  it('checks in from the dock as the head’s button does, and saves as the bar does', async () => {
+  // The secondary control's 44 in the bar, where the page's is 52.
+  it('is the page’s pill a size down, with ids of its own', () => {
     state.checkin = true;
     state.uid = 'u1';
-    state.ducked = true;
+    show();
+    lay(4, 0);
+    scrollTo(400);
+    expect(stuckParts().map((b) => b.getAttribute('data-testid')))
+      .toEqual(['detail-stuck-checkin', 'detail-stuck-directions', 'detail-stuck-save']);
+    for (const part of stuckParts()) expect(getComputedStyle(part.firstElementChild!).height).toBe('44px');
+    const pill = screen.getByTestId('detail-stuck-actions');
+    const rule = [...pill.children].find((c) => c.getAttribute('role') !== 'button')!;
+    expect(getComputedStyle(rule).height).toBe('18px');
+    expect(getComputedStyle(screen.getByTestId('detail-stuck')).paddingLeft).toBe(`${space.page}px`);
+    // The page's own is still the page's.
+    expect(screen.getByTestId('detail-actions')).toBeTruthy();
+  });
+
+  it('checks in from the bar as the page’s button does, routes and saves', async () => {
+    state.checkin = true;
+    state.uid = 'u1';
     const p = place();
     show(p);
-    layHead(0, 160);
-    scrollTo(600);
-    fireEvent.click(island());
+    lay(4, 0);
+    scrollTo(400);
+    fireEvent.click(screen.getByTestId('detail-stuck-checkin'));
     await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledWith({ ownerId: 'u1', placeSlug: 'cong-caphe', cityId: 'hanoi' }));
     expect(spies.save).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('detail-dock-save'));
+    fireEvent.click(screen.getByTestId('detail-stuck-directions'));
+    expect(String(openURL.mock.calls[0][0])).toContain('/maps/dir/');
+    fireEvent.click(screen.getByTestId('detail-stuck-save'));
     expect(spies.save).toHaveBeenCalledWith(p);
   });
 
-  // A switch thrown while the page is open takes the button and the
-  // dock's loan of it together: a dock still saying "Check in" would
-  // press a button that is no longer there.
-  it('gives the press back when the head’s button leaves the page', () => {
+  // A switch thrown while the page is open takes the button and its loan
+  // together: a "Check in" in the bar would press a button that is gone.
+  it('gives the press back when the page’s button leaves', () => {
     state.checkin = true;
     state.uid = 'u1';
-    state.ducked = true;
     const p = place();
     const n = nav();
     state.catalog = { loading: false, data: [p] };
     const { rerender } = render(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
-    layHead(0, 160);
-    scrollTo(600);
-    expect(island().textContent).toBe('Check inCộng Cà Phê');
+    lay(4, 0);
+    scrollTo(400);
+    expect(stuckParts()).toHaveLength(3);
     state.checkin = false;
     rerender(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
-    expect(island().textContent).toBe('DirectionsCộng Cà Phê');
+    expect(stuckParts().map((b) => b.getAttribute('data-testid'))).toEqual(['detail-stuck-directions', 'detail-stuck-save']);
   });
 
-  it('says a visit made today in the dock, and opens the head’s options from it', async () => {
+  it('says a visit made today in the bar, in green, and opens the page’s options from it', async () => {
     state.checkin = true;
     state.uid = 'u1';
-    state.ducked = true;
     state.checkins = [{ id: 'k1', place_slug: 'cong-caphe', city_id: 'hanoi', at: new Date(WED_10AM).toISOString() }];
     show();
-    layHead(0, 160);
-    scrollTo(600);
-    expect(island().textContent).toBe('VisitedCộng Cà Phê');
-    fireEvent.click(island());
+    lay(4, 0);
+    scrollTo(400);
+    const worn = screen.getByTestId('detail-stuck-checked-in');
+    expect(worn.textContent).toBe('Visited');
+    expect(worn.getAttribute('aria-label')).toBe('Visited — options');
+    expect(worn.querySelector('[data-icon="checkmark-circle"]')!.getAttribute('data-color')).toBe(String(colors.okInk));
+    expect(getComputedStyle(within(worn).getByText('Visited')).color).toBe(rgb(String(colors.okInk)));
+    fireEvent.click(worn);
     expect(await screen.findByTestId('checkin-head')).toBeTruthy();
     expect(spies.addCheckin).not.toHaveBeenCalled();
   });
 
   // The loan is of the press as it is when it is made, and is told
-  // again when a visit lands: a dock holding the first render's press
+  // again when a visit lands: a bar holding the first render's press
   // would send a reader who has since signed in back to the door, and
   // one never told would go on saying "Check in" over a visit.
-  it('follows the head’s button as the reader signs in and as a visit lands', async () => {
+  it('follows the page’s button as the reader signs in and as a visit lands', async () => {
     state.checkin = true;
-    state.ducked = true;
     const p = place();
     const n = nav();
     state.catalog = { loading: false, data: [p] };
     const again = () => rerender(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
     const { rerender } = render(<PlaceDetailScreen navigation={n} route={route(p.slug)} />);
-    layHead(0, 160);
-    scrollTo(600);
+    lay(4, 0);
+    scrollTo(400);
     state.uid = 'u1';
     again();
     spies.askToSignIn.mockClear();
-    fireEvent.click(island());
+    fireEvent.click(screen.getByTestId('detail-stuck-checkin'));
     await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledTimes(1));
     expect(spies.askToSignIn).not.toHaveBeenCalled();
     state.checkins = [{ id: 'k1', place_slug: 'cong-caphe', city_id: 'hanoi', at: new Date(WED_10AM.getTime() - 5 * 60000).toISOString() }];
     again();
-    await waitFor(() => expect(island().textContent).toBe('VisitedCộng Cà Phê'));
+    await waitFor(() => expect(screen.getByTestId('detail-stuck-checked-in')).toBeTruthy());
   });
 
-  // The switch off: no button in the head to lend, so the sentence is
-  // the next thing the page can offer.
-  it('leads with Directions while check-in is switched off', () => {
-    state.ducked = true;
+  it('says a saved place is saved in the bar too', () => {
+    state.saved = ['cong-caphe'];
     show();
-    layHead(0, 90);
-    scrollTo(600);
-    expect(island().textContent).toBe('DirectionsCộng Cà Phê');
-    expect(screen.queryByTestId('detail-dock-directions')).toBeNull();
-    expect(screen.getByTestId('detail-dock-save')).toBeTruthy();
+    lay(4, 0);
+    scrollTo(400);
+    const saved = screen.getByTestId('detail-stuck-saved');
+    expect(saved.textContent).toBe('Saved');
+    expect(saved.querySelector('[data-icon="bookmark"]')!.getAttribute('data-color')).toBe(String(colors.accent));
+  });
+
+  // The tab bar is left where it is: the page no longer reads its scroll
+  // to it, as it did for the dock.
+  it('leaves the tab bar alone', () => {
+    show();
+    scrollTo(400);
+    expect(spies.duck).not.toHaveBeenCalled();
   });
 });
 

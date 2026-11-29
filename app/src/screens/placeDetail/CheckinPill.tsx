@@ -21,42 +21,26 @@ import { clockOf, dateline } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
 import { useRemoveCheckin } from '../../lib/useRemoveCheckin';
 import { colors } from '../../theme';
-import { HISTORY_ROWS, PILL_HEIGHT, s } from './styles';
+import { actionStyles } from './Actions';
+import { HISTORY_ROWS, s } from './styles';
 import { useCheckIn } from './useCheckIn';
 
 /** `name` and `cover` are what the note sheet shows of the place; `cityId`
  *  is the city a visit is filed under; `askToSignIn` is the screen's, so a
  *  guest's tap opens the same sheet the bookmark's does. */
-/** The 8 between the drawn pill and a 44pt target, half above, half below. */
-const PILL_SLOP = { top: (44 - PILL_HEIGHT) / 2, bottom: (44 - PILL_HEIGHT) / 2, left: 0, right: 0 };
-
 /**
- * The button as something else on the page can press it: the dock, once
- * the head has scrolled away (`Dock`). `worn` is today's visit, which
+ * The button as something else on the page can press it: the pill under
+ * the place's name, once the page's own has scrolled away (`Actions`). `worn` is today's visit, which
  * decides what the press does and so what the dock calls it.
  */
 export type CheckinControl = { worn: boolean; press: () => void };
 
-export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = false, onControl }: {
+export function CheckinPill({ place, name, cover, cityId, askToSignIn, onControl }: {
   place: Place;
   name: string;
   cover: string | null;
   cityId: string | null;
   askToSignIn: (why: 'checkin') => void;
-  /**
-   * The page's one button, the width of the page (owner, 29 Nov 2026):
-   * filled at rest, 44 tall, under the name and the kinds.
-   *
-   * At rest it was an outline at the end of the score's line — "not the
-   * tinted fill the mock-up wore: the accent as a surface is for state".
-   * That was argued for a pill among facts, which had to say "press me"
-   * without out-shouting them. It is alone on its own line now, the
-   * score is on the photograph and the bookmark with it, and an outline
-   * the width of the page reads as an empty field; the one thing this
-   * page asks for wears the app's fill for an ask (`accentFill` under
-   * `accentInk`). Worn is unchanged: green, a state.
-   */
-  wide?: boolean;
   /**
    * Told what the button is, on mount and whenever today's visit comes
    * or goes; null when the button leaves the page. The visits, the sheets and the rules of a second visit all
@@ -143,53 +127,32 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
 
   return (
     <>
-      {/* ── check-in ──
-          A placeholder, drawn to be judged where it will live. It
-          opened as the Directions pill — glass, hairline, accent
-          type — and on the phone that read as a fourth fact: same
-          fill, same hairline, same "coloured glyph and a word" as
-          the chips to its left, with only the colour of the word to
-          say otherwise. So it is a *bordered* button now, the way
-          the filter row on Explore says "press me" with a bare
-          outline where that row said "read me" with a glass fill;
-          the outline is the accent at hairline
-          strength. Not the tinted fill the mockup wore: the
-          accent as a surface is for state (`theme.ts`), and a pill
-          at rest is not one. *Having* checked in is the state, and
-          the state wears a fill of its own — green, see "worn" below.
+      {/* ── check-in: the first part of the page's pill ──
+          `Actions` has the pill and why it is one. This is its first
+          part and not one of `Actions`' own because what the press
+          does lives here: the visits, the sheets, the rules.
+
+          How it got here. A bordered pill at the end of the score's
+          line (13 Oct 2026), because among facts a button had to say
+          "press me" without a fill; a filled button the page's width,
+          then one sharing a row with a disc for Directions (29 Nov,
+          morning); and now a part of one flat pill with Directions and
+          Save, wearing the accent in its glyph and its word only (29
+          Nov, the owner's reference).
 
           ── the glyph: a ringed tick, hollow then filled ──
 
-          The rest glyph was a filled pin, "one solid mark in a row
-          of outlines", and the worn glyph a bare tick. The owner
-          found the pin indistinguishable from the pin on the
-          address row just below it and from the map tab at the
-          foot of the screen — three pins on one screen, one of
-          which is a verb. A pin says *where*; this control says
-          *I was here*, which is what a tick in a ring says, on a
-          form, on a passport stamp, on the owner's own reference
-          (13 Oct 2026). Hollow at rest, filled once worn: the same
-          glyph in its two states, the way the bookmark on the
-          cover is `bookmark-outline` and then `bookmark`, so the
-          eye reads one control changing rather than one control
-          replaced. Pin-then-tick was two glyphs for one button.
+          The rest glyph was a filled pin and the worn glyph a bare
+          tick. The owner found the pin indistinguishable from the pin
+          on the address row and from the map tab — three pins on one
+          screen, one of which is a verb. A pin says *where*; this says
+          *I was here*, which is what a tick in a ring says, on a form,
+          on a passport stamp, on the owner's own reference (13 Oct
+          2026). Hollow at rest, filled once worn: one glyph in two
+          states, as the bookmark is.
 
-          It sat at the right of the category pills until those
-          moved onto the cover; it hangs at the right of the score
-          now, the owner's reference having put it beside the name.
-          Not beside the name: at `titleDetail` a name like "Off
-          street fine coffee" already wraps, and a 110pt pill beside
-          it would take a third of every name's line. The score's
-          line is short on every place, so the pill costs it nothing.
-
-          36 drawn (`PILL_HEIGHT`) and 44 to a thumb: the slop's 4
-          above and below make the target this app gives every
-          control. It was 44 drawn, the height it had among the
-          chips; on its own beside a 24pt score it set the line's
-          height and loosened the whole head (27 Nov 2026).
-
-          Behind `place_checkin`, off as shipped, so the day it
-          misleads it comes down on every phone without a build. */}
+          Behind `place_checkin`, so the day it misleads it comes down
+          on every phone without a build. */}
         <PressableScale
           // Rest: the tap is the visit. Worn: the tap is the menu —
           // again, or undo — so a slip never writes a second row.
@@ -201,17 +164,16 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
           accessibilityLabel={worn
             ? t('Visited — options', 'Đã qua — tuỳ chọn', '訪問済み — オプション', '已打卡 — 选项', '已打卡 — 選項')
             : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
-          style={wide ? s.checkinWide : s.checkinSlot}
-          hitSlop={wide ? undefined : PILL_SLOP}
+          style={actionStyles.part}
           // ── worn ──
-          // Filled once a visit is written, bare outline until then.
-          // It was `accentSoft` first, and on the phone a 10% tint
-          // inside a 28% hairline read as the same pill with the light
-          // on it; then solid `accentFill`, which read as one more
-          // coral ask. Green now (`okSoft` / `okInk`): a different hue
-          // as well as a fill, so rest and worn are two things.
+          // Green in the glyph and the word (`okInk`), and no fill: a
+          // fill on one part of three would read as a switch set to
+          // it. It had a fill while it was a button of its own —
+          // `accentSoft`, then `accentFill`, then `okSoft` — and each
+          // step was away from "one more coral ask": coral means "do
+          // this", green "you did".
           //
-          // The word changes for the same reason. "Check-in" and
+          // The word changes too. "Check-in" and
           // "Checked in" (VI "Check-in" / "Đã check-in") share the
           // word that carries the meaning, so a glance read both as
           // the verb. "Visited" / "Đã qua" shares nothing with it,
@@ -223,10 +185,10 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
           // The rest label is a verb because a button is one: "Check
           // in", not the noun. Vietnamese has no such split and keeps
           // "Check-in".
-          contentStyle={[s.checkin, wide && s.checkinFilled, worn && s.checkinOn]}
+          contentStyle={actionStyles.face}
           testID={worn ? 'detail-checked-in' : 'detail-checkin'}
         >
-          <Glyph name={worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={worn ? colors.okInk : wide ? colors.accentInk : colors.accent} />
+          <Glyph name={worn ? 'checkmark-circle' : 'checkmark-circle-outline'} size={ICON.text} color={worn ? colors.okInk : colors.accent} />
           {/* ── one width in both states ──
               The pill was as wide as its word, and the two words
               are not the same length: "Check-in" and "Đã qua" are
@@ -245,11 +207,11 @@ export function CheckinPill({ place, name, cover, cityId, askToSignIn, wide = fa
               right in all three languages and at every Dynamic
               Type step, because it is the other word itself. */}
           <View style={s.checkinWords}>
-            <Text style={[s.goText, wide && s.checkinFilledText, worn && s.checkinOnText]}>
+            <Text style={[actionStyles.text, worn ? actionStyles.done : actionStyles.lead]} numberOfLines={1}>
               {worn ? t('Visited', 'Đã qua', '訪問済み', '已打卡', '已打卡') : t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
             </Text>
             <Text
-              style={[s.goText, s.checkinGhost]}
+              style={[actionStyles.text, actionStyles.lead, s.checkinGhost]}
               aria-hidden
               importantForAccessibility="no-hide-descendants"
               testID="detail-checkin-ghost"
