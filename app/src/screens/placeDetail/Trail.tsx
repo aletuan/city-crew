@@ -1,7 +1,6 @@
 // The list a place was opened from, on the place's own page: its other
-// places as a strip of chips under the page's actions, each a picture and
-// a name; and the next of them as a row at the page's foot (owner, 29
-// Nov 2026).
+// places as a strip of chips at the page's foot, each a picture and a
+// name (owner, 29 Nov 2026).
 //
 // ── why chips, with a picture ──
 //
@@ -12,15 +11,22 @@
 // thumbnail. A chip also goes anywhere in the list in one press, where an
 // arrow goes one along.
 //
+// ── at the foot, and nothing else ──
+//
 // Not on the photograph: between the way back and the zoom there are
-// about 230 points, a chip and a half. Under the actions it runs the
-// page's width and past its edge, which is what says "there are more".
+// about 230 points, a chip and a half.
 //
-// ── what it costs ──
+// For an hour it was under the page's actions, with a row at the foot as
+// well — "Next in <list>", the next place's picture and name. On the
+// phone the two said one thing twice (owner, the same morning), and the
+// strip took 76 points of the first screen from the highlights. So there
+// is one, and it is where the row was: a reader who has read this place
+// is the reader who wants another, and the strip opens on the place in
+// hand with the next one beside it, which is all the row said.
 //
-// About 76 points of the first screen (a line of 16, 8, a chip of 44, 8
-// more), which the highlights give up — only on a page opened from a
-// list. A place opened from anywhere else has no trail and no strip.
+// What that gives up: going through a list at a glance, place after
+// place, without reading down each page. That is what the photographs'
+// full screen is for.
 //
 // ── going ──
 //
@@ -34,7 +40,7 @@
 import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
-import { Card, PressableScale } from '../../components/ui';
+import { PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { useI18n } from '../../lib/i18n';
@@ -49,11 +55,10 @@ const PEEK = 40;
 
 /** A place's picture in a round: its cover, or its emoji on the card's
  *  tint for a place with no photograph. */
-function Thumb({ stop, size }: { stop: Stop; size: number }) {
-  const round = { width: size, height: size, borderRadius: size / 2 };
+function Thumb({ stop }: { stop: Stop }) {
   return stop.cover
-    ? <Image source={{ uri: stop.cover }} style={[s.thumb, round]} contentFit="cover" transition={150} />
-    : <View style={[s.thumb, s.noPhoto, round]}><Text style={{ fontSize: size * 0.5 }}>{stop.emoji ?? '📍'}</Text></View>;
+    ? <Image source={{ uri: stop.cover }} style={s.thumb} contentFit="cover" transition={150} />
+    : <View style={[s.thumb, s.noPhoto]}><Text style={s.emoji}>{stop.emoji ?? '📍'}</Text></View>;
 }
 
 /** The strip. Nothing without a trail, for a list of one, or for a place
@@ -67,7 +72,7 @@ export function TrailStrip({ trail, slug, onGo }: {
   const { t } = useI18n();
   const strip = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const here = placeIn(trail, slug);
-  if (!trail || !here) return null;
+  if (!trail || here === null) return null;
   // Once the chip in hand knows where it is, the strip opens on it. Not
   // animated: the page has only just arrived.
   const onHere = (e: LayoutChangeEvent) => {
@@ -78,7 +83,7 @@ export function TrailStrip({ trail, slug, onGo }: {
       <View style={s.head}>
         <Glyph name="copy-outline" size={ICON.meta} color={colors.textSecondary} />
         <Text style={s.title} numberOfLines={1}>{trail.title}</Text>
-        <Text style={s.count} testID="detail-trail-count">{`${here.at + 1} / ${trail.places.length}`}</Text>
+        <Text style={s.count} testID="detail-trail-count">{`${here + 1} / ${trail.places.length}`}</Text>
       </View>
       <ScrollView
         ref={strip}
@@ -91,7 +96,7 @@ export function TrailStrip({ trail, slug, onGo }: {
         testID="detail-trail-strip"
       >
         {trail.places.map((stop, i) => {
-          const on = i === here.at;
+          const on = i === here;
           return (
             <PressableScale
               key={stop.slug}
@@ -107,7 +112,7 @@ export function TrailStrip({ trail, slug, onGo }: {
               contentStyle={[s.chip, on && s.chipOn]}
               testID={`detail-trail-${stop.slug}`}
             >
-              <Thumb stop={stop} size={32} />
+              <Thumb stop={stop} />
               <Text style={[s.name, on && s.nameOn]} numberOfLines={1}>{stop.name}</Text>
             </PressableScale>
           );
@@ -117,38 +122,10 @@ export function TrailStrip({ trail, slug, onGo }: {
   );
 }
 
-/**
- * The next place in the list, at the page's foot: a reader who has read
- * to the end is a page away from the strip. Nothing for the list's last
- * place — it does not wrap round — or where there is no strip.
- */
-export function TrailNext({ trail, slug, onGo }: {
-  trail: PlaceTrail | undefined;
-  slug: string;
-  onGo: (slug: string) => void;
-}) {
-  const { t } = useI18n();
-  const next = placeIn(trail, slug)?.next;
-  if (!trail || !next) return null;
-  return (
-    <PressableScale onPress={() => onGo(next.slug)} haptic="selection" scaleTo={0.98} accessibilityRole="button" testID="detail-next">
-      <Card style={s.next}>
-        <Thumb stop={next} size={52} />
-        <View style={s.nextWords}>
-          <Text style={s.nextLabel} numberOfLines={1}>
-            {t(`Next in ${trail.title}`, `Tiếp theo trong ${trail.title}`, `${trail.title}の次`, `${trail.title} 的下一个`, `${trail.title} 的下一個`)}
-          </Text>
-          <Text style={s.nextName} numberOfLines={1}>{next.name}</Text>
-        </View>
-        <Glyph name="chevron-forward" size={ICON.action} color={colors.textTertiary} />
-      </Card>
-    </PressableScale>
-  );
-}
-
 const s = StyleSheet.create({
-  // 16 under the actions; the highlights' card keeps its own gap under it.
-  wrap: { marginTop: 16 },
+  // 20 under the page's last card: a step more than a card keeps from a
+  // card, since this is not one.
+  wrap: { marginTop: 20 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   title: { flex: 1, color: colors.textSecondary, fontSize: 12, fontWeight: font.medium },
   count: { color: colors.textTertiary, fontSize: 12, fontVariant: ['tabular-nums'] },
@@ -167,10 +144,7 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: colors.text, borderColor: 'transparent' },
   name: { color: colors.text, fontSize: 14, fontWeight: font.medium, maxWidth: 180 },
   nameOn: { color: colors.bg, fontWeight: font.semibold },
-  thumb: { backgroundColor: colors.surfaceGlass },
+  thumb: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surfaceGlass },
+  emoji: { fontSize: 16 },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
-  next: { marginTop: space.cardGap, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  nextWords: { flex: 1, gap: 2 },
-  nextLabel: { color: colors.textTertiary, fontSize: 12 },
-  nextName: { color: colors.text, fontSize: 16, fontWeight: font.semibold },
 });

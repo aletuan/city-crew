@@ -2352,7 +2352,9 @@ describe('PlaceDetailScreen — the pill under the name', () => {
 // its places as the reader had them (`nav`'s `trail`). The page lists
 // them as chips under its actions — a picture and a name each, the owner
 // having asked that a reader "know something of the places they are
-// about to go to" — and offers the next at its foot (29 Nov 2026).
+// about to go to" (29 Nov 2026). At the page's foot, and alone there:
+// for an hour it stood under the actions with a "Next in <list>" row at
+// the foot as well, and the two said one thing twice.
 describe('PlaceDetailScreen — the list it was opened from', () => {
   const trail = {
     title: 'Saigon Pizza Night',
@@ -2371,7 +2373,7 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
   };
   const chips = () => [...screen.getByTestId('detail-trail-strip').querySelectorAll<HTMLElement>('[role="button"]')];
 
-  it('lists the list’s places under the actions, by name and picture, and says which list and where in it', () => {
+  it('lists the list’s places at the page’s foot, by name and picture, and says which list and where in it', () => {
     from();
     const strip = screen.getByTestId('detail-trail');
     expect(strip.textContent).toContain('Saigon Pizza Night');
@@ -2383,9 +2385,13 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     // A cover where there is one; the place's emoji, or a pin, where not.
     expect(chips()[0].querySelector('img')!.getAttribute('src')).toBe('pazzi.jpg');
     expect(chips()[2].querySelector('img')).toBeNull();
-    // Under the actions, over the highlights.
-    expect(docOrder('detail-actions')).toBeLessThan(docOrder('detail-trail'));
-    expect(docOrder('detail-trail')).toBeLessThan(docOrder('detail-why-card'));
+    // Last on the page, under its last card; nothing of it up by the actions.
+    expect(strip.previousElementSibling).toBe(screen.getByTestId('detail-info-card'));
+    expect(strip.nextElementSibling).toBeNull();
+    expect(getComputedStyle(strip).marginTop).toBe('20px');
+    expect(screen.getByTestId('detail-head').nextElementSibling).toBe(screen.getByTestId('detail-why-card'));
+    // And no second way to the next place: the strip is the one.
+    expect(screen.queryByTestId('detail-next')).toBeNull();
   });
 
   // The secondary control's 44, round-ended; the one in hand in the
@@ -2429,41 +2435,21 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ x: 0, animated: false });
   });
 
-  it('offers the next place at the page’s foot, by picture and name, and goes there', () => {
-    const n = from();
-    const next = screen.getByTestId('detail-next');
-    expect(next.textContent).toBe('🍕Next in Saigon Pizza NightXoà Pizza & Social');
-    expect(next.getAttribute('role')).toBe('button');
-    expect(docOrder('detail-info-card')).toBeLessThan(docOrder('detail-next'));
-    fireEvent.click(next);
-    expect(n.replace).toHaveBeenCalledWith('PlaceDetail', { slug: 'xoa', trail });
-  });
-
-  // The list does not wrap round.
-  it('offers no next after the list’s last place, but keeps the strip', () => {
+  it('keeps the strip on the list’s last place', () => {
     from('bare');
     expect(screen.getByTestId('detail-trail-count').textContent).toBe('4 / 4');
-    expect(screen.queryByTestId('detail-next')).toBeNull();
-  });
-
-  it('says the next in Vietnamese', () => {
-    state.lang = 'vi';
-    from();
-    expect(screen.getByTestId('detail-next').textContent).toContain('Tiếp theo trong Saigon Pizza Night');
   });
 
   // Explore, a search, a link, a check-in: no list, no strip.
-  it('draws neither for a place opened from anywhere else, a list of one, or a list it is not in', () => {
+  it('draws none for a place opened from anywhere else, a list of one, or a list it is not in', () => {
     show();
     expect(screen.queryByTestId('detail-trail')).toBeNull();
-    expect(screen.queryByTestId('detail-next')).toBeNull();
     cleanup();
     from('cong-caphe', { places: [trail.places[1]] });
     expect(screen.queryByTestId('detail-trail')).toBeNull();
     cleanup();
     from('cong-caphe', { places: [trail.places[0], trail.places[2]] });
     expect(screen.queryByTestId('detail-trail')).toBeNull();
-    expect(screen.queryByTestId('detail-next')).toBeNull();
   });
 });
 

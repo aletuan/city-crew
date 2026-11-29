@@ -63,7 +63,7 @@ import { CoverBar, usePastCover } from './person/Bar';
 import type { CheckinControl } from './placeDetail/CheckinPill';
 import { PlaceActions, useStuckActions } from './placeDetail/Actions';
 import { heroHeight, PlaceHero, PlaceZoom } from './placeDetail/Hero';
-import { TrailNext, TrailStrip } from './placeDetail/Trail';
+import { TrailStrip } from './placeDetail/Trail';
 import { ScoreRow } from './placeDetail/ScoreRow';
 import { s } from './placeDetail/styles';
 
@@ -202,9 +202,6 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
             />
           </View>
 
-          {/* The list's other places, when the page was opened from one. */}
-          <TrailStrip trail={trail} slug={place.slug} onGo={toPlace} />
-
           {/* The desk's words, and the place's kinds as their foot: every
               category, as a dot in the kind's colour and its name — the
               card in a list says "● Cà phê | +1" because its line has
@@ -254,8 +251,10 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
           {/* ── info card ── */}
           <InfoCard place={place} address={address} tz={cityTz(cities, place.city_id)} />
 
-          {/* The next of them, for a reader who has read to here. */}
-          <TrailNext trail={trail} slug={place.slug} onGo={toPlace} />
+          {/* The list's other places, when the page was opened from one:
+              at the page's foot, where a reader who has read this place
+              is ready for another (`Trail`). */}
+          <TrailStrip trail={trail} slug={place.slug} onGo={toPlace} />
 
         </View>
       </ScrollView>
