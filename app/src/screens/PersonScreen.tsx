@@ -95,9 +95,8 @@
 // ── the head on the photograph (owner, 28 Nov 2026) ──
 //
 // All of it since: the picture whole on the cover, the name, the handle
-// and the bio beside it in the photograph's ink, the counts under them,
-// and the page a sheet risen over the cover's foot — the owner's
-// reference, and the way Explore's cover already carries its words. The
+// and the bio beside it in the photograph's ink, and the page a sheet
+// risen over the cover's foot — the owner's reference, and the way Explore's cover already carries its words. The
 // bubble went with it. `COVER_UNDER_CLOCK` has the measurements.
 //
 // ── the friend button ──
@@ -672,8 +671,9 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
   return (
     <>
       {/* The head, whole, on the photograph (owner, 28 Nov 2026): the
-          picture, the name and what they say, and on your own page your
-          counts — then the page's sheet, risen over the cover's foot. The
+          picture, the name and what they say — then the page's sheet,
+          risen over the cover's foot. Your counts were here too for a
+          day; see the note under the cover. The
           photograph is one press (its sheet, on your own page) and lies
           under the rest, beside it and not around it: a press inside a
           press is the inner one's on a phone and a warning on the web. */}
@@ -751,9 +751,6 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
             </Pressable>
           ) : null}
         </Animated.View>
-        {/* Your counts, yours to see (`profile/Counts`), in the
-            photograph's light ink. */}
-        {own && me ? <Animated.View style={[s.counts, { opacity: fade.opacity }]} pointerEvents="box-none"><Counts navigation={navigation} light /></Animated.View> : null}
         {/* The page's sheet, risen over the cover's foot: its two round
             corners, and under them the page. */}
         <View style={s.sheet} pointerEvents="none" testID="person-sheet" />
@@ -762,10 +759,28 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
           "mutual saves" this line counted, for a friend only, until 16
           Nov 2026. Hidden the same day, not removed: `IN_COMMON_ON`. */}
       {IN_COMMON_ON ? <InCommon me={me} otherId={person.id} navigation={navigation} /> : null}
-      {/* What only you see on your own page, wherever it opens: the
-          requests waiting (`person/Requests`), its room through
-          `toProfileRoom`. Your counts stood here until 28 Nov 2026; they
-          are on the photograph now, in `Head`'s box above. */}
+      {/* What only you see on your own page, wherever it opens: your
+          counts (`profile/Counts`), then the requests waiting
+          (`person/Requests`), its room through `toProfileRoom`.
+
+          The counts are on the page, in its ink, over their hairline
+          (owner, 29 Nov 2026). For one day, 28 Nov, they stood on the
+          photograph under the names, in its light ink: the owner chooses
+          the photograph (`person/Wall`), so four small labels were read
+          against whatever it happened to be — on the owner's own cover,
+          a chequered floor — and the row took the foot of a picture that
+          has only the names to carry now. They are four doors, and on
+          the page they are drawn as the page's other doors are.
+
+          The cost, from the owner's two screenshots scaled to 393pt and
+          not measured on a phone: the first card starts about 50pt
+          lower on your own page, since the cover keeps its height.
+          Offered and declined the same day: a cover 40 shorter to pay
+          that back, and a glyph over each figure — three of the four in
+          the drawing were another tab's mark, and a number with its
+          word needs none. Somebody else's page is as it was: it never
+          had the row, and its head already stood at the cover's foot. */}
+      {own && me ? <View testID="person-own-counts"><Counts navigation={navigation} /></View> : null}
       {own && me ? <Requests me={me} onOpen={() => toProfileRoom(navigation, 'Crew')} /> : null}
     </>
   );
@@ -890,15 +905,16 @@ const s = StyleSheet.create({
   footScrim: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // The face and the names in a row, at the page's margin, their middles
   // level: the face is the taller, so the names sit beside it.
-  // 18 to the counts under it, from 12: the level's pill hangs off the
-  // face's foot and stood 4 over the first figure (recording, 28 Nov).
+  // 18 to the sheet under it, from 12: the level's pill hangs off the
+  // face's foot. Set on 28 Nov against the counts that stood there for
+  // a day (the pill was 4 over the first figure); kept, since the
+  // sheet's round corner is as close.
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.page, paddingBottom: 18 },
   // What parts the face from the photograph — see `FACE_RING`. A plain
   // hex: a dynamic colour on a border can come back stale (`bgHex`).
   faceRing: { borderWidth: FACE_RING, borderRadius: FACE / 2 + FACE_RING, borderColor: onPhoto.text },
   // The name over the handle over the bio, one column beside the picture.
   names: { flex: 1 },
-  counts: { paddingHorizontal: space.page },
   sheet: {
     height: SHEET_RISE, backgroundColor: colors.bg,
     borderTopLeftRadius: SHEET_ROUND, borderTopRightRadius: SHEET_ROUND,

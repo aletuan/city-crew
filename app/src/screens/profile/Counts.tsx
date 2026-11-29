@@ -54,8 +54,10 @@ export function StatTile({ n, label, onPress, light }: { n: number | null; label
 
 export function Counts({ navigation, light = false }: {
   navigation: Nav;
-  /** On a photograph — your page's cover since 28 Nov 2026: the figures
-   *  and the rules in its light ink, and no hairline under the row. */
+  /** On a photograph: the figures and the rules in its light ink, and
+   *  no hairline under the row. Your page's cover drew them so for one
+   *  day, 28 Nov 2026, and nothing passes it now; kept with its tests,
+   *  since the row has moved twice in two days. */
   light?: boolean;
 }) {
   const { t } = useI18n();
