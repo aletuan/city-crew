@@ -672,7 +672,7 @@ describe('your own list', () => {
     expect(screen.getByTestId('collection-meta').textContent).toBe('');
     expect(screen.getByTestId('collection-meta').querySelector('[data-icon="lock-closed-outline"]')).toBeTruthy();
     expect(screen.getByTestId('collection-activity').textContent).toBe('Activity');
-    expect(screen.getByTestId('collection-count').textContent).toBe('3');
+    expect(screen.getByTestId('collection-count').textContent).toBe('3 places');
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
     expect(screen.queryByText('Public')).toBeNull();
     // No self-credit and no heart on your own list.
@@ -2810,7 +2810,7 @@ describe('the chips', () => {
     while (moreRow && viewStyleOf(moreRow).flexDirection !== 'row') moreRow = moreRow.parentElement;
     expect(moreRow).toBeTruthy();
     expect(moreRow!.contains(count)).toBe(false);
-    expect(count.textContent).toBe('4');
+    expect(count.textContent).toBe('4 places');
     expect(count.querySelector('[data-icon="location-outline"]')).toBeTruthy();
     // A filter row's box, so its first line and the count are one height.
     expect(viewStyleOf(count).paddingVertical).toBe(4);
@@ -2832,7 +2832,7 @@ describe('the chips', () => {
     });
     expect(viewStyleOf(count).gap).toBe(3);
     expect(viewStyleOf(count.parentElement!).gap).toBe(12);
-    expect(count.textContent).toBe('4');
+    expect(count.textContent).toBe('4 places');
   });
 
   it('keeps the list\u2019s whole count while a chip narrows it', () => {
@@ -2841,7 +2841,7 @@ describe('the chips', () => {
     show();
     fireEvent.click(chip('heritage'));
     expect(screen.getByTestId('collection-filter-count').textContent).toBe('1 of 4 places');
-    expect(screen.getByTestId('collection-count').textContent).toBe('4');
+    expect(screen.getByTestId('collection-count').textContent).toBe('4 places');
   });
 
   it('draws the count alone where the places carry no kind', () => {
@@ -2849,7 +2849,7 @@ describe('the chips', () => {
     state.mine = [collection({}, [place('plain', 'Plain')])];
     show();
     expect(screen.queryByTestId('collection-kinds')).toBeNull();
-    expect(screen.getByTestId('collection-count').textContent).toBe('1');
+    expect(screen.getByTestId('collection-count').textContent).toBe('1 place');
     // Nothing beside it to be told apart from, so no rule.
     expect(screen.queryByTestId('collection-count-rule')).toBeNull();
     // No filter, so no rule to match.
@@ -2999,7 +2999,7 @@ describe('the chips', () => {
     state.cols = [theirs({ desc_en: null }, four)];
     show();
     const card = screen.getByTestId('collection-desc');
-    expect(card.textContent).toBe('hanoicrewEatsCafésCultureNightlife4Activity');
+    expect(card.textContent).toBe('hanoicrewEatsCafésCultureNightlife4 placesActivity');
     expect(screen.getByLabelText('4 places')).toBeTruthy();
     expect(card.querySelector('[data-icon="document-text-outline"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit description' })).toBeNull();
@@ -4566,5 +4566,142 @@ describe('a new cover', () => {
     act(() => { changed()(); });
     expect(spies.mineReload).toHaveBeenCalledTimes(1);
     expect(spies.colsReload).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── the cover over the page (owner, 29 Nov 2026) ──
+// A list with a picture: the cover from edge to edge and under the clock,
+// the card over its foot with the list's name its first line, and the
+// bar a person's page draws over its cover. `ListHead` has the reference.
+describe('a list with a cover', () => {
+  const SHOT = { id: 'ph1', photo_uri: 'https://x/pho.jpg', sort_order: 0, is_cover: true, is_hidden: false };
+  const PICTURED = place('pho', 'Pho 10', { place_photos: [SHOT] } as unknown as Partial<Place>);
+  const pictured = (over: Partial<Collection> = {}) => {
+    state.places = [PICTURED, CAFE, MUSEUM];
+    return collection(over, [PICTURED, CAFE, MUSEUM]);
+  };
+  // A phone's window: with none the cover has no height, and the bar is
+  // past it before the list has moved.
+  beforeEach(() => { vi.spyOn(Dimensions, 'get').mockReturnValue({ width: 393, height: 852, scale: 2, fontScale: 1 }); });
+  afterEach(() => { cleanup(); vi.mocked(Dimensions.get).mockRestore(); });
+  const scrollTo = (y: number) => {
+    const p = propsWhere((q) => typeof q.onScroll === 'function' && 'ListHeaderComponent' in q);
+    act(() => { (p.onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { x: 0, y }, contentSize: { height: 4000 }, layoutMeasurement: { height: 800 } } }); });
+  };
+
+  it('draws the cover from edge to edge, outside the card, with the picture’s lower corners rounded', () => {
+    state.mine = [pictured()];
+    show();
+    const hero = screen.getByTestId('collection-hero');
+    expect(screen.getByTestId('collection-desc').contains(hero)).toBe(false);
+    // Not inside the page's margins: its box has none, and the card's has.
+    expect(viewStyleOf(hero.parentElement!).paddingHorizontal).toBeUndefined();
+    const picture = StyleSheet.flatten(propsWhere((q) => q.testID === 'collection-hero-image').style as never) as Record<string, unknown>;
+    expect(picture).toMatchObject({ borderBottomLeftRadius: 22, borderBottomRightRadius: 22 });
+    expect(picture.borderTopLeftRadius).toBeUndefined();
+    // No header over it and nothing above it in the list.
+    const list = propsWhere((q) => typeof q.onScroll === 'function' && 'ListHeaderComponent' in q);
+    expect(list.contentContainerStyle).toMatchObject({ paddingTop: 0 });
+  });
+
+  // 2:1 of the window's width under the clock: the crop it had in the card.
+  it('is half the window’s width tall', () => {
+    state.mine = [pictured()];
+    show();
+    expect(viewStyleOf(screen.getByTestId('collection-hero')).height).toBe(197);
+  });
+
+  it('stands the card over the cover’s foot, the list’s name its first line', () => {
+    state.mine = [pictured()];
+    show();
+    const card = screen.getByTestId('collection-desc');
+    expect(viewStyleOf(card.parentElement!)).toMatchObject({ marginTop: -30, paddingHorizontal: 22 });
+    const name = screen.getByTestId('collection-name');
+    expect(card.contains(name)).toBe(true);
+    expect(name.textContent).toBe('Old Quarter eats');
+    expect(name.getAttribute('role')).toBe('heading');
+    // A place's name and a person's on their covers: 22 on 28, two lines.
+    expect(viewStyleOf(name)).toMatchObject({ fontSize: 22, lineHeight: 28, letterSpacing: 0.2, WebkitLineClamp: 2, color: colors.text });
+    // Before the face and the ⋯, and said once: the page has no header.
+    expect(name.compareDocumentPosition(screen.getByTestId('collection-more')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(name.parentElement!.firstElementChild).toBe(name);
+    expect(screen.getAllByText('Old Quarter eats')).toHaveLength(1);
+  });
+
+  it('goes back from the bar over the cover', () => {
+    state.mine = [pictured()];
+    const { raw } = show();
+    expect(screen.getByTestId('collection-bar')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('collection-back'));
+    expect(raw.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  // It stood in the cover's lower corner, where the card is now.
+  it('carries your own list’s camera in the bar, and it opens the cover’s sheet', () => {
+    state.mine = [pictured()];
+    show();
+    expect(screen.queryByTestId('collection-hero-camera')).toBeNull();
+    const sheetOpen = () => (propsWhere((q) => 'onSave' in q && 'choices' in q) as { visible: boolean }).visible;
+    expect(sheetOpen()).toBe(false);
+    fireEvent.click(screen.getByTestId('collection-bar-camera'));
+    expect(sheetOpen()).toBe(true);
+    // The camera's glass is the back control's: 36 round, in a box hung 4.
+    expect(viewStyleOf(screen.getByTestId('collection-bar-camera-glass'))).toMatchObject({ width: 36, height: 36, borderRadius: 18 });
+    expect(viewStyleOf(screen.getByTestId('collection-bar-camera-glass').parentElement!).marginRight).toBe(-4);
+  });
+
+  it('gives a visitor no camera, and nothing in its place', () => {
+    state.mine = [];
+    state.places = [PICTURED, CAFE, MUSEUM];
+    state.cols = [theirs({}, [PICTURED, CAFE, MUSEUM])];
+    show();
+    expect(screen.getByTestId('collection-hero')).toBeTruthy();
+    expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
+    expect(screen.queryByTestId('collection-bar-more')).toBeNull();
+  });
+
+  // The card that holds the ⋯ has gone under the bar by then.
+  it('names the list in the bar once the cover has gone, with the ⋯ at its end', () => {
+    state.mine = [pictured()];
+    show();
+    expect(screen.queryByTestId('collection-bar-title')).toBeNull();
+    scrollTo(900);
+    expect(screen.getByTestId('collection-bar-title').textContent).toBe('Old Quarter eats');
+    expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
+    fireEvent.click(screen.getByTestId('collection-bar-more'));
+    expect(screen.getByText('Edit collection')).toBeTruthy();
+    // And back on the cover, the camera again.
+    scrollTo(0);
+    expect(screen.queryByTestId('collection-bar-more')).toBeNull();
+    expect(screen.getByTestId('collection-bar-camera')).toBeTruthy();
+  });
+
+  // The dock still learns where the list is: the bar's reading of the
+  // scroll is beside the page's own, not in place of it.
+  it('still tells the page’s own scroll', () => {
+    vi.useFakeTimers();
+    state.ducked = true;
+    state.mine = [pictured()];
+    show();
+    act(() => {
+      const p = propsWhere((q) => q.testID === 'collection-intro');
+      (p.onLayout as (e: unknown) => void)({ nativeEvent: { layout: { y: 0, height: 500 } } });
+    });
+    expect(screen.queryByTestId('collection-dock')).toBeNull();
+    scrollTo(900);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(screen.getByTestId('collection-dock')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it('keeps its header, and its card as it was, for a list with no picture', () => {
+    state.mine = [collection()];
+    show();
+    expect(screen.queryByTestId('collection-bar')).toBeNull();
+    expect(screen.queryByTestId('collection-name')).toBeNull();
+    expect(screen.getByText('Old Quarter eats')).toBeTruthy();
+    expect(viewStyleOf(screen.getByTestId('collection-desc').parentElement!).marginTop).toBeUndefined();
+    const list = propsWhere((q) => typeof q.onScroll === 'function' && 'ListHeaderComponent' in q);
+    expect(list.contentContainerStyle).toMatchObject({ paddingTop: 8 });
   });
 });

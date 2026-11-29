@@ -45,7 +45,7 @@ vi.mock('react-native', async (orig) => {
 // the page asked of it, which is what the hero's own logic decides.
 vi.mock('expo-image', () => ({
   Image: ({ testID, style, source }: { testID?: string; style?: unknown; source: { uri: string } }) => (
-    <div data-testid={testID ?? 'image'} data-uri={source.uri} data-hidden={String(StyleSheet.flatten(style as never)?.opacity === 0)} />
+    <div data-testid={testID ?? 'image'} data-uri={source.uri} data-hidden={String(StyleSheet.flatten(style as never)?.opacity === 0)} data-round={String((StyleSheet.flatten(style as never) as { borderBottomLeftRadius?: number } | undefined)?.borderBottomLeftRadius ?? 0)} />
   ),
 }));
 
@@ -329,5 +329,70 @@ describe('CollectionHero on your own list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
     fireEvent.click(screen.getByTestId('cover-save'));
     await waitFor(() => expect(state.saved).toEqual([['night-bar', null]]));
+  });
+});
+
+// Over the page, from edge to edge (owner, 29 Nov 2026): the height the
+// page gives it, the picture's own lower corners, a shade for the clock,
+// and the sheet held by the page, whose bar carries the camera.
+describe('CollectionHero over the page', () => {
+  const Held = ({ owned = true }: { owned?: boolean }) => {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>bar camera</button>
+        <CollectionHero list={mine()} members={[HEIM, SAM]} owned={owned} over={{ height: 255, foot: 30, open, onOpen: setOpen }} />
+      </>
+    );
+  };
+
+  it('is as tall as the page says, with the picture’s lower corners rounded and a shade for the clock', () => {
+    render(<Held />);
+    expect(getComputedStyle(screen.getByTestId('collection-hero')).height).toBe('255px');
+    expect(screen.getByTestId('collection-hero-image').getAttribute('data-round')).toBe('22');
+    expect(getComputedStyle(screen.getByTestId('collection-hero-shade')).height).toBe('38%');
+  });
+
+  it('keeps its 2:1 and square corners in a card, with no shade', () => {
+    render(<CollectionHero list={mine()} members={[HEIM, SAM]} owned />);
+    expect(getComputedStyle(screen.getByTestId('collection-hero')).aspectRatio).toBe('2');
+    expect(screen.getByTestId('collection-hero-image').getAttribute('data-round')).toBe('0');
+    expect(screen.queryByTestId('collection-hero-shade')).toBeNull();
+  });
+
+  it('draws no camera of its own: the page’s bar has it, and opens the sheet the page holds', () => {
+    render(<Held />);
+    expect(screen.queryByTestId('collection-hero-camera')).toBeNull();
+    expect(sheetOpen()).toBe(false);
+    fireEvent.click(screen.getByText('bar camera'));
+    expect(sheetOpen()).toBe(true);
+  });
+
+  it('is still the door itself, and closes the page’s sheet without Save', () => {
+    render(<Held />);
+    open();
+    expect(sheetOpen()).toBe(true);
+    tile('sam');
+    // "Trying it" clear of the card over the foot: 30 and 10.
+    expect(getComputedStyle(screen.getByTestId('collection-hero-trying')).bottom).toBe('40px');
+    fireEvent.click(screen.getByTestId('cover-close'));
+    settleModal();
+    expect(shown()).toBe('https://x/h1.jpg');
+    expect(screen.queryByTestId('collection-hero-trying')).toBeNull();
+    // The page's own: opened again from its bar.
+    fireEvent.click(screen.getByText('bar camera'));
+    expect(screen.getByTestId('cover-save').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('says "Trying it" 17 over the foot in a card', () => {
+    render(<CollectionHero list={mine()} members={[HEIM, SAM]} owned />);
+    open();
+    tile('sam');
+    expect(getComputedStyle(screen.getByTestId('collection-hero-trying')).bottom).toBe('17px');
+  });
+
+  it('is only a picture on somebody else’s list', () => {
+    render(<Held owned={false} />);
+    expect(screen.queryByRole('button', { name: 'Change cover' })).toBeNull();
   });
 });
