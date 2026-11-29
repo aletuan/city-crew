@@ -534,10 +534,10 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
 
   // ── the kinds, as the card's pills ──
   //
-  // The feed's card says "● Cafés | +1"; this page names every one, in
-  // the same pill (owner, 15 Oct 2026). Under the highlights since 29
-  // Nov 2026, their foot; nothing to tap: the words are there.
-  it('names every kind in the card’s pill, leading where the pin leads', () => {
+  // The feed's card says "● Cafés | +1"; this page names every one
+  // (owner, 15 Oct 2026). At the foot of the highlights' card
+  // since 29 Nov 2026; nothing to tap: the words are there.
+  it('names every kind, leading where the pin leads', () => {
     show(place({ categories: ['views', 'cafes'] }));
     const kinds = screen.getByTestId('detail-kinds');
     expect(kinds.textContent).toBe('CafésViews');
@@ -2452,7 +2452,7 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     state.guide = true;
     show(place({ rating: 4.1, rating_count: 604, categories: ['cafes', 'eats'], submitted_by: 'u1' }));
     // The name and the score are on the photograph; the paragraph, then
-    // the kinds as its foot.
+    // the kinds at its card's foot.
     expect(order('detail-name')).toBeLessThan(order('detail-rating'));
     expect(order('detail-rating')).toBeLessThan(order('detail-why'));
     expect(order('detail-why')).toBeLessThan(order('detail-kinds'));
@@ -2547,36 +2547,49 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
     expect(screen.queryByTestId('detail-why')).toBeNull();
   });
 
-  // On the sheet, not in a card (owner, 29 Nov 2026): the page's own
-  // words at the page's margin, where the address and a guest's review
-  // keep their cards. It was a card on the address card's surface from
-  // 14 Oct. Nothing where there is no paragraph.
-  it('stands the highlights on the sheet with no card under them, and nothing without them', () => {
+  // One card for the paragraph, on the surface the address card wears:
+  // two grounds on the screen, the page and the cards. Bare on the sheet
+  // for two hours of 29 Nov 2026; the owner put the card back. No card
+  // where there is no paragraph.
+  it('puts the highlights in a card on the info card’s surface, and no card without them', () => {
     show(place({ desc_en: 'Brunch and counter food under the arches.' }));
-    const block = screen.getByTestId('detail-why-card');
-    expect(block.contains(screen.getByTestId('detail-why'))).toBe(true);
-    const at = getComputedStyle(block);
-    expect(at.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect([at.paddingLeft, at.borderTopWidth]).toEqual(['0px', '0px']);
-    expect(getComputedStyle(screen.getByTestId('detail-info-card')).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    const card = screen.getByTestId('detail-why-card');
+    expect(card.contains(screen.getByTestId('detail-why'))).toBe(true);
+    const fill = getComputedStyle(card).backgroundColor;
+    expect(fill).not.toBe('rgba(0, 0, 0, 0)');
+    expect(fill).toBe(getComputedStyle(screen.getByTestId('detail-info-card')).backgroundColor);
     cleanup();
     show(place({ desc_en: null, desc_vi: null, desc_ja: null }));
     expect(screen.queryByTestId('detail-why-card')).toBeNull();
   });
 
-  // The kinds are the highlights' foot, 14 under them; and for the 440
-  // of 1,606 places with no paragraph they stand alone under the
-  // buttons, the same 14.
-  it('puts the kinds under the highlights, and alone under the buttons where there are none', () => {
+  // The kinds are the card's foot (owner, 29 Nov 2026): under the
+  // paragraph and its credit, each a dot in the kind's colour and its
+  // name, with no pill — a pill in a card is a box in a box. For the 440
+  // of 1,606 places with no paragraph they stand alone under the buttons,
+  // the same dot and word, and no card is drawn to hold them.
+  it('files the kinds at the foot of the highlights’ card as a dot and a word, and alone where there is no card', () => {
     state.checkin = true;
     show(place({ desc_en: 'Brunch and counter food under the arches.', categories: ['cafes', 'eats', 'views'] }));
+    const card = screen.getByTestId('detail-why-card');
     const kinds = screen.getByTestId('detail-kinds');
-    expect(kinds.previousElementSibling).toBe(screen.getByTestId('detail-why-card'));
-    expect(getComputedStyle(kinds).marginTop).toBe('14px');
-    expect(screen.getByTestId('detail-why-card').contains(kinds)).toBe(false);
+    expect(card.lastElementChild).toBe(kinds);
+    expect(kinds.previousElementSibling).toBe(screen.getByTestId('detail-why'));
+    expect(getComputedStyle(card).gap).toBe('12px');
+    for (const k of ['cafes', 'eats', 'views']) {
+      const kind = screen.getByTestId(`detail-kinds-${k}`);
+      const at = getComputedStyle(kind);
+      expect([at.backgroundColor, at.paddingLeft, at.borderTopWidth]).toEqual(['rgba(0, 0, 0, 0)', '0px', '0px']);
+      expect(getComputedStyle(kind.firstElementChild as HTMLElement).backgroundColor).toBe(rgb(CATEGORIES[k].color));
+    }
+    expect(kinds.textContent).toBe('CafésEatsViews');
+    expect(getComputedStyle(kinds).flexWrap).toBe('wrap');
     cleanup();
     show(place({ desc_en: null, desc_vi: null, desc_ja: null, categories: ['cafes'] }));
-    expect(screen.getByTestId('detail-kinds').previousElementSibling).toBe(screen.getByTestId('detail-head'));
+    const alone = screen.getByTestId('detail-kinds');
+    expect(alone.previousElementSibling).toBe(screen.getByTestId('detail-head'));
+    expect(getComputedStyle(alone).marginTop).toBe('16px');
+    expect(getComputedStyle(screen.getByTestId('detail-kinds-cafes')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   });
 
   it.each([
@@ -2642,12 +2655,12 @@ describe('PlaceDetailScreen — what is this place, said without interruption', 
   // could only have been invented, so the line names the platform and the
   // tap goes to the place's own Maps page.
   // One step between the cards of the page (27 Nov 2026): `cardGap`
-  // above the guide's panel, the reviews and the facts. The highlights
-  // are no card since 29 Nov: 22 under the buttons, the sheet's step.
-  it('stands every card on the page the same gap from the one above, and the highlights the sheet’s step', async () => {
+  // above the highlights, the guide's panel, the reviews and the facts.
+  it('stands every card on the page the same gap from the one above', async () => {
     show(place({ ...blurb }));
-    expect(getComputedStyle(screen.getByTestId('detail-info-card')).marginTop).toBe(`${space.cardGap}px`);
-    expect(getComputedStyle(screen.getByTestId('detail-why-card')).marginTop).toBe('22px');
+    for (const id of ['detail-why-card', 'detail-info-card']) {
+      expect(getComputedStyle(screen.getByTestId(id)).marginTop).toBe(`${space.cardGap}px`);
+    }
   });
 
   it('credits Google by platform alone and opens the Maps page', () => {
