@@ -154,7 +154,7 @@ export function scrimOver(coverH: number, barFoot: number, headTop: number | nul
   return { top, at };
 }
 
-export function CoverBar({ bar, onBack, backTestID, tools, title: named, ids = 'person', ownGlass = false }: {
+export function CoverBar({ bar, onBack, backTestID, tools, title: named, ids = 'person', ownGlass = false, under }: {
   bar: ReturnType<typeof usePastCover>;
   /** Somebody else's page, opened from somewhere: the way back. */
   onBack?: () => void;
@@ -168,6 +168,11 @@ export function CoverBar({ bar, onBack, backTestID, tools, title: named, ids = '
   ids?: string;
   /** The tools bring their own glass: no pill is drawn behind them. */
   ownGlass?: boolean;
+  /** A row under the bar's own, on its ground: a place's actions once
+   *  they have scrolled away from the page (`placeDetail/Actions`). The
+   *  bar is as tall as what it holds, so its ground and its hairline
+   *  take the row in. */
+  under?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
@@ -196,6 +201,7 @@ export function CoverBar({ bar, onBack, backTestID, tools, title: named, ids = '
             {withTools ? tools : null}
           </View>
         </View>
+        {under}
       </BarInk.Provider>
     </View>
   );

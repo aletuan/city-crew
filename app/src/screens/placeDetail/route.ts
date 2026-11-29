@@ -1,7 +1,8 @@
 // The way to a place from wherever the reader is.
 //
 // What "Directions" opens on this page, in each of the places it is
-// offered: beside Check in at the head, in the dock, on the map. A route,
+// offered: in the pill of actions, on the page and in the bar, and on
+// the map. A route,
 // not the place's pin, and driving — `InfoCard` has why, from the day the
 // owner tapped it on the pavement (12 Oct 2026). Null for a place with
 // nowhere to route to.

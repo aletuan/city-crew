@@ -36,7 +36,8 @@
 // "City Crew pick" for a featured place. On the right the count, which
 // leads with the mark for opening: it and the photograph both open the
 // photographs to the whole screen (`PhotoViewer`) — see `PageCount`.
-// The bookmark is the bar's, at the top right (`PlaceBar`).
+// Nothing at the top right: the bookmark stood there, as on a card, until
+// Save became a part of the pill under the photograph (`Actions`).
 //
 // The name was on the sheet under the photograph, and the score a pill
 // on it as on the place's card, for a morning (29 Nov 2026). On the

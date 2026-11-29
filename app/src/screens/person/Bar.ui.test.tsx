@@ -64,6 +64,19 @@ describe('CoverBar', () => {
     expect(screen.queryByTestId('person-bar')).toBeNull();
   });
 
+  // A row of the page's own under the bar's: inside the bar, after its
+  // row, so the bar's ground and hairline take it in. Nothing there
+  // without one.
+  it('holds a row given to it under its own, inside the bar', () => {
+    const none = { ...bar(true), person: null };
+    const { rerender } = render(<CoverBar bar={none} ids="detail" title="Cộng" tools={null} under={<Text testID="under">row</Text>} />);
+    const whole = screen.getByTestId('detail-bar');
+    expect(whole.lastElementChild).toBe(screen.getByTestId('under'));
+    expect(screen.getByTestId('detail-bar-ground').parentElement).toBe(whole);
+    rerender(<CoverBar bar={none} ids="detail" title="Cộng" tools={null} />);
+    expect(screen.queryByTestId('under')).toBeNull();
+  });
+
   // A person's name in the bar is not a second heading: the head has it.
   it('leaves a person’s name in the bar as words, not a heading', () => {
     render(<CoverBar bar={bar(true)} tools={null} />);
