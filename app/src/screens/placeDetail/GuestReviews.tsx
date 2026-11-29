@@ -78,10 +78,22 @@ import { useI18n } from '../../lib/i18n';
 import { colors, font, space } from '../../theme';
 import { s as page } from './styles';
 
-/** A photo's tile: three across the card's text column on the narrowest
- *  phone (320pt less the screen's and the card's padding is ~256, and
- *  three of 76 with two 10pt gaps is 248), and a thumb's 44 with room. */
-const TILE = 76;
+/** Tiles across a review's row: a check-in holds at most three photos
+ *  (`docs/checkin-photos-plan.md`), so three slots is every case. */
+const ACROSS = 3;
+// A tile is one third of the card's text column, whatever the phone,
+// and a review with one or two photos keeps that same tile beside
+// empty slots. It was a fixed 76, sized for a 320pt phone (three of 76
+// and two 10pt gaps is 248 of ~256): on a 393pt phone the column is
+// ~325, so 77pt stood empty at the right of every row (owner's
+// screenshot, 29 Nov 2026). A third of 325 less the gaps is ~102.
+//   - one photo filling the row: a 325pt square per review, and the
+//     card of two reviews would not fit a screen;
+//   - reviews as cards scrolling sideways: the note would have to be
+//     cut and the third review hidden behind a swipe, and a narrower
+//     card makes the photos smaller, not larger.
+// Slots that share the row (`flex: 1`) rather than a measured width: no
+// first frame at a guessed size, and nothing to re-measure on rotation.
 
 export function GuestReviews({ slug, onPerson }: {
   slug: string;
@@ -187,6 +199,7 @@ export function GuestReviews({ slug, onPerson }: {
                 return (
                   <PressableScale
                     key={ph.id}
+                    style={s.slot}
                     onPress={uri ? () => setViewing({ v, at }) : undefined}
                     disabled={!uri}
                     accessibilityRole="imagebutton"
@@ -199,6 +212,9 @@ export function GuestReviews({ slug, onPerson }: {
                   </PressableScale>
                 );
               })}
+              {Array.from({ length: Math.max(0, ACROSS - v.photos.length) }, (_, at) => (
+                <View key={`empty-${at}`} style={s.slot} testID="guest-review-slot" />
+              ))}
             </View>
             ) : null}
           </View>
@@ -264,7 +280,8 @@ const s = StyleSheet.create({
   // The check-in sheet's gap between the same photos (`TILE_GAP`, 10;
   // it was 8 here): one set of pictures, one spacing, wherever shown.
   photos: { flexDirection: 'row', gap: TILE_GAP },
-  tile: { width: TILE, height: TILE, borderRadius: 10 },
+  slot: { flex: 1 },
+  tile: { width: '100%', aspectRatio: 1, borderRadius: 10 },
   // The accent's tint, as a card with no photograph wears (`ActivityCard`).
   tint: { backgroundColor: colors.accentSoft },
 });
