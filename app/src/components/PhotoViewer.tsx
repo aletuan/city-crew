@@ -86,7 +86,7 @@ export type ViewerPhoto = Pick<GalleryPhoto, 'id' | 'photo_uri'> & {
   credit?: string | null;
 };
 
-export default function PhotoViewer({ photos, index, onIndex, onClose, title, action, foot, setKey, countPending = false }: {
+export default function PhotoViewer({ photos, index, onIndex, onClose, title, foot, setKey, countPending = false }: {
   photos: ViewerPhoto[];
   /** The photograph shown, by its place in `photos`. */
   index: number;
@@ -98,9 +98,6 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
    * here has only this to say which place they are looking at.
    */
   title?: string;
-  /** One control at the bar's right end, opposite the ×: the caller's,
-   *  drawn and wired by it. Without one the × is balanced by a blank. */
-  action?: React.ReactNode;
   /** A row of the caller's own at the foot, over the photograph: it
    *  comes and goes with the bar at a tap, and the credit stands on it. */
   foot?: React.ReactNode;
@@ -239,9 +236,8 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, ac
                   does not drop a line and come back. */}
               <Text style={title ? s.countUnder : s.count} testID="photo-viewer-count">{countPending ? ' ' : count}</Text>
             </View>
-            {/* The ×'s width on the other side, so the count is centred;
-                or the caller's one control, which sets its own. */}
-            {action ? <View style={s.action}>{action}</View> : <View style={s.balance} testID="photo-viewer-balance" />}
+            {/* The ×'s width on the other side, so the middle is centred. */}
+            <View style={s.balance} testID="photo-viewer-balance" />
           </View>
 
           {p.score?.aesthetic != null && (
@@ -286,13 +282,11 @@ const s = StyleSheet.create({
   // wears the card's, 44 to the thumb with `PHOTO_SLOP`.
   round: photoDisc,
   balance: { width: PHOTO_DISC },
-  // Between the × and what is opposite it: the count, and over it the
-  // title when there is one. It gives way; the two ends do not.
+  // Between the × and its balance: the count, and over it the title
+  // when there is one. It gives way; the two ends do not.
   middle: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
   title: { color: onPhoto.text, fontSize: 16, fontWeight: font.semibold },
   countUnder: { color: onPhoto.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'], marginTop: 1 },
-  // At least the ×'s width, so a narrow control still centres the middle.
-  action: { minWidth: PHOTO_DISC, alignItems: 'flex-end' },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.page },
   count: { color: onPhoto.text, fontSize: 16, fontWeight: font.semibold, fontVariant: ['tabular-nums'] },
   credit: { position: 'absolute', left: space.page, color: onPhoto.textSecondary, fontSize: 11 },

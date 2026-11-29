@@ -16,7 +16,7 @@
 // behaviour under test.
 
 import React from 'react';
-import { Alert, Animated, Linking, Platform, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Alert, Animated, Linking, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within } from '../uitest/render';
 import { pinImage } from '../components/mapPins';
@@ -2705,98 +2705,24 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
   });
 });
 
-// ── Check in, from over the photographs ──
+// ── no Check in over the photographs ──
 //
-// The one control there, opposite the ×: the page's own button, lent.
-// Glass, not the accent and not green — green on this page is a visit
-// made. The photographs are put away first, because what the press
-// opens is a sheet of the page's, and iOS shows no second sheet while a
-// first is on its way down.
-describe('PlaceDetailScreen — check in from the photographs', () => {
-  const shots = [photo('a.jpg', { is_cover: true })];
-  const open = () => fireEvent.click(screen.getByTestId('detail-zoom'));
-  const modal = () => propsWhere((p) => 'onRequestClose' in p && 'visible' in p) as unknown as { visible: boolean; onDismiss: () => void };
-  const platform = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
-  const was = Platform.OS;
-  afterEach(() => platform(was));
-
-  it('is there while the switch is on, on glass, by its own name', () => {
+// There was one for an afternoon, opposite the × (owner, 29 Nov 2026):
+// looking through photographs is before going, Check in is at the place,
+// from the page. The bar is the ×, the name and the count.
+describe('PlaceDetailScreen — the photographs’ bar', () => {
+  it('holds the × and the place’s name, and no Check in, switch or no switch', () => {
     state.checkin = true;
     state.uid = 'u1';
-    show(place({ place_photos: shots }));
-    open();
-    const btn = screen.getByTestId('viewer-checkin');
-    expect([btn.getAttribute('role'), btn.getAttribute('aria-label'), btn.textContent]).toEqual(['button', 'Check in', 'Check in']);
-    const face = getComputedStyle(btn.firstElementChild!);
-    expect([face.height, face.backgroundColor]).toEqual(['32px', 'rgba(255, 255, 255, 0.16)']);
-    expect(btn.querySelector('[data-icon="checkmark-circle-outline"]')!.getAttribute('data-color')).toBe(onPhoto.text);
-    const slop = propsWhere((p) => p.testID === 'viewer-checkin').hitSlop as unknown as { top: number; bottom: number };
-    expect(32 + slop.top + slop.bottom).toBe(44);
-    // Opposite the ×, in the bar.
-    expect(screen.getByTestId('photo-viewer-close').parentElement!.lastElementChild!.contains(btn)).toBe(true);
-  });
-
-  it('is not there while the switch is off', () => {
-    show(place({ place_photos: shots }));
-    open();
+    show(place({ place_photos: [photo('a.jpg', { is_cover: true })] }));
+    fireEvent.click(screen.getByTestId('detail-zoom'));
+    const bar = screen.getByTestId('photo-viewer-bar');
+    expect(within(bar).getAllByRole('button')).toEqual([screen.getByTestId('photo-viewer-close')]);
     expect(screen.queryByTestId('viewer-checkin')).toBeNull();
-    expect(screen.getByTestId('photo-viewer-balance')).toBeTruthy();
-  });
-
-  it('puts the photographs away and checks in once they have gone, on iOS', async () => {
-    platform('ios');
-    state.checkin = true;
-    state.uid = 'u1';
-    show(place({ place_photos: shots }));
-    open();
-    fireEvent.click(screen.getByTestId('viewer-checkin'));
-    expect(modal().visible).toBe(false);
-    // Not yet: the sheet the press opens would not be shown.
-    expect(spies.addCheckin).not.toHaveBeenCalled();
-    act(() => modal().onDismiss());
-    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledWith({ ownerId: 'u1', placeSlug: 'cong-caphe', cityId: 'hanoi' }));
-    // Once: a later closing of the photographs checks nobody in.
-    act(() => modal().onDismiss());
-    expect(spies.addCheckin).toHaveBeenCalledTimes(1);
-  });
-
-  // `onDismiss` is iOS's alone; elsewhere the press is made at once.
-  it('checks in at once where no dismissal is reported', async () => {
-    platform('android');
-    state.checkin = true;
-    state.uid = 'u1';
-    show(place({ place_photos: shots }));
-    open();
-    fireEvent.click(screen.getByTestId('viewer-checkin'));
-    expect(modal().visible).toBe(false);
-    await waitFor(() => expect(spies.addCheckin).toHaveBeenCalledTimes(1));
-  });
-
-  // Closed by its ×, the photographs check nobody in.
-  it('checks nobody in when the photographs are simply closed', () => {
-    platform('ios');
-    state.checkin = true;
-    state.uid = 'u1';
-    show(place({ place_photos: shots }));
-    open();
-    fireEvent.click(screen.getByTestId('photo-viewer-close'));
-    act(() => modal().onDismiss());
-    expect(spies.addCheckin).not.toHaveBeenCalled();
-  });
-
-  it('says a visit made today, and opens the page’s options for it', async () => {
-    platform('android');
-    state.checkin = true;
-    state.uid = 'u1';
-    state.checkins = [{ id: 'k1', place_slug: 'cong-caphe', city_id: 'hanoi', at: new Date(WED_10AM).toISOString() }];
-    show(place({ place_photos: shots }));
-    open();
-    const worn = screen.getByTestId('viewer-checked-in');
-    expect([worn.textContent, worn.getAttribute('aria-label')]).toEqual(['Visited', 'Visited — options']);
-    expect(worn.querySelector('[data-icon="checkmark-circle"]')).toBeTruthy();
-    fireEvent.click(worn);
-    expect(await screen.findByTestId('checkin-head')).toBeTruthy();
-    expect(spies.addCheckin).not.toHaveBeenCalled();
+    expect(bar.textContent).not.toContain('Check in');
+    expect(screen.getByTestId('photo-viewer-title').textContent).toBe('Cộng Cà Phê');
+    // The page's own is where it was.
+    expect(screen.getByTestId('detail-checkin')).toBeTruthy();
   });
 });
 

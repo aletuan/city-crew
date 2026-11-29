@@ -199,12 +199,11 @@ describe('PhotoViewer', () => {
     expect(viewer.textContent).not.toMatch(/cover|Hide|Delete/);
   });
 
-  // ── a caller's own: a title, one control, a row at the foot ──
+  // ── a caller's own: a title, and a row at the foot ──
   //
-  // A place's page (29 Nov 2026): whose photographs these are, a Check in
-  // opposite the ×, and the strip of the list's other places.
-  describe('with a caller’s title, control and foot', () => {
-    const Action = () => <Text testID="act">act</Text>;
+  // A place's page (29 Nov 2026): whose photographs these are, and the
+  // strip of the list's other places.
+  describe('with a caller’s title and foot', () => {
     const Foot = () => <Text testID="strip">strip</Text>;
 
     it('says whose photographs they are over the count, as the heading', () => {
@@ -216,6 +215,9 @@ describe('PhotoViewer', () => {
       expect(count.textContent).toBe('2/3');
       expect(title.parentElement).toBe(count.parentElement);
       expect(title.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Centred: the ×'s width is kept on the other side, and nothing else.
+      expect(styleOf('photo-viewer-balance')).toEqual({ width: 36 });
+      expect(screen.getByTestId('photo-viewer-close').parentElement!.querySelectorAll('[role="button"]')).toHaveLength(1);
       // The count steps down under a title: 12 where it is 16 alone.
       expect(styleOf('photo-viewer-count').fontSize).toBe(12);
     });
@@ -270,22 +272,15 @@ describe('PhotoViewer', () => {
       expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
     });
 
-    it('puts the caller’s control opposite the ×, in the bar', () => {
-      render(<PhotoViewer photos={gallery(2)} index={0} onIndex={() => {}} onClose={() => {}} action={<Action />} />);
-      const bar = screen.getByTestId('photo-viewer-close').parentElement!;
-      expect(bar.contains(screen.getByTestId('act'))).toBe(true);
-      expect(bar.lastElementChild!.contains(screen.getByTestId('act'))).toBe(true);
-    });
-
     it('lays the caller’s row at the foot, and takes it away with the bar at a tap', () => {
       const photos = gallery(2);
-      render(<PhotoViewer photos={photos} index={0} onIndex={() => {}} onClose={() => {}} action={<Action />} foot={<Foot />} />);
+      render(<PhotoViewer photos={photos} index={0} onIndex={() => {}} onClose={() => {}} foot={<Foot />} />);
       const foot = screen.getByTestId('photo-viewer-foot');
       expect(foot.contains(screen.getByTestId('strip'))).toBe(true);
       expect([getComputedStyle(foot).position, getComputedStyle(foot).bottom]).toEqual(['absolute', '0px']);
       fireEvent.click(screen.getByTestId(`photo-viewer-page-${photos[0].id}`));
       expect(screen.queryByTestId('photo-viewer-foot')).toBeNull();
-      expect(screen.queryByTestId('act')).toBeNull();
+      expect(screen.queryByTestId('photo-viewer-close')).toBeNull();
       fireEvent.click(screen.getByTestId(`photo-viewer-page-${photos[0].id}`));
       expect(screen.getByTestId('strip')).toBeTruthy();
     });

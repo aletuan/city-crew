@@ -203,7 +203,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
           place={place} name={fullName} title={name.title} width={width} height={heroH}
           page={photoIndex} onPage={setPhotoIndex} scrollKey={pageKey}
           viewing={viewing} onViewing={setViewing}
-          trail={trail} onGo={toPlace} checkin={checkin} photosPending={photosPending}
+          trail={trail} onGo={toPlace} photosPending={photosPending}
         />
 
         <View style={s.body} key={place.slug}>
