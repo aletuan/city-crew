@@ -116,13 +116,7 @@ export type RootStackParamList = {
    * the params because a list can hold places the catalog in hand does
    * not — another city's.
    */
-  /**
-   * `viewing`: the page opens with its photographs on the whole screen,
-   * at the first. Set when a reader goes from one of a list's places to
-   * another from inside that view (`placeDetail/Trail`): the page under
-   * it changes, and they are still looking at photographs.
-   */
-  PlaceDetail: { slug: string; trail?: PlaceTrail; viewing?: boolean };
+  PlaceDetail: { slug: string; trail?: PlaceTrail };
   /** The place's photographs, for the guide who brought the place in.
    *  Keyed by slug like the detail it opens from, and registered in every
    *  stack that has `PlaceDetail`: the door is on that screen, and a

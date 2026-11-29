@@ -26,15 +26,15 @@
 //
 // ── going ──
 //
-// A press replaces the page under the photographs with that place's
-// (`replace`, with `viewing`), so the photographs stay up, and closing
-// them lands on the place they are of — not on the one the reader
-// started from four places ago. The way back is still the list. The
-// place in hand is the light chip, and the strip opens on it with a
-// piece of the one before showing; it does not press.
+// A press makes the page under the photographs that place's, on the
+// route it already has (`PlaceDetailScreen`'s `toPlace`), so the
+// photographs stay up and closing them lands on the place they are of —
+// not on the one the reader started from four places ago. The way back
+// is still the list. The place in hand is the light chip, and the strip
+// opens on it with a piece of the one before showing; it does not press.
 //
-// Not seen on a phone: above all what one place's photographs giving way
-// to the next's looks like — the screen under them is replaced.
+// Seen on the owner's phone in its first cut, which replaced the screen
+// and showed the old page between two places; not seen since.
 
 import React, { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';

@@ -33,7 +33,7 @@
 // why they are in discs.
 
 import { useTourAnchor } from '../components/SignupTour';
-import { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -81,13 +81,30 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   const stuck = useStuckActions({ heroH, barScroll: bar.onScroll, scroll: bar.scroll });
   const [checkin, setCheckin] = useState<CheckinControl | null>(null);
   // The photograph the whole screen shows — `PlaceHero`'s `viewing`.
-  // Open from the start for a place come to from another's photographs.
-  const [viewing, setViewing] = useState<number | null>(route.params.viewing ? 0 : null);
+  const [viewing, setViewing] = useState<number | null>(null);
   // The list the place was opened from, and the way to another of its
-  // places from over the photographs: in place, so the way back is still
-  // the list, and with the photographs still up (`Trail`).
+  // places from over the photographs (`Trail`).
+  //
+  // This screen becomes that place's: its slug is set on the route it
+  // already has, and the photographs go to the new place's first. Nothing
+  // is pushed or replaced, so the photographs never come down — the
+  // first cut replaced the screen, and on the owner's phone the old
+  // place's page showed for half a second between two places'
+  // photographs (recording, 29 Nov 2026: five frames of ten a second).
+  // The way back is still the list, and closing the photographs lands
+  // on the place they are of.
   const { trail } = route.params;
-  const toPlace = (slug: string) => navigation.replace('PlaceDetail', { slug, trail, viewing: true });
+  const toPlace = (slug: string) => {
+    navigation.setParams({ slug });
+    setViewing(0);
+  };
+  // The page under the photographs starts at its top for the new place,
+  // unseen. Its body is keyed on the place below, so nothing a reader
+  // did to one place's page — an address opened, a review's heart — is
+  // found on the next's.
+  const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const shownSlug = route.params.slug;
+  useEffect(() => { pageRef.current?.scrollTo({ y: 0, animated: false }); }, [shownSlug]);
   const { place, loading } = usePlaceLookup(route.params.slug);
   const saveAnchor = useTourAnchor('save', () => { if (place) save(place); }, () => navigation.isFocused());
   const { photoIndex, setPhotoIndex, pageKey, coverUri } = usePhotoPage(place);
@@ -163,6 +180,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         ) : null}
       />
       <ScrollView
+        ref={pageRef}
         testID={`detail-place-${place.slug}`}
         contentContainerStyle={{ paddingBottom: tabClearance }}
         showsVerticalScrollIndicator={false}
@@ -188,7 +206,7 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
           trail={trail} onGo={toPlace} checkin={checkin}
         />
 
-        <View style={s.body}>
+        <View style={s.body} key={place.slug}>
           {/* The sheet opens on what there is to do: Check in,
               Directions and Save, one pill (`ScoreRow`). The name and the score are on the
               photograph (`PlaceHero`), the kinds under the highlights.
