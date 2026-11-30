@@ -76,6 +76,7 @@ export function useFormSave({
           // The row remembers its original, so the curator hears about
           // the copy the way they hear about a like (7 Oct 2026).
           copiedFrom: copyFrom.sourceId,
+          coverPhotoId: copyFrom.coverPhotoId,
         });
         successHaptic();
         mine.reload();

@@ -4509,6 +4509,23 @@ describe('the copy button', () => {
     });
   });
 
+  // The picture on the page is the picture on the copy (owner, 30 Nov
+  // 2026) — while it is of a place the list still holds.
+  it('sends the curator’s chosen cover with the copy, and not one whose place has left the list', async () => {
+    const cover = (slug: string) => ({ id: 'ph-9', photo_uri: 'https://covers/9.jpg', place: { slug } }) as Collection['cover'];
+    state.cols = [theirs({ cover: cover('cafe') })];
+    let { raw } = show();
+    await act(async () => {});
+    fireEvent.click(copyBtn()!);
+    expect(raw.navigate).toHaveBeenCalledWith('CollectionForm', { copyFrom: expect.objectContaining({ coverPhotoId: 'ph-9' }) });
+    cleanup();
+    state.cols = [theirs({ cover: cover('gone') })];
+    ({ raw } = show());
+    await act(async () => {});
+    fireEvent.click(copyBtn()!);
+    expect(raw.navigate).toHaveBeenCalledWith('CollectionForm', { copyFrom: expect.not.objectContaining({ coverPhotoId: 'ph-9' }) });
+  });
+
   it('opens the copy the reader already has, ticked, and makes no second', async () => {
     copyRows.rows = [{ slug: 'old-quarter', copies: 11 }];
     state.mine = [collection({ id: 'mine-1', slug: 'my-old-quarter', copied_from: 'c1' })];

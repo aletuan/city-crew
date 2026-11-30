@@ -910,6 +910,13 @@ describe('saving a copy of somebody else’s list', () => {
     expect(screen.queryByText('Who can see your list?')).toBeNull();
   });
 
+  it('hands the original’s chosen cover on with the copy', async () => {
+    catalog.data = [HEIM, SAM];
+    render(<CollectionFormScreen navigation={nav()} route={routeWith({ copyFrom: { ...SOURCE, coverPhotoId: 'ph-9' } })} />);
+    save();
+    await waitFor(() => expect(copyCollection).toHaveBeenCalledWith(expect.objectContaining({ copiedFrom: 'c-src', coverPhotoId: 'ph-9' })));
+  });
+
   // Edited and saved, the copy leaves without a discard question: the
   // changes went with it.
   it('leaves without asking once the copy is saved', async () => {

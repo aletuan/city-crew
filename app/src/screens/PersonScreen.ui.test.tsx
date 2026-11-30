@@ -2619,6 +2619,21 @@ describe('copying from a card', () => {
     });
   });
 
+  // The cover its owner chose goes with the copy, while it is still of a
+  // place in the list (`chosenCoverOf`); one that has left it does not.
+  it('sends the chosen cover with the copy, and not one whose place has left the list', async () => {
+    const cover = (slug: string) => ({ id: 'ph-9', photo_uri: 'https://covers/9.jpg', place: { slug } }) as Collection['cover'];
+    state.shelf = [list('pho', { collection_places: SLUGS as Collection['collection_places'], cover: cover('second') })];
+    let navigation = await show();
+    fireEvent.click(copyOn()!);
+    expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', { copyFrom: expect.objectContaining({ coverPhotoId: 'ph-9' }) });
+    cleanup();
+    state.shelf = [list('pho', { collection_places: SLUGS as Collection['collection_places'], cover: cover('gone') })];
+    navigation = await show();
+    fireEvent.click(copyOn()!);
+    expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', { copyFrom: expect.not.objectContaining({ coverPhotoId: 'ph-9' }) });
+  });
+
   it('keeps the figure grey once the copy is yours: only the glyph says so', async () => {
     state.shelf = [list('pho')];
     state.mine = [list('my-pho', { owner_id: 'me-id', copied_from: 'pho' })];

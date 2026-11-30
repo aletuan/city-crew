@@ -376,6 +376,8 @@ export async function createCollection(input: {
    *  2026; `20261120120000_lists_born_public.sql`). Private unless asked:
    *  a copy, and any caller that does not say, is made as before. */
   isPublic?: boolean;
+  /** The cover a copy arrives wearing — see `copyCollection`. */
+  coverPhotoId?: string | null;
 }): Promise<string> {
   const title = input.title.trim();
   const desc = input.desc?.trim() || null;
@@ -400,6 +402,7 @@ export async function createCollection(input: {
       desc_en: desc, desc_vi: desc, desc_ja: desc,
       is_public: input.isPublic === true,
       copied_from: input.copiedFrom ?? null,
+      cover_photo_id: input.coverPhotoId ?? null,
       // `kinds_hidden` and `kinds_added` are left to their defaults, both
       // empty: this app no longer reads either — see `lib/collectionKinds`.
     });
@@ -583,8 +586,24 @@ export async function copyCollection(input: {
   placeSlugs: readonly string[];
   /** The original's id — see `createCollection`. */
   copiedFrom?: string | null;
+  /**
+   * The cover the original's owner chose, when they chose one. A copy
+   * went out without it until 30 Nov 2026 and wore its first place's
+   * photograph instead: the reader pressed copy on one picture and was
+   * handed another (owner, of a copy of "Arabica Đà Lạt" that opened on a
+   * different café). The cover is the curator's edit as the name and the
+   * words are, and those were always carried.
+   *
+   * On the row from its first write, not set after the members: a second
+   * update is a second thing to fail, and nothing in the database asks a
+   * cover to be of a member — `chosenCoverOf` reads it as no cover while
+   * its place is not in the list, which is also the answer for a place
+   * skipped below. The copy's owner changes it as they would their own.
+   */
+  coverPhotoId?: string | null;
 }): Promise<string> {
   const slug = await createCollection({
+    coverPhotoId: input.coverPhotoId,
     ownerId: input.ownerId,
     cityId: input.cityId,
     title: input.title,

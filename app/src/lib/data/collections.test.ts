@@ -48,6 +48,8 @@ describe('createCollection', () => {
       is_public: false,
       // Made from scratch: no list it was copied from.
       copied_from: null,
+      // And no cover chosen: it wears its first place.
+      cover_photo_id: null,
       // Nothing about its chips: they are worked out from its places, and
       // the two columns that once held an owner's word on them are left
       // to their defaults (16 Nov 2026) — see `lib/collectionKinds`.
@@ -784,6 +786,15 @@ describe('copyCollection', () => {
     ownerId: 'u1', cityId: 'hanoi', title: 'Borrowed', placeSlugs: ['a', 'b'],
   };
 
+  // The picture the reader pressed copy on (owner, 30 Nov 2026): on the
+  // row from its first write, so there is no second one to fail.
+  it('carries the cover the original’s owner chose, in the one write that makes the list', async () => {
+    fake().replies({ error: null }, { data: { id: 'c-1' } }, { data: [{ id: 'p-a', slug: 'a' }, { id: 'p-b', slug: 'b' }] }, { error: null });
+    await copyCollection({ ...input, copiedFrom: 'c-src', coverPhotoId: 'ph-9' });
+    expect((fake().log[0].payload as { cover_photo_id: string | null }).cover_photo_id).toBe('ph-9');
+    expect(fake().log.filter((c) => c.table === 'collections' && c.op === 'update')).toEqual([]);
+  });
+
   it('makes the list, then fills it in the order it was given', async () => {
     fake().replies(
       { error: null },                                                 // createCollection
@@ -797,6 +808,8 @@ describe('copyCollection', () => {
     // lets `copies_of_mine` tell the curator (7 Oct 2026).
     expect(fake().log[0]).toMatchObject({ table: 'collections', op: 'insert' });
     expect((fake().log[0].payload as { copied_from: string | null }).copied_from).toBe('c-src');
+    // No cover named, none written: the copy wears its first place.
+    expect((fake().log[0].payload as { cover_photo_id: string | null }).cover_photo_id).toBeNull();
     // Nothing of the original's chips rides along: a copy's are worked
     // out from the places it took, as every list's are.
     expect(fake().log[0].payload).not.toHaveProperty('kinds_hidden');
