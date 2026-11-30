@@ -130,7 +130,8 @@ export const s = StyleSheet.create({
   // its edges, the radius half the height for a true capsule. `minWidth`
   // 32 is two digits of 13pt semibold plus the padding — so "6", "30"
   // and "99" are one width, and the pills down a card line up.
-  section: { color: colors.text, ...type.section, marginTop: 10 },
+  // `type.group`, not `type.section`: see there.
+  section: { color: colors.text, ...type.group, marginTop: 10 },
 
   // 2, not the 5 the column around it uses: a name and the handle under
   // it are one identity read top to bottom, and at the column's gap they
@@ -168,11 +169,13 @@ export const s = StyleSheet.create({
   },
   stat: { alignItems: 'center', gap: 2, paddingVertical: 6 },
   // 18, down from 22 (owner, 16 Nov 2026). At 22 bold a number stood the
-  // size of the section headings under it (`type.section`, 22) and
+  // size of the section headings under it (22 then; 18 since 1 Dec) and
   // heavier than the reader's own name beside the picture (19) — fine
   // for three of them, and with four in the row since that day the
   // numbers were the loudest thing on the page. 18 keeps the order the
   // page means: headings, then the figures, then their 13pt labels.
+  // The headings are 18 semibold now and the figures 18 bold: level, the
+  // figures a weight over, which the owner saw drawn before choosing it.
   statN: { color: colors.text, fontSize: 18, fontWeight: font.bold, fontVariant: ['tabular-nums'] },
   statLabel: { color: colors.textTertiary, fontSize: 13, fontWeight: font.medium },
   statDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.borderGlassSoft },

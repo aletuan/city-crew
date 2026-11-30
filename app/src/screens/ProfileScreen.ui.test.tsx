@@ -523,6 +523,11 @@ describe('account identity', () => {
     state.profile = { full_name: 'Le Minh', handle: 'leminh' };
     draw();
     expect(textStyleOf(screen.getByText('Le Minh'))).toMatchObject({ fontSize: 20, lineHeight: 25 });
+    // And no heading on the page stands over that name, or over the
+    // page's own title, both 20 (owner, 1 Dec 2026): they were 22.
+    for (const head of ['About me', 'Interests', 'Check-ins', 'Friends', 'Preferences', 'App']) {
+      expect(textStyleOf(screen.getByText(head))?.fontSize, head).toBe(18);
+    }
   });
 
   it('falls back to the local part of the email when there is no name, and draws no empty handle', () => {
@@ -864,14 +869,15 @@ describe('the four doors', () => {
   // the two collection counts, with a fresh `at` that scrolls it to the top.
   // 22 was the section headings' size, and four of them in a row were
   // the loudest thing on the page (owner, 16 Nov 2026).
-  it('sets the numbers under the headings’ size and over their labels’', () => {
+  // The headings came down to 18 on 1 Dec 2026, so the numbers stand
+  // level with them, a weight over, and no longer a size under.
+  it('sets the numbers no larger than the headings and over their labels', () => {
     state.mine = [{ members: [p('a')] }];
     draw();
     const tile = screen.getByRole('button', { name: '1 Collections' });
     const [n, label] = [...tile.querySelectorAll('[dir]')].map((e) => Number(textStyleOf(e as HTMLElement)?.fontSize));
     expect(n).toBe(18);
-    // Under the 22 a section is headed at (`s.section`).
-    expect(n).toBeLessThan(Number(StyleSheet.flatten(s.section)?.fontSize));
+    expect(n).toBeLessThanOrEqual(Number(StyleSheet.flatten(s.section)?.fontSize));
     expect(n).toBeGreaterThan(label);
   });
 

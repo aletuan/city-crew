@@ -361,7 +361,7 @@ const NO_ACTS: MyActs = { likes: [], copies: [], lists: [] };
 
 const s = StyleSheet.create({
   // The Profile stack's section heading (`profile/styles`' `section`).
-  head: { color: colors.text, ...type.section, marginTop: 10 },
+  head: { color: colors.text, ...type.group, marginTop: 10 },
   // The rows' own lane, as every Profile card gives its rows: without it the
   // chevron sat on the card's edge and the glyph's slot began there.
   tryCard: { paddingHorizontal: space.cardPadding },

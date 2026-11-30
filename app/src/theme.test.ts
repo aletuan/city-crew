@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { LOOK_DEFS, type Pinned } from './lib/look';
-import { colors, coverScrim, LOOKS, mosaicScrim, PALETTES, switchOnOf, type Palette } from './theme';
+import { colors, coverScrim, LOOKS, mosaicScrim, PALETTES, switchOnOf, type, type Palette } from './theme';
 
 /** `rgba(r,g,b,a)` → the three channels and the alpha. */
 function rgba(value: unknown): { rgb: [number, number, number]; alpha: number } {
@@ -330,5 +330,19 @@ describe('switchOn', () => {
     expect(switchOnOf(PALETTES.slate)).not.toBe(PALETTES.slate.accentFaint);
     expect(colors.switchOn).toBe(PALETTES.charcoal.accentFaint);
     expect(NAMED.filter(([, p]) => p.switchOn).map(([n]) => n).sort()).toEqual(['amber', 'slate']);
+  });
+});
+
+// A part is never louder than its whole: Account's headings stood over
+// the page's own title, 22 over 20, until 1 Dec 2026. Explore has no
+// such title over its sections; its hero's is `title`.
+describe('the type scale', () => {
+  it('keeps a settings page’s headings under its title, and a section over its cards', () => {
+    expect(type.group.fontSize).toBeLessThan(type.titleCompact.fontSize);
+    expect(type.group.fontSize).toBeLessThan(type.section.fontSize);
+    expect(type.titleCompact.fontSize).toBeLessThan(type.title.fontSize);
+    // And a section stands a clear step over the cards it heads: a place
+    // card's name is `cardTitle`. 20 over 18 was weighed and left.
+    expect(type.section.fontSize / type.cardTitle.fontSize).toBeGreaterThanOrEqual(1.2);
   });
 });
