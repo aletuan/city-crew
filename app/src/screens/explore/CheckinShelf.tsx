@@ -97,10 +97,13 @@
 // back), and then appeared 330pt tall above the places, pushing the list
 // a reader had started on down the screen (owner, on a phone).
 //
-// The photographs still come a beat later: a signed link lives an hour
-// (`SIGNED_FOR_S`), so a card from the cache is drawn on its ground and
-// its picture is signed again before it shows. The layout no longer
-// moves; only the pictures arrive.
+// The photographs came a beat later until 30 Nov 2026: a signed link
+// lives an hour (`SIGNED_FOR_S`) and was held in memory, so a card from
+// the cache was drawn on its ground and its picture waited to be signed
+// again — 3.4 s after the first frame, off a recording that day. The
+// links are remembered on the phone now (`lib/signedLinks`), so a
+// picture the phone holds is drawn with the card; one it does not still
+// arrives when its new link does.
 //
 // ── who asks ──
 //
