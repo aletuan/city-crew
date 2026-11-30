@@ -873,8 +873,24 @@ export const type = {
   /** A headline standing in for content — empty states, "coming soon".
    *  Display face, because it is the only title that screen has. */
   headline: { fontSize: 20, fontFamily: display.bold, letterSpacing: 0.2 },
-  /** Section heading. */
+  /**
+   * Section heading over a shelf or a list of pictures: Explore's three,
+   * Search's. 22, and weighed at 20 on 1 Dec 2026 (owner) and left: a
+   * place card's name is `cardTitle`, 18 in the same weight, and
+   * "Places" at 20 would stand two points over the names it heads — a
+   * step of 1.11, where 22 keeps 1.22. What 20 would have bought is room
+   * beside "Xem tất cả" ("Bộ sưu tập từ cộng đồng" takes 54% of a 430pt
+   * row) and a softer step down to the shelves' 16pt card names.
+   */
   section: { fontSize: 22, fontWeight: font.semibold, letterSpacing: 0.2 },
+  /**
+   * Heading over a card of rows on a settings kind of page: Account's
+   * six, a guest's, Activity's. 18 (owner, 1 Dec 2026). At 22 they stood
+   * over the page's own title and the reader's name, both 20 — a part
+   * louder than its whole — and six of them over 16pt rows read as six
+   * pages. The size of a card's title, which is what each one names.
+   */
+  group: { fontSize: 18, fontWeight: font.semibold, letterSpacing: 0.1 },
   /** Card title. */
   cardTitle: { fontSize: 18, fontWeight: font.semibold, letterSpacing: 0.1 },
   body: { fontSize: 16, fontWeight: font.regular },

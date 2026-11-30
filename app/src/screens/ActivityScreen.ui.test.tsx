@@ -290,6 +290,8 @@ describe('the empty state', () => {
   it('offers three ways into the rest of the app, each to its own place', async () => {
     await renderScreen();
     expect(screen.getByText('You could try')).toBeTruthy();
+    // Under the page's own title, 20 — the Profile stack's heading.
+    expect(fontSizeOf(screen.getByText('You could try'))).toBe(18);
     const card = screen.getByTestId('activity-try');
     expect(viewStyleOf(card).paddingHorizontal).toBe(space.cardPadding);
     expect([...card.querySelectorAll('[role="button"]')].map((b) => b.textContent))
