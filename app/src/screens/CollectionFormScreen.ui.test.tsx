@@ -9,6 +9,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { within } from '@testing-library/react';
 import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor } from '../uitest/render';
 import type { Nav, RootRoute } from '../nav';
 import type { Collection, Place } from '../lib/types';
@@ -480,7 +481,7 @@ describe('what stops a submit before it writes', () => {
   // A plain new list is told nothing more than who can see it.
   it('adds no sentence to a plain new list', () => {
     render(<CollectionFormScreen navigation={nav()} route={routeWith()} />);
-    expect(screen.queryByText(/nothing is copied until/)).toBeNull();
+    expect(screen.queryByText(/Nothing is copied until/)).toBeNull();
     expect(screen.queryByText(/goes in first/)).toBeNull();
   });
 
@@ -491,16 +492,16 @@ describe('what stops a submit before it writes', () => {
     const { unmount } = render(<CollectionFormScreen navigation={nav()} route={routeWith({ copyFrom: {
       sourceId: 'c-src', title: 'Theirs', desc: '', cityId: 'hanoi', placeSlugs: ['heim'],
     } })} />);
-    expect(screen.getByTestId('collection-form-seen').textContent).toBe('Private · Only you can see it');
-    expect(screen.getByText('Make it yours before it saves — nothing is copied until you do.')).toBeTruthy();
+    expect(screen.getByTestId('collection-form-seen-private').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Nothing is copied until you save.')).toBeTruthy();
     expect(screen.queryByText(/goes in first/)).toBeNull();
     unmount();
     render(<CollectionFormScreen navigation={nav()} route={routeWith({ addPlaceSlug: 'heim' })} />);
     // A list made from a place's save is one of your own: Public, and
     // the answer can be changed.
     expect(chosen()).toBe('public');
-    expect(screen.getByText('Name it, and the place you just saved goes in first.')).toBeTruthy();
-    expect(screen.queryByText(/nothing is copied until/)).toBeNull();
+    expect(screen.getByText('The place you just saved goes in first.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing is copied until/)).toBeNull();
   });
 
   // Unreachable in practice — the screen lives behind a control only
@@ -611,7 +612,7 @@ describe('renaming a list', () => {
 
     it('adds no sentence to a rename', () => {
       seenAs({ is_public: true });
-      expect(screen.queryByText(/nothing is copied until/)).toBeNull();
+      expect(screen.queryByText(/Nothing is copied until/)).toBeNull();
       expect(screen.queryByText(/goes in first/)).toBeNull();
     });
 
@@ -846,8 +847,9 @@ describe('renaming a list', () => {
     expect(leave()).toBe(false);
     fireEvent.change(screen.getByPlaceholderText('Weekend coffee'), { target: { value: 'Night bar, late' } });
     expect(leave()).toBe(true);
-    const [title, , buttons] = vi.mocked(Alert.alert).mock.calls[0];
+    const [title, body, buttons] = vi.mocked(Alert.alert).mock.calls[0];
     expect(title).toBe('Discard your changes?');
+    expect(body).toBe('Your changes are not saved.');
     buttons!.find((b) => b.text === 'Discard')!.onPress!();
     expect(navigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
     save();
@@ -891,13 +893,20 @@ describe('saving a copy of somebody else’s list', () => {
 
   // A copy is made private and does not ask (owner, 20 Nov 2026): somebody
   // else's choices under your name should not be one press away.
-  it('offers no choice of who sees a copy, and says it is private', () => {
+  // In the control the other two forms use (owner, 30 Nov 2026), locked:
+  // it was a row of its own shape, a question with nothing to press.
+  it('offers no choice of who sees a copy: the same control, locked on Private, and one line for why', () => {
     openCopy();
-    const line = screen.getByTestId('collection-form-seen');
-    expect(line.textContent).toBe('Private · Only you can see it');
-    expect(line.getAttribute('role')).toBeNull();
-    expect(line.querySelector('[data-icon="chevron-down"]')).toBeNull();
-    fireEvent.click(line);
+    const well = screen.getByTestId('collection-form-seen');
+    expect(well.getAttribute('role')).toBe('radiogroup');
+    expect(within(well).getAllByRole('radio').map((r) => [r.textContent, r.getAttribute('aria-checked'), r.getAttribute('aria-disabled')]))
+      .toEqual([['Public', 'false', 'true'], ['Friends', 'false', 'true'], ['Private', 'true', 'true']]);
+    expect(screen.getByTestId('collection-form-seen-why').textContent).toBe('A copy is private. You can change that after saving.');
+    // No question in words, and a press on the others changes nothing.
+    expect(screen.queryByText('Who can see this collection?')).toBeNull();
+    fireEvent.click(screen.getByTestId('collection-form-seen-public'));
+    fireEvent.click(screen.getByTestId('collection-form-seen-friends'));
+    expect(screen.getByTestId('collection-form-seen-private').getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText('Who can see your list?')).toBeNull();
   });
 
@@ -922,16 +931,19 @@ describe('saving a copy of somebody else’s list', () => {
   it('opens prefilled with its provenance, as a suggestion in an editable field', () => {
     openCopy();
     expect(screen.getByText('Save a copy')).toBeTruthy();
-    expect((screen.getByPlaceholderText('Weekend coffee') as HTMLInputElement).value).toBe('Copy of Hanoi by night');
+    expect((screen.getByPlaceholderText('Weekend coffee') as HTMLInputElement).value).toBe('Hanoi by night (copy)');
     expect((screen.getByPlaceholderText('What ties these together?') as HTMLInputElement).value).toBe('By @linh');
   });
 
-  it('cuts a long prefilled title to what one row holds', () => {
+  // The name gives way to the mark at the limit, not the mark to the name.
+  it('cuts a long name, and keeps "(copy)" after it', () => {
     catalog.data = [];
     render(<CollectionFormScreen navigation={nav()} route={routeWith({
       copyFrom: { ...SOURCE, title: 'x'.repeat(80), placeSlugs: [] },
     })} />);
-    expect((screen.getByPlaceholderText('Weekend coffee') as HTMLInputElement).value).toHaveLength(60);
+    const value = (screen.getByPlaceholderText('Weekend coffee') as HTMLInputElement).value;
+    expect(value).toHaveLength(60);
+    expect(value).toBe(`${'x'.repeat(53)} (copy)`);
   });
 
 

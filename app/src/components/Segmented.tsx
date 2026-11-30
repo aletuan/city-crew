@@ -21,7 +21,7 @@ import { colors, font, radius } from '../theme';
 import { PressableScale, SECONDARY_CONTROL_H } from './ui';
 import { Glyph, ICON } from './ui/glyph';
 
-export default function Segmented<K extends string>({ items, chosen, onPick, label, said, testID }: {
+export default function Segmented<K extends string>({ items, chosen, onPick, label, said, locked, testID }: {
   /** `testID` written out by the caller, not built here from the well's:
    *  `scripts/maestroIds.test.ts` reads ids off the lines that set them,
    *  and an id glued from two variables is one no flow can be checked
@@ -33,6 +33,15 @@ export default function Segmented<K extends string>({ items, chosen, onPick, lab
   label: string;
   /** What the chosen answer means, read after its name. */
   said?: string;
+  /** The answer is given, not chosen: the one that stands is drawn as
+   *  chosen and the others faint and deaf. A copy's form (owner, 30 Nov
+   *  2026): a copy is private until it is saved, and the form said so
+   *  in a row of its own shape — a question in words with nothing to
+   *  press. Drawn in the control the other two forms use, it says both
+   *  what the answer is and what it can be changed to afterwards. 0.4:
+   *  faint enough to read as off beside the chosen one, with the word
+   *  still legible; not measured on a device. */
+  locked?: boolean;
   /** The well's id. */
   testID: string;
 }) {
@@ -43,8 +52,9 @@ export default function Segmented<K extends string>({ items, chosen, onPick, lab
         return (
           <PressableScale
             key={it.key}
-            style={s.segAt}
+            style={[s.segAt, locked && !on && s.off]}
             contentStyle={[s.seg, on && s.segOn]}
+            disabled={locked}
             scaleTo={0.97}
             haptic="selection"
             onPress={() => onPick(it.key)}
@@ -68,6 +78,7 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlassSoft, backgroundColor: colors.surfaceGlass,
   },
   segAt: { flex: 1 },
+  off: { opacity: 0.4 },
   seg: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     borderRadius: radius.pill, borderWidth: 1, borderColor: 'transparent',
