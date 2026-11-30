@@ -231,6 +231,9 @@ describe('VisitedScreen', () => {
     const { raw } = show();
     // While the link is on its way: the box plain, not the place's cover.
     expect(screen.getAllByTestId('visit-row')[0].querySelector('img')).toBeNull();
+    // The bucket is asked once the phone's own links have been read.
+    await waitFor(() => expect(data.signCheckinPhotos).toHaveBeenCalled());
+    expect(screen.getAllByTestId('visit-row')[0].querySelector('img')).toBeNull();
     await act(async () => { sign(); });
     await waitFor(() => expect(document.querySelector('img[src="https://signed/me/k/p1.jpg"]')).not.toBeNull());
     expect(data.signCheckinPhotos).toHaveBeenCalledTimes(1);
