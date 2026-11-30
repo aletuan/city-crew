@@ -15,6 +15,7 @@ import { deleteCollection, type Collection } from '../../lib/data';
 import type { useCollections } from '../../lib/catalog';
 import type { useI18n } from '../../lib/i18n';
 import type { useMyLists, useSaveActions } from '../../lib/save';
+import { chosenCoverOf } from '../../lib/place';
 import type { useNoteEvent } from '../../lib/tasteProfile';
 import type { Place } from '../../lib/types';
 import type { Nav } from '../../nav';
@@ -109,6 +110,9 @@ export function useCopyRemove({
         // `membersOf` — copying the list means copying the sequence the
         // curator chose, not the order the rows happen to come back in.
         placeSlugs: members.map((p) => p.slug),
+        // And the cover the curator chose, while it still speaks for
+        // the list: the picture the reader pressed copy on.
+        coverPhotoId: chosenCoverOf(col)?.id,
       },
     });
   };

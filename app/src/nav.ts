@@ -104,6 +104,9 @@ export type RootStackParamList = {
        *  because a list read from the launch cache may not carry its id. */
       sourceId?: string;
       cityId: string; title: string; desc: string; placeSlugs: string[];
+      /** The original's chosen cover, while it is still of a place in the
+       *  list (`chosenCoverOf`); absent, the copy wears its first place. */
+      coverPhotoId?: string;
     };
   } | undefined;
   /**

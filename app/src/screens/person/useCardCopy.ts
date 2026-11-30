@@ -20,6 +20,7 @@ import { useSession } from '../../lib/auth';
 import type { Collection } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
 import { localized } from '../../lib/localized';
+import { chosenCoverOf } from '../../lib/place';
 import type { Nav } from '../../nav';
 
 /** The places of a list, in the order its curator gave them. */
@@ -45,6 +46,7 @@ export function useCardCopy(navigation: Nav): (c: Collection) => CardCopy | unde
       title: localized(c, 'title', lang),
       desc: localized(c, 'desc', lang)?.trim() || '',
       placeSlugs: slugsInOrder(c),
+      coverPhotoId: chosenCoverOf(c)?.id,
     } : null;
     const onPress = () => {
       if (st.own) navigation.navigate('CollectionActivity', { slug: c.slug });
