@@ -1111,6 +1111,55 @@ ghi chú App Review thêm một câu vào đoạn USER-GENERATED CONTENT (xem
 • 旅程の招待で、返事待ちの人と参加する人が分かります。
 ```
 
+## Release notes v1.0.20 (What's New)
+
+Viết từ các PR merge sau tag v1.0.19 (b7cbf95, #1564): #1565 → #1717.
+1.0.19 đã được duyệt nên app.json nâng lên 1.0.20. Binary mang Expo 58.1.0 và
+sáu bản vá module (#1663); `runtimeVersion` vẫn là exposdk:58.0.0. Ba cờ
+`place_checkin`, `checkin_photos`, `checkin_public` đã bật cho mọi người trước
+khi nộp, nên đoạn CHECK-IN của ghi chú App Review được viết lại (ghi chú, ảnh,
+ai xem, báo cáo, desk ẩn). Ghi chú check-in chưa qua `banned_words` như bình
+luận — chủ dự án chấp nhận rủi ro guideline 1.2 cho lần nộp này (30/11/2026).
+Bộ ảnh App Store mới: `design/appstore/2026-11-30-refresh/marketing-v2/final/`,
+chụp từ 67802d84 (= tag này trừ commit nâng version). Không nhắc ở đây: tách
+file dưới trần (F1–F9), CI migration, test, docs.
+
+### EN
+
+```
+• Check-ins can carry a short note and up to three photos. Choose who sees each visit: only you, friends, or everyone.
+• Place pages show guests' reviews: public check-ins with notes and photos.
+• Explore has a new Featured check-ins shelf with this week's public visits.
+• A new map: swipe between nearby places, clearer clusters, and a place card with hours, address and directions.
+• A redesigned place page: a full-width photo, Check in, Directions and Save together, and the list you came from at the foot.
+• Your face is on the last tab, and your page has a new cover and counts.
+• Report a check-in or any of its photos from its ⋯ menu.
+```
+
+### VI
+
+```
+• Check-in giờ có thể kèm một ghi chú ngắn và tối đa ba ảnh. Bạn chọn ai được xem mỗi lần ghé: chỉ mình tôi, bạn bè hoặc công khai.
+• Trang địa điểm có mục Đánh giá từ khách: các check-in công khai kèm ghi chú và ảnh.
+• Khám phá có thêm mục Hoạt động nổi bật với các lần ghé công khai trong tuần.
+• Bản đồ mới: vuốt qua các địa điểm gần nhau, cụm điểm rõ hơn, và thẻ địa điểm có giờ mở cửa, địa chỉ và chỉ đường.
+• Trang địa điểm được làm lại: ảnh tràn màn hình, Check-in, Chỉ đường và Lưu nằm cùng một chỗ, và danh sách bạn vừa mở ở cuối trang.
+• Ảnh đại diện của bạn nằm ở tab cuối, và trang của bạn có ảnh bìa và các con số mới.
+• Báo cáo một check-in hoặc từng ảnh của nó từ menu ⋯.
+```
+
+### JA
+
+```
+• チェックインに短いメモと最大3枚の写真を付けられます。公開範囲は訪問ごとに「自分のみ」「友達」「公開」から選べます。
+• スポットのページに、メモや写真付きの公開チェックイン（ゲストのレビュー）を表示します。
+• 探索に、今週の公開チェックインを集めた「注目のチェックイン」を追加しました。
+• 新しいマップ：近くのスポットをスワイプで切り替え、クラスターが見やすくなり、営業時間・住所・経路付きのカードを表示します。
+• スポットのページを刷新：全幅の写真、チェックイン・経路・保存をひとまとめに、開いたリストのスポットを下部に表示します。
+• 最後のタブに自分のアイコンを表示し、自分のページのカバーと数字が新しくなりました。
+• チェックインや写真は ⋯ メニューから報告できます。
+```
+
 ## Phạm vi phủ — kiểm lại trước mỗi lần nộp
 
 Description và release notes nói về số thành phố, nên chúng là metadata có thể
