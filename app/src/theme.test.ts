@@ -133,10 +133,57 @@ describe('accentInk', () => {
   });
 });
 
+// The 4.5 above flatters one case: a dark ink on a mid-tone fill. Duck's
+// near-black teal on #2A9D8F was 4.73 and the owner could not read the
+// icon (30 Nov 2026). APCA's lightness contrast (0.0.98G-4g, the figures
+// from its reference) says what the eye said: Lc 40, where a 16pt
+// semibold label wants 60. So the two looks that moved are held to 60,
+// and every look to 40 — a ratchet at the weakest that stands, the
+// darker end of Ember's gradient (40.0) and of Neon's (41.3), not a
+// claim that 40 is enough.
+function lc(ink: [number, number, number], ground: [number, number, number]): number {
+  const y = (c: [number, number, number]) => {
+    const v = 0.2126729 * (c[0] / 255) ** 2.4 + 0.7151522 * (c[1] / 255) ** 2.4 + 0.072175 * (c[2] / 255) ** 2.4;
+    return v > 0.022 ? v : v + (0.022 - v) ** 1.414;
+  };
+  const [t, b] = [y(ink), y(ground)];
+  const s = b > t ? (b ** 0.56 - t ** 0.57) * 1.14 : (b ** 0.65 - t ** 0.62) * 1.14;
+  return Math.abs(s) < 0.1 ? 0 : (Math.abs(s) - 0.027) * 100;
+}
+
+describe('accentInk, as the eye reads it', () => {
+  const weakest = (p: Palette) => Math.min(...[p.accentFill, ...p.gradAI].map((f) => lc(hex(p.accentInk), hex(f))));
+
+  it('measures as the reference does', () => {
+    // APCA's own pairs: black on white 106.0, white on black 107.9.
+    expect(lc([0, 0, 0], [255, 255, 255])).toBeCloseTo(106.04, 1);
+    expect(lc([255, 255, 255], [0, 0, 0])).toBeCloseTo(107.88, 1);
+    expect(lc([0x12, 0x34, 0x56], [0x12, 0x34, 0x56])).toBe(0);
+  });
+
+  it.each(NAMED)('is no weaker than Lc 40 on any %s fill', (_, p) => {
+    expect(weakest(p)).toBeGreaterThanOrEqual(40);
+  });
+
+  it('is Lc 60 or better on the two looks moved for it, duck and cosmic', () => {
+    expect(weakest(PALETTES.duck)).toBeGreaterThanOrEqual(60);
+    expect(weakest(PALETTES.cosmic)).toBeGreaterThanOrEqual(60);
+  });
+});
+
 // The tab bar's selected pill: the glyph on it, at the 4.5 its note in
 // FloatingTabBar was measured to when the pill still carried a word.
 describe('pillInk', () => {
   it.each(NAMED)('reads at 4.5:1 or better on the %s pill', (_, p) => {
+    expect(contrast(hex(p.pillInk), hex(p.badgeSolid))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // `colors.badgeSolidInk` is this ink, for a count on the same ground
+  // (the word tabs' pill, the bell's figure). The fill's ink there was
+  // 1.42 on rose, 1.64 on blush, 1.20 on slate.
+  it.each(['rose', 'blush', 'slate'] as const)('is the ink a count needs on the %s badge, where the fill ink is not', (name) => {
+    const p = PALETTES[name];
+    expect(contrast(hex(p.accentInk), hex(p.badgeSolid))).toBeLessThan(2);
     expect(contrast(hex(p.pillInk), hex(p.badgeSolid))).toBeGreaterThanOrEqual(4.5);
   });
 });

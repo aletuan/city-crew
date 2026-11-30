@@ -919,7 +919,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.badgeSolid,
   },
-  tabBadgeText: { color: colors.accentInk, fontSize: 13, fontWeight: font.semibold },
+  tabBadgeText: { color: colors.badgeSolidInk, fontSize: 13, fontWeight: font.semibold },
   // The tally's pill (`WordTabs`): the badge's shape on the glass
   // Crew's quiet "Add" stands on, so it reads as a fact beside the name,
   // not as news.

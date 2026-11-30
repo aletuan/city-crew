@@ -19,7 +19,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '../uitest/render';
+import { render, screen, textStyleOf } from '../uitest/render';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { Place } from '../lib/data';
 
@@ -57,6 +57,14 @@ vi.mock('../lib/invitations', () => ({ useInvitations: () => ({ waiting: 0 }) })
 vi.mock('../lib/theme', () => ({ useScheme: () => ({ scheme: 'dark' }) }));
 
 import { labelScaleCap } from '../theme';
+
+// The badge's ink, made a value no other token has: in the look the
+// runner wears it is the fill's ink to the digit, and a count drawn in
+// `accentInk` again would pass.
+vi.mock('../theme', async (actual) => {
+  const m = await actual<typeof import('../theme')>();
+  return { ...m, colors: { ...m.colors, badgeSolidInk: '#0B5ED7' } };
+});
 import { WordTabs } from './ui';
 import PlaceCard from './PlaceCard';
 import FloatingTabBar from './FloatingTabBar';
@@ -114,6 +122,9 @@ describe('the three boxes that cannot grow', () => {
     expect(caps.get('3')).toBe(labelScaleCap);
     expect(caps.get('Requests')).toBeUndefined();
     expect(caps.get('Crew')).toBeUndefined();
+    // In the badge's own ink: `accentInk` is measured on the fill, and on
+    // Rose's, Blush's and Slate's pale badge it was 1.2 to 1.6.
+    expect(textStyleOf(screen.getByText('7'))?.color).toBe('#0B5ED7');
   });
 });
 

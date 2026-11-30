@@ -85,5 +85,5 @@ const s = StyleSheet.create({
     borderRadius: 8, backgroundColor: colors.badgeSolid, borderWidth: 1.5,
     alignItems: 'center', justifyContent: 'center',
   },
-  figureText: { color: colors.accentInk, fontSize: 10, lineHeight: 12, fontWeight: font.bold },
+  figureText: { color: colors.badgeSolidInk, fontSize: 10, lineHeight: 12, fontWeight: font.bold },
 });
