@@ -115,7 +115,9 @@ export function useAudience(col: Pick<Collection, 'id' | 'is_public'> | null, ui
  * was made when a check-in's sheet asked for the same: the chips'
  * material, 44 tall.
  *
- * A copy, which has no say, keeps the answer as a line of words.
+ * A copy, which has no say, kept the answer as a line of words beside a
+ * question until 30 Nov 2026; it is the same control now, locked on
+ * Private, with one line under it for why and for when it can change.
  */
 export function SeenLine({ aud }: {
   aud: ReturnType<typeof useAudience>;
@@ -125,17 +127,21 @@ export function SeenLine({ aud }: {
   const { ships, blocks, people } = useCrew();
   const friendIds = useMemo(() => (aud.uid ? splitFriendships(ships.data, aud.uid).friends : []), [ships.data, aud.uid]);
   const name = <Text style={s.accessName}>{t('Access', 'Quyền truy cập', 'アクセス', '访问权限', '存取許可權')}</Text>;
+  const ask = t('Who can see this collection?', 'Ai có thể xem bộ sưu tập này?', 'このコレクションを見られる人', '谁可以查看此合集？', '誰可以檢視此合集？');
+  const items = (['public', 'friends', 'private'] as const).map((v) => ({ key: v, label: seenName(v, t), icon: SEEN_GLYPH[v], testID: `collection-form-seen-${v}` }));
   if (!aud.open) {
+    // A copy: the same control, answered. See `Segmented` › `locked`.
+    const why = t(
+      'A copy is private. You can change that after saving.',
+      'Bản sao là riêng tư. Đổi được sau khi lưu.',
+      'コピーは非公開です。保存後に変更できます。',
+      '副本为私密。保存后可以更改。', '副本為私密。儲存後可以更改。',
+    );
     return (
-      <View style={s.access}>
-        <View style={s.accessText}>
-          {name}
-          <Text style={s.accessAsk}>{t('Who can see this collection?', 'Ai có thể xem bộ sưu tập này?', 'このコレクションを見られる人', '谁可以查看此合集？', '誰可以檢視此合集？')}</Text>
-        </View>
-        <View style={s.seen} testID="collection-form-seen">
-          <Glyph name={SEEN_GLYPH[aud.seen]} size={ICON.text} color={colors.textTertiary} />
-          <Text style={s.seenText} numberOfLines={1}>{`${seenName(aud.seen, t)} · ${seenGloss(aud.seen, t)}`}</Text>
-        </View>
+      <View style={s.accessStack}>
+        {name}
+        <Segmented items={items} chosen={aud.seen} onPick={() => {}} label={ask} said={why} locked testID="collection-form-seen" />
+        <Text style={[s.gloss, s.glossAt]} testID="collection-form-seen-why">{why}</Text>
       </View>
     );
   }
@@ -164,10 +170,10 @@ export function SeenLine({ aud }: {
     <View style={s.accessStack}>
       {name}
       <Segmented
-        items={(['public', 'friends', 'private'] as const).map((v) => ({ key: v, label: seenName(v, t), icon: SEEN_GLYPH[v], testID: `collection-form-seen-${v}` }))}
+        items={items}
         chosen={shown}
         onPick={choose}
-        label={t('Who can see this collection?', 'Ai có thể xem bộ sưu tập này?', 'このコレクションを見られる人', '谁可以查看此合集？', '誰可以檢視此合集？')}
+        label={ask}
         said={gloss}
         testID="collection-form-seen"
       />
@@ -218,16 +224,16 @@ export function SaveHint({ kind }: { kind: 'copy' | 'place' | null }) {
   return (
     <Lede>{kind === 'copy'
       ? t(
-        'Make it yours before it saves — nothing is copied until you do.',
-        'Sửa thoải mái trước khi lưu — chưa lưu thì chưa có bản sao nào cả.',
-        '保存する前に自由に編集できます — 保存するまでコピーは作られません。',
-        '保存前可以随意修改 — 保存后才会创建副本。', '儲存前可以隨意修改 — 儲存後才會建立副本。',
+        'Nothing is copied until you save.',
+        'Bản sao chỉ được tạo khi bạn lưu.',
+        '保存するまでコピーは作られません。',
+        '保存后才会创建副本。', '儲存後才會建立副本。',
       )
       : t(
-        'Name it, and the place you just saved goes in first.',
-        'Đặt tên, và địa điểm bạn vừa lưu sẽ vào đầu tiên.',
-        '名前をつければ、いま保存したスポットが最初に入ります。',
-        '起个名字，你刚保存的地点会排在第一个。', '起個名字，你剛儲存的地點會排在第一個。',
+        'The place you just saved goes in first.',
+        'Địa điểm vừa lưu sẽ nằm đầu danh sách.',
+        'いま保存したスポットが最初に入ります。',
+        '你刚保存的地点会排在第一个。', '你剛儲存的地點會排在第一個。',
       )}</Lede>
   );
 }
@@ -336,22 +342,13 @@ export function FieldRule() {
 }
 
 const s = StyleSheet.create({
-  // The glyph and the words as the page draws them under the handle: a
-  // 15pt glyph in the tertiary ink, the meta face. Secondary for the
-  // words, not the page's tertiary: there they sit under a name, here
-  // they are the only line between the title and the fields.
-  seen: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  seenText: { flexShrink: 1, color: colors.textSecondary, ...type.meta },
-  // One stack with the fields, so the screen's own gap does not add to the
-  // air: the row's own, the fields' (`fieldFlush`): 20 over and 22 under
-  // so the hairline above and the one below stand as far off as they do
-  // from the name and the description.
-  access: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 20, paddingBottom: 22 },
-  accessText: { flex: 1 },
   accessName: { color: colors.text, fontSize: 17 },
-  accessAsk: { color: colors.textTertiary, ...type.meta, marginTop: 5 },
-  // The control's row: the name over the three, the meaning under them,
-  // with the air the fields' rows keep (`access`).
+  // The control's row: the name over the three, the meaning under them.
+  // One stack with the fields, so the screen's own gap does not add to the
+  // air: 20 over and 22 under, so the hairline above and the one below
+  // stand as far off as they do from the name and the description. A copy
+  // draws the same row, locked (owner, 30 Nov 2026): the row of its own
+  // it had, a lock and a sentence, read as a third kind of form.
   accessStack: { gap: 12, paddingTop: 20, paddingBottom: 22 },
   glossAt: { alignSelf: 'flex-start' },
   glossRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

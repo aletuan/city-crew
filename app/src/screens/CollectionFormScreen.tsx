@@ -52,9 +52,7 @@ export default function CollectionFormScreen({ navigation, route }: {
   // Where the copy came from is `copiedFrom`, saved onto the row, not a
   // line of text. Truncated because the prefix can push a long source
   // title past what one row holds.
-  const [title, setTitle] = useState(() => (copyFrom
-    ? t(`Copy of ${copyFrom.title}`, `Bản sao của ${copyFrom.title}`, `「${copyFrom.title}」のコピー`, `${copyFrom.title}（副本）`, `${copyFrom.title}（副本）`).slice(0, MAX_TITLE)
-    : route.params?.title ?? ''));
+  const [title, setTitle] = useState(() => (copyFrom ? copyName(copyFrom.title, t) : route.params?.title ?? ''));
   const [desc, setDesc] = useState(copyFrom?.desc ?? route.params?.desc ?? '');
   // What the form opened on, which `changed` measures against.
   const [start] = useState({ title, desc });
@@ -94,10 +92,10 @@ export default function CollectionFormScreen({ navigation, route }: {
       Alert.alert(
         t('Discard your changes?', 'Bỏ các thay đổi?', '変更を破棄しますか？', '放弃更改？', '放棄更改？'),
         t(
-          'What you changed on this list has not been saved.',
-          'Những gì bạn vừa đổi trên bộ sưu tập này chưa được lưu.',
-          'このリストの変更はまだ保存されていません。',
-          '你对这个清单的更改尚未保存。', '你對這個清單的更改尚未儲存。',
+          'Your changes are not saved.',
+          'Thay đổi chưa được lưu.',
+          '変更はまだ保存されていません。',
+          '更改尚未保存。', '更改尚未儲存。',
         ),
         [
           { text: t('Keep editing', 'Tiếp tục sửa', '編集を続ける', '继续编辑', '繼續編輯'), style: 'cancel' },
@@ -196,4 +194,18 @@ export default function CollectionFormScreen({ navigation, route }: {
 }
 
 // The note's lines 24 apart at 16: a paragraph of 1.5 reads as a paragraph, not a stack.
+/**
+ * What a copy is called until its owner says otherwise: the list's own
+ * name, then "(copy)" (owner, 30 Nov 2026). It was "Copy of …", which
+ * put the same three words at the head of every copy in a list of names
+ * and pushed the part that tells them apart to where a row cuts it off;
+ * the Chinese had always put the mark last. The name gives way to the
+ * mark at the limit, not the mark to the name: a copy called exactly
+ * what its original is called is the thing the mark is for.
+ */
+export function copyName(of: string, t: ReturnType<typeof useI18n>['t']): string {
+  const mark = t(' (copy)', ' (bản sao)', '（コピー）', '（副本）', '（副本）');
+  return `${of.slice(0, MAX_TITLE - mark.length).trimEnd()}${mark}`;
+}
+
 const fieldStyles = StyleSheet.create({ desc: { lineHeight: 24 } });
