@@ -623,6 +623,15 @@ const CHOCOLATE: Palette = {
  * on the page but 3.8 over a map tile through the veil, so the accent is
  * the same orange a step up, #F0803F (6.34 on the page, 4.5 over the
  * tile), and the gradient runs from the reference to it.
+ *
+ * The fill, the badge and the pill left the reference orange on 30 Nov
+ * 2026, with Duck's button: the page's purple-black on #E76629 was 5.10
+ * and Lc 42 by APCA, second weakest of the twenty-one, and no ink helps
+ * on that orange (pure black is Lc 44; white is 3.32, under 4.5). So
+ * the surface is the orange carried up to a peach, #F59A5C → #F7A870,
+ * under a deeper purple-black #120C1E: 8.80 and Lc 61 at the darker
+ * end. The reference orange stays the heart and the tints, and the
+ * accent as type is unchanged.
  */
 const COSMIC: Palette = {
   bg: '#211832',
@@ -637,12 +646,12 @@ const COSMIC: Palette = {
   textSecondary: '#C9BFD6',
   textTertiary: '#9E93AE',
   accent: '#F0803F',
-  accentFill: '#E76629',
-  badge: '#E76629',
-  badgeSolid: '#E76629',
-  badgeInk: '#211832',
-  accentBright: '#F0803F',
-  accentInk: '#211832',
+  accentFill: '#F59A5C',
+  badge: '#F59A5C',
+  badgeSolid: '#F59A5C',
+  badgeInk: '#120C1E',
+  accentBright: '#F7A870',
+  accentInk: '#120C1E',
   accentSoft: 'rgba(231,102,41,0.12)',
   accentLine: 'rgba(231,102,41,0.32)',
   accentFaint: 'rgba(231,102,41,0.62)',
@@ -660,9 +669,9 @@ const COSMIC: Palette = {
   okInk: '#9FCB9A',
   warnSoft: '#3E3426',
   warnInk: '#EBB866',
-  gradAI: ['#E76629', '#F0803F'],
+  gradAI: ['#F59A5C', '#F7A870'],
   ringTrack: '#342A4C',
-  pillInk: '#211832',
+  pillInk: '#120C1E',
   heartInk: '#E76629',
   onPhotoAccent: '#F0803F',
   glassVeil: 'rgba(33,24,50,0.48)',
@@ -683,6 +692,17 @@ const COSMIC: Palette = {
  * down, #1E766B (4.91 on the page, 5.30 on a card, 4.5 over a map tile).
  * The type is a teal-black and two teal greys (12.6, 8.7 and 5.2, 1.65
  * apart). The pill is a pale teal #BFE5DE under a deep one (6.63).
+ *
+ * The button changed on 30 Nov 2026 (owner: "icon đen đặc khá khó nhìn").
+ * The near-black teal on the reference teal passed its 4.5 and read
+ * badly: a dark ink on a mid-tone is where the WCAG ratio flatters, and
+ * by APCA it was Lc 40, the weakest button of the twenty-one, where a
+ * 16pt semibold label wants 60. So the fill is the accent itself,
+ * #1E766B, the gradient runs up to it from #1B6B61, and the ink is the
+ * card's cream #FFFCF2: 5.30 and Lc 80 at the lighter end, 6.16 at the
+ * darker. Weighed against it: white on #1E766B → #238578, Lc 76 but 4.47
+ * at its lighter end; and pure black on the reference teal, 6.32 and
+ * still Lc 44. The reference teal stays the heart and the tints.
  */
 const DUCK: Palette = {
   bg: '#FAF3E0',
@@ -697,12 +717,12 @@ const DUCK: Palette = {
   textSecondary: '#2F4A46',
   textTertiary: '#4E6B66',
   accent: '#1E766B',
-  accentFill: '#2A9D8F',
+  accentFill: '#1E766B',
   badge: 'rgba(42,157,143,0.16)',
   badgeSolid: '#BFE5DE',
   badgeInk: '#1E766B',
   accentBright: '#35A999',
-  accentInk: '#0F2724',
+  accentInk: '#FFFCF2',
   accentSoft: 'rgba(42,157,143,0.12)',
   accentLine: 'rgba(42,157,143,0.32)',
   accentFaint: 'rgba(30,118,107,0.72)',
@@ -720,7 +740,7 @@ const DUCK: Palette = {
   okInk: '#2F6B3B',
   warnSoft: '#F7E2BE',
   warnInk: '#8A4B12',
-  gradAI: ['#2A9D8F', '#35A999'],
+  gradAI: ['#1B6B61', '#1E766B'],
   ringTrack: '#D9E8E0',
   pillInk: '#14524A',
   heartInk: '#2A9D8F',

@@ -307,6 +307,12 @@ export const colors = {
    *  end falls to about 2.2:1 — under the 3:1 that graphical elements need,
    *  let alone text. */
   accentInk: pick('accentInk'),
+  /** What sits on `badgeSolid`: a count in the word tabs' pill, the
+   *  bell's figure. The tab bar's `pillInk`, the one ink held to 4.5:1 on
+   *  that ground in every look. It was `accentInk`, which is measured
+   *  against the fill and not the badge: white on Rose's pale badge was
+   *  1.42, on Blush's 1.64, Slate's cream 1.20 (30 Nov 2026). */
+  badgeSolidInk: pick('pillInk'),
   /** The accent at fill and hairline strength, for pills and tinted wells.
    *  Coral at low alpha reads on both grounds, so one value serves both. */
   accentSoft: pick('accentSoft'),
@@ -677,6 +683,8 @@ export const PILL_FADE = 0.2;
  * ground (see FloatingTabBar's `inkOf`). A fifth is the furthest step
  * that keeps every look's `pillInk` over 3.6:1 on it — cosmic is the
  * floor, at 3.69; a quarter left it at 3.43.
+ * Cosmic's pill and ink moved on 30 Nov 2026 (palettes.ts); the floor is
+ * royal now, at 4.23.
  */
 export const pillGround = {
   light: toward(SIDES.light.badgeSolid, SIDES.light.bg, PILL_FADE),

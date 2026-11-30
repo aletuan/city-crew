@@ -544,7 +544,9 @@ const s = StyleSheet.create({
   },
   badgeLike: { backgroundColor: LIKE_RED },
   // The accent as a surface, and what sits on it: `accentFill` and
-  // `accentInk`, 6.79:1.
+  // `accentInk`: 6.79:1 on the standard look, and each look's own pair
+  // held in `theme.test.ts`, since an 11pt glyph is the first thing a
+  // weak pair loses (Duck's, 30 Nov 2026).
   badgeCopy: { backgroundColor: colors.accentFill },
   lines: { flex: 1, gap: 2 },
   lineOne: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
