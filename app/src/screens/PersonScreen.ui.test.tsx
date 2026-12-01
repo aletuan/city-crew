@@ -879,9 +879,10 @@ describe('what they did', () => {
       list('old', { created_at: daysBack(3) }),
     ];
     await show();
-    // No heading over it since 20 Nov 2026 (owner): each card says what
-    // was done.
-    expect(screen.queryByText('Activity')).toBeNull();
+    // No heading over it from 20 Nov 2026 (owner) — each card says what
+    // was done — until the feed took its name back on 1 Dec, once, over
+    // the cards (docs/profile-create-plan.md).
+    expect(screen.getAllByText('Activity')).toHaveLength(1);
     expect(screen.queryByTestId('person-grid')).toBeNull();
     expect(acts()).toHaveLength(2);
     // Who did what, the name first.
@@ -915,7 +916,7 @@ describe('what they did', () => {
     state.lang = 'vi';
     state.shelf = [list('one', { created_at: daysBack(1), collection_places: members(1) as Collection['collection_places'] })];
     await show();
-    expect(screen.queryByText('Hoạt động')).toBeNull();
+    expect(screen.getByTestId('person-feed-name').textContent).toBe('Hoạt động');
     expect(inCard(0).getByTestId('activity-line').textContent).toBe('Lan Phạm đã tạo bộ sưu tập ');
     expect(inCard(0).getByTestId('activity-when').textContent).toBe('hôm qua');
     expect(inCard(0).getByText('1 địa điểm')).toBeTruthy();
@@ -943,10 +944,13 @@ describe('what they did', () => {
   // every list, and back, until 19 Nov 2026. It went so that somebody
   // else's page and your own are one page: yours had lost it to
   // "Profile ›" that morning.
-  it('is the feed and nothing else: no heading, no grid to turn to', async () => {
+  //
+  // The feed has its name again (owner, 1 Dec 2026 —
+  // docs/profile-create-plan.md): the word alone, with nothing to press.
+  it('is the feed under its name and nothing else: no grid to turn to', async () => {
     state.shelf = [list('one'), list('two'), list('three')];
     await show();
-    expect(screen.queryByText('Activity')).toBeNull();
+    expect(screen.getByTestId('person-feed-name').textContent).toBe('Activity');
     expect(screen.queryByTestId('person-turn')).toBeNull();
     expect(screen.queryByTestId('person-grid')).toBeNull();
     expect(screen.queryByText('Collections')).toBeNull();
@@ -1174,18 +1178,9 @@ describe('lists that are not for everybody', () => {
     });
 
     // The feed's name and the two ways to add to it (owner, 1 Dec 2026 —
-    // docs/profile-create-plan.md): yours alone, and behind its switch.
+    // docs/profile-create-plan.md): yours alone.
     describe('the Activity row', () => {
-      // `restore({})` in the page's `beforeEach` is a launch with nothing
-      // remembered: it leaves a switch a test turned on where it is.
-      afterEach(() => appFlags.reset());
-      it('is not there while the switch is off', async () => {
-        await show('me');
-        expect(screen.queryByTestId('person-create')).toBeNull();
-      });
-
       it('stands under your counts, and opens the form that then opens the list', async () => {
-        appFlags.restore({ profile_create: true });
         const navigation = await show('me');
         const head = screen.getByTestId('person-own-counts');
         const row = screen.getByTestId('person-create');
@@ -1195,7 +1190,6 @@ describe('lists that are not for everybody', () => {
       });
 
       it('opens the place picker from Check in, on this page', async () => {
-        appFlags.restore({ profile_create: true });
         const navigation = await show('me');
         expect(screen.queryByTestId('checkin-picker-input')).toBeNull();
         fireEvent.click(screen.getByTestId('person-create-checkin'));
@@ -1205,7 +1199,6 @@ describe('lists that are not for everybody', () => {
 
       // Their page has the name and not the pill (owner, 1 Dec 2026).
       it('is the name alone on somebody else’s page, and never both on one', async () => {
-        appFlags.restore({ profile_create: true });
         await show('lan');
         expect(screen.queryByTestId('person-create')).toBeNull();
         expect(screen.getByTestId('person-feed-name').textContent).toBe('Activity');
@@ -1215,10 +1208,6 @@ describe('lists that are not for everybody', () => {
         expect(screen.getByTestId('person-create')).toBeTruthy();
       });
 
-      it('leaves somebody else’s page as it was while the switch is off', async () => {
-        await show('lan');
-        expect(screen.queryByTestId('person-feed-name')).toBeNull();
-      });
     });
 
     it('holds every list you made, the shared and the private with the public', async () => {
