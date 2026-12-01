@@ -16,6 +16,11 @@ type CheckinRow = {
   places: {
     slug: string; name_en: string; name_vi: string; i18n?: I18nDoc | null;
     categories?: string[] | null;
+    /** How the place stands with the desk (2 Dec 2026), for the mark on
+     *  the Visited screen's row. A visitor reads an unapproved place only
+     *  when they submitted it, so this is only ever "not approved" on a
+     *  place of their own making. */
+    review_status?: string | null;
     /** Absent on a row the launch cache kept before the embed joined. */
     place_photos?: PhotoRow[];
   } | null;
@@ -42,7 +47,7 @@ function coverUri(photos: PhotoRow[] | undefined): string | null {
 export async function fetchMyCheckins(ownerId: string): Promise<Checkin[]> {
   const { data, error } = await supabase
     .from('checkins')
-    .select('id, city_id, at, note, audience, checkin_photos(id, path, width, height, position, hidden_at), places(slug, name_en, name_vi, i18n, categories, place_photos(photo_uri, is_cover, is_hidden, sort_order))')
+    .select('id, city_id, at, note, audience, checkin_photos(id, path, width, height, position, hidden_at), places(slug, name_en, name_vi, i18n, categories, review_status, place_photos(photo_uri, is_cover, is_hidden, sort_order))')
     .eq('user_id', ownerId)
     .order('at', { ascending: false });
   if (error) throw new Error(error.message);
@@ -56,6 +61,10 @@ export async function fetchMyCheckins(ownerId: string): Promise<Checkin[]> {
       ? {
         name_en: r.places.name_en, name_vi: r.places.name_vi, i18n: r.places.i18n ?? null,
         cover: coverUri(r.places.place_photos), categories: r.places.categories ?? [],
+        // The rule `person_checkins` marks a visit by
+        // (`20261201100000_checkin_pending_place.sql`): pending is a place
+        // waiting for its review, not one unpublished or flagged.
+        pending: r.places.review_status === 'pending',
       }
       : null,
   }));

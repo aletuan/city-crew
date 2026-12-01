@@ -104,11 +104,11 @@ describe('VisitedScreen', () => {
     expect(months).toEqual(['October 2026', 'September 2026']);
     const rows = screen.getAllByTestId('visit-row');
     expect(rows.map((r) => within(r).getByTestId('visit-name').textContent)).toEqual(['pizza en', 'cong en', 'cong en']);
-    // The meta: the date, the time and the city, in that order — and no
-    // weekday: a visit already made is placed by its date, as a receipt is.
-    expect(within(rows[0]).getByTestId('visit-meta').textContent).toMatch(/^15 Oct · \d\d:\d\d · Saigon$/);
-    expect(within(rows[1]).getByTestId('visit-meta').textContent).toMatch(/Hanoi$/);
-    expect(within(rows[0]).getByTestId('visit-meta').textContent).toMatch(/\d\d:\d\d/);
+    // The meta: the date and the city, in that order — no weekday (a
+    // visit already made is placed by its date, as a receipt is) and,
+    // from 2 Dec 2026, no clock: the hour files nothing on a list by month.
+    expect(within(rows[0]).getByTestId('visit-meta').textContent).toBe('15 Oct · Saigon');
+    expect(within(rows[1]).getByTestId('visit-meta').textContent).toBe('12 Oct · Hanoi');
   });
 
   it('speaks the reader\u2019s language for the name, the month and the city', () => {
@@ -117,7 +117,7 @@ describe('VisitedScreen', () => {
     show();
     expect(screen.getByText('Tháng 10, 2026')).toBeTruthy();
     expect(screen.getByTestId('visit-name').textContent).toBe('cong vi');
-    expect(screen.getByTestId('visit-meta').textContent).toMatch(/^15\/10 · \d\d:\d\d · Hà Nội$/);
+    expect(screen.getByTestId('visit-meta').textContent).toBe('15/10 · Hà Nội');
     expect(screen.getByText('1 địa điểm · 1 thành phố')).toBeTruthy();
   });
 
@@ -135,7 +135,8 @@ describe('VisitedScreen', () => {
     expect(metas[0]).toMatch(/Saigon$/);
     // A city the app no longer knows adds nothing to the line.
     expect(metas[1]).not.toMatch(/·\s*$/);
-    expect(metas[1].split('·')).toHaveLength(2);
+    // The date alone, now that the clock is gone.
+    expect(metas[1]).toBe('10/14');
   });
 
   it('opens the place, when there is one to open', () => {
@@ -467,75 +468,50 @@ describe('VisitedScreen', () => {
     });
   });
 
-  // ── the note on a visit (24 Nov 2026) ──
+  // ── a row to read (owner, 2 Dec 2026) ──
 
-  it('reads a visit’s note under its date, and asks for one on a visit that has none', () => {
+  it('reads a visit’s words under its date, two lines at most, and asks for none where there are none', () => {
     data.visits.data = [
       visit('k2', 'cong', '2026-10-08T03:00:00Z', { note: 'Crisp sourdough.' }),
       visit('k1', 'giang', '2026-10-01T03:00:00Z'),
     ];
     show();
     const [noted, bare] = screen.getAllByTestId('visit-row');
-    expect(within(noted).getByTestId('visit-note').textContent).toBe('Crisp sourdough.');
-    expect(within(noted).queryByTestId('visit-note-add')).toBeNull();
-    expect(within(bare).getByTestId('visit-note-add').textContent).toBe('Write a few lines about this visit');
+    const note = within(noted).getByTestId('visit-note');
+    expect(note.textContent).toBe('Crisp sourdough.');
+    expect(getComputedStyle(note).webkitLineClamp).toBe('2');
+    expect(within(bare).queryByTestId('visit-note')).toBeNull();
+    expect(within(bare).queryByTestId('visit-note-add')).toBeNull();
   });
 
-  it('opens the sheet over that visit from its line, not the place, with the visit’s own words and day', async () => {
-    data.visits.data = [
-      // Midday UTC: the same day on the suite's New York clock.
-      visit('k2', 'cong', '2026-10-08T12:00:00Z', { note: 'Crisp sourdough.' }),
-      visit('k1', 'giang', '2026-10-01T03:00:00Z'),
-    ];
+  it('has one thing to press on a row, the place: the words open no sheet', () => {
+    data.visits.data = [visit('k2', 'cong', '2026-10-08T12:00:00Z', { note: 'Crisp sourdough.' })];
     const { raw } = show();
-    expect(screen.queryByTestId('checkin-sheet')).toBeNull();
+    const row = screen.getByTestId('visit-row');
+    // The row itself is the only control in it.
+    expect(within(row).queryAllByRole('button')).toHaveLength(0);
     fireEvent.click(screen.getByTestId('visit-note'));
-    const sheet = await screen.findByTestId('checkin-sheet');
-    expect(raw.navigate).not.toHaveBeenCalled();
-    expect(within(sheet).getByTestId('checkin-sheet-name').textContent).toBe('cong en');
-    expect(within(sheet).getByTestId('checkin-sheet-when').textContent).toBe('8 Oct');
-    expect((within(sheet).getByTestId('checkin-sheet-note') as HTMLTextAreaElement).value).toBe('Crisp sourdough.');
-    // An old visit is edited, not just made; and one never answered
-    // opens as private, whatever the reader answers nowadays.
-    expect(within(sheet).queryByTestId('checkin-sheet-done')).toBeNull();
-    expect(within(sheet).getByTestId('checkin-sheet-seen-private').getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByTestId('checkin-sheet')).toBeNull();
+    expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cong' });
+    expect(data.saveCheckin).not.toHaveBeenCalled();
   });
 
-  it('saves the words to the visit whose line was pressed, and asks the list again', async () => {
+  it('says who sees each visit after its city: its answer, private where it gave none, pending at an unreviewed place', () => {
+    const at = (p: Checkin['place'], pending: boolean) => ({ ...p!, pending });
     data.visits.data = [
-      visit('k2', 'cong', '2026-10-08T03:00:00Z', { note: 'Crisp sourdough.' }),
-      visit('k1', 'giang', '2026-10-01T03:00:00Z'),
+      visit('k5', 'wait', '2026-10-09T03:00:00Z', { audience: 'public', place: at(visit('', 'wait', '').place, true) }),
+      visit('k4', 'pub', '2026-10-08T03:00:00Z', { audience: 'public', place: at(visit('', 'pub', '').place, false) }),
+      visit('k3', 'fri', '2026-10-07T03:00:00Z', { audience: 'friends' }),
+      visit('k2', 'own', '2026-10-06T03:00:00Z', { audience: 'private' }),
+      visit('k1', 'old', '2026-10-05T03:00:00Z'),
+      visit('k0', '', '2026-10-04T03:00:00Z', { audience: 'public', place: null }),
     ];
     show();
-    fireEvent.click(screen.getByTestId('visit-note-add'));
-    await screen.findByTestId('checkin-sheet');
-    fireEvent.change(screen.getByTestId('checkin-sheet-note'), { target: { value: 'Egg coffee, upstairs.' } });
-    fireEvent.click(screen.getByTestId('checkin-sheet-save'));
-    await waitFor(() => expect(data.saveCheckin).toHaveBeenCalledWith('k1', { note: 'Egg coffee, upstairs.' }));
-    await waitFor(() => expect(data.visits.reload).toHaveBeenCalledTimes(1));
-    document.querySelectorAll('[class*="r-animationKeyframes"]').forEach((el) => fireEvent.animationEnd(el));
-    await waitFor(() => expect(screen.queryByTestId('checkin-sheet')).toBeNull());
-  });
-
-  it('puts the sheet away on a tap outside it, having written nothing and asked nothing again', async () => {
-    data.visits.data = [visit('k1', 'giang', '2026-10-01T03:00:00Z')];
-    show();
-    fireEvent.click(screen.getByTestId('visit-note-add'));
-    await screen.findByTestId('checkin-sheet');
-    fireEvent.change(screen.getByTestId('checkin-sheet-note'), { target: { value: 'Never mind.' } });
-    fireEvent.click(screen.getByTestId('checkin-sheet-close'));
-    document.querySelectorAll('[class*="r-animationKeyframes"]').forEach((el) => fireEvent.animationEnd(el));
-    await waitFor(() => expect(screen.queryByTestId('checkin-sheet')).toBeNull());
-    expect(data.saveCheckin).not.toHaveBeenCalled();
-    expect(data.visits.reload).not.toHaveBeenCalled();
-  });
-
-  it('names a place that was removed on its sheet too', async () => {
-    data.visits.data = [visit('k1', '', '2026-10-01T03:00:00Z', { place_slug: null as unknown as string, place: null })];
-    show();
-    fireEvent.click(screen.getByTestId('visit-note-add'));
-    const sheet = await screen.findByTestId('checkin-sheet');
-    expect(within(sheet).getByTestId('checkin-sheet-name').textContent).toBe('A place that was removed');
+    const seen = screen.getAllByTestId('visit-row').map((r) => within(r).getByTestId('visit-seen').getAttribute('aria-label'));
+    // Pending wins over the answer: nobody else is sent that visit.
+    expect(seen).toEqual(['Pending', 'Public', 'Friends', 'Private', 'Private', 'Public']);
+    // The mark is beside the date's line, not in it: the line stays the words.
+    expect(screen.getAllByTestId('visit-meta')[0].textContent).toBe('9 Oct · Hanoi');
   });
 
   it('goes back from its header', () => {
