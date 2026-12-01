@@ -23,6 +23,15 @@ vi.mock('../../lib/catalog', () => ({ usePlaces: () => ({ data: state.places }),
 vi.mock('../../lib/checkins', () => ({ useMyCheckins: () => ({ data: state.visits }) }));
 vi.mock('../../lib/save', () => ({ useSavedSlugs: (on: boolean) => { state.savedAsked.push(on); return on ? state.saved : new Set(); } }));
 vi.mock('../../lib/city', () => ({ useCity: () => ({ city: null }) }));
+// Where the phone is — `useNearFix` has its own tests; here, what the
+// sheet draws for each answer.
+const near = vi.hoisted(() => ({
+  state: 'none' as 'idle' | 'ask' | 'finding' | 'found' | 'none',
+  at: null as { lat: number; lng: number } | null,
+  allow: vi.fn(),
+  asked: [] as boolean[],
+}));
+vi.mock('./useNearFix', () => ({ useNearFix: (on: boolean) => { near.asked.push(on); return { state: near.state, at: near.at, allow: near.allow }; } }));
 
 const place = (slug: string, name: string) => ({
   slug, name_en: name, name_vi: name, categories: ['cafes'], place_photos: [], opening_hours: null, rating: null,
@@ -42,6 +51,7 @@ beforeEach(() => {
   state.visits = [];
   state.saved = new Set();
   state.savedAsked = [];
+  near.state = 'none'; near.at = null; near.allow.mockClear(); near.asked = [];
 });
 
 describe('CheckinPicker', () => {
@@ -119,5 +129,115 @@ describe('CheckinPicker', () => {
     show();
     expect(screen.getByTestId('checkin-picker-been').textContent).toContain('Đã từng đến');
     expect((screen.getByTestId('checkin-picker-input') as HTMLInputElement).placeholder).toBe('Tìm quán theo tên');
+  });
+
+  // 0.001 of latitude is 111 m: `n(slug, k)` stands k × 111 m north.
+  describe('near you', () => {
+    const HERE = { lat: 10.78, lng: 106.7 };
+    const n = (slug: string, k: number) => ({ ...place(slug, slug), lat: HERE.lat + k * 0.001, lng: HERE.lng }) as Place;
+    const found = () => { near.state = 'found'; near.at = HERE; };
+
+    it('reads where the phone is only while it is up', () => {
+      show({ visible: false });
+      expect(near.asked.every((on) => on === false)).toBe(true);
+      show();
+      expect(near.asked.at(-1)).toBe(true);
+    });
+
+    it('lists the nearest within 300 m first, each with how far, over the other shelves', () => {
+      state.places = [n('two', 2), n('one', 1), n('four', 4), PHO];
+      state.saved = new Set(['pho', 'one']);
+      found();
+      show();
+      const shelf = screen.getByTestId('checkin-picker-near');
+      expect(shelf.textContent).toContain('Near you');
+      expect(rowsIn(shelf)).toEqual(['checkin-pick-one', 'checkin-pick-two']);
+      expect(screen.getByTestId('checkin-pick-one').textContent).toContain('100 m');
+      expect(screen.getByTestId('checkin-pick-two').textContent).toContain('200 m');
+      // Once on the sheet: the saved one that is near is not drawn again.
+      expect(rowsIn(screen.getByTestId('checkin-picker-list'))).toEqual(['checkin-pick-one', 'checkin-pick-two', 'checkin-pick-pho']);
+      expect(screen.getByTestId('checkin-pick-pho').textContent).not.toMatch(/\d m/);
+    });
+
+    it('holds five, and offers the rest out to 500 m on a press', () => {
+      state.places = [0.2, 0.4, 0.6, 0.8, 1, 1.2, 3.5, 4.4, 6].map((k, i) => n(`p${i}`, k));
+      found();
+      show();
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toHaveLength(5);
+      fireEvent.click(screen.getByTestId('checkin-picker-more'));
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'].map((slug) => `checkin-pick-${slug}`));
+      expect(screen.queryByTestId('checkin-picker-more')).toBeNull();
+    });
+
+    it('offers no more when there is no more within 500 m', () => {
+      state.places = [n('one', 1), n('beyond', 6)];
+      found();
+      show();
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toEqual(['checkin-pick-one']);
+      expect(screen.queryByTestId('checkin-picker-more')).toBeNull();
+    });
+
+    it('says so when nothing is within 300 m, and still offers what is within 500', () => {
+      state.places = [n('four', 4)];
+      found();
+      show();
+      expect(screen.getByTestId('checkin-picker-nowhere').textContent).toBe('No place in City Crew within 300 m of you.');
+      expect(screen.queryByTestId('checkin-picker-hint')).toBeNull();
+      fireEvent.click(screen.getByTestId('checkin-picker-more'));
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toEqual(['checkin-pick-four']);
+      expect(screen.queryByTestId('checkin-picker-nowhere')).toBeNull();
+    });
+
+    it('goes back to five the next time, after a pick and after a close', () => {
+      state.places = [0.2, 0.4, 0.6, 0.8, 1, 1.2, 3.5].map((k, i) => n(`p${i}`, k));
+      found();
+      show();
+      fireEvent.click(screen.getByTestId('checkin-picker-more'));
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toHaveLength(7);
+      fireEvent.click(screen.getByTestId('checkin-pick-p0').firstElementChild as Element);
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toHaveLength(5);
+      fireEvent.click(screen.getByTestId('checkin-picker-more'));
+      fireEvent.click(screen.getByTestId('checkin-picker-close'));
+      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toHaveLength(5);
+    });
+
+    // Offered, not asked: the system's question comes from this press.
+    it('offers it as a row where location is not allowed yet, and asks on the press', () => {
+      near.state = 'ask';
+      show();
+      const row = screen.getByTestId('checkin-picker-allow');
+      expect(row.textContent).toContain('Places near you');
+      expect(row.textContent).toContain('Your location is used on this phone only');
+      expect(screen.queryByTestId('checkin-picker-hint')).toBeNull();
+      expect(near.allow).not.toHaveBeenCalled();
+      fireEvent.click(row);
+      expect(near.allow).toHaveBeenCalledTimes(1);
+    });
+
+    it('says it is looking while it is, with the shelves under it', () => {
+      near.state = 'finding';
+      state.saved = new Set(['slow']);
+      show();
+      expect(screen.getByTestId('checkin-picker-finding').textContent).toBe('Finding where you are…');
+      expect(screen.queryByTestId('checkin-picker-near')).toBeNull();
+      expect(rowsIn(screen.getByTestId('checkin-picker-saved'))).toEqual(['checkin-pick-slow']);
+    });
+
+    it('draws none of it for a name typed', async () => {
+      state.places = [n('one', 1), SLOW];
+      found();
+      show();
+      type('slow');
+      await waitFor(() => expect(rowsIn(screen.getByTestId('checkin-picker-list'))).toEqual(['checkin-pick-slow']));
+      expect(screen.queryByTestId('checkin-picker-near')).toBeNull();
+    });
+
+    it('draws nothing for it when refused, and the sheet is as it was', () => {
+      state.places = [n('one', 1)];
+      near.state = 'none';
+      show();
+      for (const id of ['checkin-picker-near', 'checkin-picker-allow', 'checkin-picker-finding']) expect(screen.queryByTestId(id)).toBeNull();
+      expect(screen.getByTestId('checkin-picker-hint')).toBeTruthy();
+    });
   });
 });

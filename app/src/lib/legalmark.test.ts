@@ -143,7 +143,11 @@ describe('against the real documents', () => {
     // photos are, and a reader skimming the bold would otherwise take
     // theirs for one of them — and the moderation paragraph's lead-in, as
     // "Comments." has. No link: both name what the app does.
+    //
+    // 68 became 70 when "Places near you" entered the policy's list of
+    // what a position is used for (N3 of docs/profile-create-plan.md):
+    // per language, the item's opening words, as its neighbours have.
     expect(links).toBe(24);
-    expect(bolds).toBe(68);
+    expect(bolds).toBe(70);
   });
 });

@@ -148,7 +148,7 @@ import { useDuckOnScroll } from '../components/tabBarDuck';
 import { useProfile, useSession } from '../lib/auth';
 import { useVisitCards } from './person/CheckinAct';
 import Shared, { useReach } from './person/Shared';
-import { CreateRow } from './person/Create';
+import { CreateRow, FeedName } from './person/Create';
 import { Requests } from './person/Requests';
 import { FindField, usePageFind, useSwapFade } from './person/Find';
 import { OwnTools, Search } from './person/Tools';
@@ -798,6 +798,7 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
       {own && me ? <Requests me={me} onOpen={() => toProfileRoom(navigation, 'Crew')} /> : null}
       {/* The feed's name, and what puts something in it — `person/Create`. */}
       {own && me ? <CreateRow uid={me} onCollection={() => navigation.navigate('CollectionForm', { then: 'open' })} onChecked={onChecked} /> : null}
+      {own ? null : <FeedName />}
     </>
   );
 }

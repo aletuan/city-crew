@@ -122,10 +122,23 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
   thành phố đang chọn.
   Cùng PR: hàng "Hoạt động" bỏ lề riêng (tên sát mép trái, pill sát mép
   phải của trang), theo ảnh chụp của chủ dự án ngày 1/12.
-- [ ] **N3 — Gần bạn.** 5 quán trong 300 m, "Xem thêm" tới 500 m, khoảng
-  cách trên mỗi dòng. Đọc `app/src/lib/legal.ts` và
-  `docs/store/app-privacy-labels.md` trước: vị trí chỉ dùng trên máy,
-  và câu chữ phải nói đúng như vậy.
+- [x] **N3 — Gần bạn.** `person/useNearFix` và `checkinPicks.nearby`: 5
+  quán gần nhất trong 300 m, mỗi dòng có khoảng cách, "Xem thêm quán gần
+  đây" nới tới 500 m (tối đa 15 dòng) và chỉ hiện khi có thêm quán để
+  xem. Quán đã ở mục Gần bạn thì không lặp lại ở hai kệ dưới.
+  **Quyền vị trí không bị hỏi khi mở sheet:** đã cho phép thì có Gần bạn
+  ngay; chưa thì có một dòng "Quán gần bạn", bấm vào mới hiện câu hỏi
+  của hệ điều hành. Từ chối, hoặc không lấy được vị trí, thì sheet như
+  N2.
+  Vị trí: lấy lần định vị máy đang giữ nếu chưa quá 2 phút và sai số
+  dưới 100 m, không thì định vị mới ở mức "trăm mét". Đây là giới hạn
+  chọn, chưa đo trên máy.
+  Chính sách (`lib/legal.ts`, trang `privacy.html`): mục "Vị trí của bạn
+  và bản đồ" từ ba chỗ thành bốn, thêm "Địa điểm gần bạn" — chỉ trên
+  điện thoại, cho sắp theo khoảng cách (đã có từ trước, chưa được nêu)
+  và cho check-in. Ngày hiệu lực 1/12/2026.
+  Cùng PR (chủ dự án, 1/12): trang của người khác có tiêu đề "Hoạt
+  động", không có pill (`FeedName`), sau cùng cờ.
 - [ ] **N4 — Quán chưa có.** Dòng "Không thấy quán của bạn?" dùng luồng
   Google của màn Tìm kiếm; `fetch-place` nhận thêm vị trí để ưu tiên kết
   quả gần. Đọc `tech-eval-app-store.md` trước khi đụng `import-place.ts`.
@@ -138,4 +151,5 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
 1. Bộ sưu tập rỗng có lên feed của Trang cá nhân không. Đề xuất: không,
    cho tới khi có một quán. Chưa kiểm feed hôm nay làm gì.
 2. Khi quán được duyệt, có báo cho người đã check-in không.
-3. Trang của người khác: chỗ của pill để trống, hay dành cho việc khác.
+3. ~~Trang của người khác: chỗ của pill để trống, hay dành cho việc khác.~~
+   Tiêu đề "Hoạt động" đứng một mình, không pill (chủ dự án, 1/12).

@@ -11,7 +11,7 @@ import { act, fireEvent, render, screen, waitFor } from '../../uitest/render';
 import { appFlags } from '../../lib/flags';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { actionStyles } from '../placeDetail/Actions';
-import { CreateRow } from './Create';
+import { CreateRow, FeedName } from './Create';
 
 const lang = vi.hoisted(() => ({ now: 'en' as 'en' | 'vi' }));
 vi.mock('../../lib/i18n', () => ({ useI18n: () => ({ lang: lang.now, t: (en: string, viText: string) => (lang.now === 'vi' ? viText : en) }) }));
@@ -151,5 +151,23 @@ describe('CreateRow', () => {
     lang.now = 'vi';
     row();
     expect(screen.getByTestId('person-create').textContent).toBe('Hoạt độngCheck-inBộ sưu tập');
+  });
+});
+
+// Somebody else's page: the same word over the same thing, and no pill.
+describe('FeedName', () => {
+  it('is nothing while the switch is off', () => {
+    render(<FeedName />);
+    expect(screen.queryByTestId('person-feed-name')).toBeNull();
+  });
+
+  it('names the feed, at the page’s left edge, with nothing to press', () => {
+    appFlags.set('profile_create', true);
+    render(<FeedName />);
+    const row = screen.getByTestId('person-feed-name');
+    expect(row.textContent).toBe('Activity');
+    expect(screen.getByRole('heading', { name: 'Activity' })).toBeTruthy();
+    expect(row.querySelector('[role="button"]')).toBeNull();
+    expect(getComputedStyle(row).paddingLeft).toBe('0px');
   });
 });

@@ -1203,10 +1203,21 @@ describe('lists that are not for everybody', () => {
         expect(navigation.navigate).not.toHaveBeenCalled();
       });
 
-      it('is not on somebody else’s page', async () => {
+      // Their page has the name and not the pill (owner, 1 Dec 2026).
+      it('is the name alone on somebody else’s page, and never both on one', async () => {
         appFlags.restore({ profile_create: true });
         await show('lan');
         expect(screen.queryByTestId('person-create')).toBeNull();
+        expect(screen.getByTestId('person-feed-name').textContent).toBe('Activity');
+        cleanup();
+        await show('me');
+        expect(screen.queryByTestId('person-feed-name')).toBeNull();
+        expect(screen.getByTestId('person-create')).toBeTruthy();
+      });
+
+      it('leaves somebody else’s page as it was while the switch is off', async () => {
+        await show('lan');
+        expect(screen.queryByTestId('person-feed-name')).toBeNull();
       });
     });
 
