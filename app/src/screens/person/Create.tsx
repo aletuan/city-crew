@@ -126,6 +126,23 @@ function useCheckinFromHere(uid: string, onChecked: () => void) {
   };
 }
 
+/**
+ * The feed's name alone, on somebody else's page (owner, 1 Dec 2026):
+ * the same word over the same thing, without the pill — there is nothing
+ * of theirs for a visitor to make. Behind the same switch as your own,
+ * so the two pages gain the name together.
+ */
+export function FeedName() {
+  const { t } = useI18n();
+  const on = useFlag('profile_create');
+  if (!on) return null;
+  return (
+    <View style={s.row} testID="person-feed-name">
+      <Text style={s.name} accessibilityRole="header">{t('Activity', 'Hoạt động', 'アクティビティ', '动态', '動態')}</Text>
+    </View>
+  );
+}
+
 /** The row, on your own page and while the switch is on; else nothing. */
 export function CreateRow(props: { uid: string; onCollection: () => void; onChecked: () => void }) {
   const on = useFlag('profile_create');

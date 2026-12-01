@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../../lib/data';
-import { HITS, hitsFor, SHELF, shelves } from './checkinPicks';
+import { HITS, hitsFor, NEAR_M, NEAR_MORE, NEAR_MORE_M, nearby, SHELF, shelves } from './checkinPicks';
 
 const place = (slug: string, name = slug): Place => ({ slug, name_en: name, name_vi: name, categories: ['cafes'] }) as unknown as Place;
 const at = (place_slug: string, day: number) => ({ place_slug, at: `2026-11-${String(day).padStart(2, '0')}T10:00:00Z` });
@@ -33,6 +33,13 @@ describe('shelves', () => {
     expect(out.saved.map((p) => p.slug)).toEqual(['f', 'g']);
   });
 
+  it('leaves out what is already drawn as near, and fills the shelf from the rest', () => {
+    const visits = ['a', 'b', 'c', 'd', 'e', 'f'].map((s, i) => at(s, 20 - i));
+    const out = shelves(places, new Set(['a', 'g']), visits, new Set(['a', 'c']));
+    expect(out.been.map((p) => p.slug)).toEqual(['b', 'd', 'e', 'f']);
+    expect(out.saved.map((p) => p.slug)).toEqual(['g']);
+  });
+
   it('is two empty shelves for somebody new', () => {
     expect(shelves(places, new Set(), [])).toEqual({ been: [], saved: [] });
   });
@@ -58,5 +65,38 @@ describe('hitsFor', () => {
   it('stops at twenty', () => {
     const many = Array.from({ length: HITS + 6 }, (_, i) => place(`bar-${i}`, `Bar ${i}`));
     expect(hitsFor(many, 'bar', {})).toHaveLength(HITS);
+  });
+});
+
+// One degree of latitude is 111.2 km, so 0.001 is 111 m: the places
+// below stand 111, 222, … m due north of the reader.
+describe('nearby', () => {
+  const here = { lat: 10.78, lng: 106.7 };
+  const north = (slug: string, steps: number) => ({ ...place(slug), lat: here.lat + steps * 0.001, lng: here.lng }) as Place;
+  const places = [north('far', 4), north('third', 3), north('first', 1), north('second', 2), north('edge', 4.4)];
+
+  it('lists what stands within the distance, nearest first, each with how far', () => {
+    const out = nearby(places, here, NEAR_M, SHELF);
+    expect(out.map((n) => n.place.slug)).toEqual(['first', 'second']);
+    expect(out.map((n) => Math.round(n.km * 1000))).toEqual([111, 222]);
+  });
+
+  it('reaches further when asked: 500 m takes the ones at 334, 445 and 489', () => {
+    expect(nearby(places, here, NEAR_MORE_M, NEAR_MORE).map((n) => n.place.slug)).toEqual(['first', 'second', 'third', 'far', 'edge']);
+  });
+
+  it('holds no more rows than asked for, and keeps the nearest', () => {
+    expect(nearby(places, here, NEAR_MORE_M, 2).map((n) => n.place.slug)).toEqual(['first', 'second']);
+  });
+
+  it('counts a place at the distance itself as within it', () => {
+    const onIt = { ...place('at'), lat: here.lat, lng: here.lng } as Place;
+    expect(nearby([onIt], here, 0, SHELF).map((n) => n.place.slug)).toEqual(['at']);
+  });
+
+  it('passes over a place with nowhere on the map', () => {
+    const lost = [{ ...place('no-lat'), lat: null, lng: 106.7 }, { ...place('no-lng'), lat: 10.78, lng: null }] as unknown as Place[];
+    // However far is asked for: with no longitude a place is not "far", it is nowhere.
+    expect(nearby(lost, here, Infinity, SHELF)).toEqual([]);
   });
 });

@@ -7,13 +7,26 @@
 // they saved and have not been to. The plan said "saved and lately
 // seen"; the app keeps no list of places lately opened (only searches,
 // `lib/recents`), and one kept for this alone was not worth a store.
-// "Near you" is N3 and goes above both.
+//
+// Above both, once the phone says where it is: the places nearest it
+// (N3). The rule is a number of places, with a distance only as its
+// ceiling — the catalog is too uneven for a radius. Standing at a
+// published place on 1 Dec 2026, the others within 300 m were 7 at the
+// median in Sài Gòn, 9 in Hà Nội, 2 in Đà Lạt and 1 in Đà Nẵng; within
+// 500 m, 20, 19, 6 and 5, and 71 at the most. So: the five nearest
+// within 300 m — the distance at which more than half of the two large
+// cities' places have five neighbours, and past which a place is not
+// "where I am" but a search — and, asked for, more of them out to
+// 500 m. Never the nearest one alone: in Sài Gòn a tenth of the places
+// have another within 9 m, which no phone's fix tells apart.
+// (`docs/profile-create-plan.md` has the table.)
 //
 // After: the catalog's own search (`findPlaces`), exact hits only. Its
 // second tier — places of a *kind* the words name — answers "somewhere
 // like this", which is not the question of somebody standing in one.
 
 import type { Checkin } from '../../lib/checkin';
+import { distanceKm } from '../../lib/geo';
 import { findPlaces, type TermMap } from '../../lib/search';
 import type { Place } from '../../lib/data';
 
@@ -25,9 +38,34 @@ export const SHELF = 5;
  *  that a fourth letter would have cut. */
 export const HITS = 20;
 
+/** "Near you" is within this of the phone, in metres. */
+export const NEAR_M = 300;
+/** …and, asked for more, within this. */
+export const NEAR_MORE_M = 500;
+/** Rows of the longer list: three shelves' worth. A bound, as `HITS` is:
+ *  52 places stand within 500 m at the ninetieth percentile in Sài Gòn,
+ *  and the sixteenth nearest is nobody's "here". */
+export const NEAR_MORE = 15;
+
+export type Near = { place: Place; km: number };
+
+/** The places nearest `at`, nearest first, none further than `withinM`. */
+export function nearby(places: readonly Place[], at: { lat: number; lng: number }, withinM: number, rows: number): Near[] {
+  const out: Near[] = [];
+  for (const place of places) {
+    if (place.lat == null || place.lng == null) continue;
+    const km = distanceKm(at.lat, at.lng, place.lat, place.lng);
+    if (km * 1000 <= withinM) out.push({ place, km });
+  }
+  return out.sort((a, b) => a.km - b.km).slice(0, rows);
+}
+
+/** `skip`: the places already drawn as near, so none stands twice. */
 export function shelves(
   places: readonly Place[], saved: ReadonlySet<string>, visits: readonly Pick<Checkin, 'place_slug' | 'at'>[],
+  skip: ReadonlySet<string> = new Set(),
 ): { been: Place[]; saved: Place[] } {
+  places = places.filter((p) => !skip.has(p.slug));
   const bySlug = new Map(places.map((p) => [p.slug, p]));
   const been: Place[] = [];
   for (const v of [...visits].sort((a, b) => b.at.localeCompare(a.at))) {

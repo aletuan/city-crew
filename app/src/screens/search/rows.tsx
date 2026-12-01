@@ -144,8 +144,12 @@ export function Browse({ cats, onPick }: { cats: string[]; onPick: (label: strin
 }
 
 /** A place on the Most popular or Recently added shelf. */
-export function ShelfRow({ place: pl, kind, now, tz, toggle, onOpen }: {
+export function ShelfRow({ place: pl, kind, now, tz, toggle, onOpen, distance }: {
   place: Place;
+  /** How far from the reader, already in words: it leads the line under
+   *  the name, where the check-in picker lists what is near
+   *  (`person/CheckinPicker`). */
+  distance?: string;
   kind: 'popular' | 'latest';
   now: Date;
   tz: string;
@@ -170,7 +174,7 @@ export function ShelfRow({ place: pl, kind, now, tz, toggle, onOpen }: {
   // lists can never learn to disagree about what an hour says.
   const when = openFragment(openState(pl.opening_hours, now, tz), t);
   const area = localized(pl, 'neighborhood', lang);
-  const meta = [area, when].filter(Boolean).join(' · ');
+  const meta = [distance, area, when].filter(Boolean).join(' · ');
   return (
     <PressableScale
       contentStyle={s.row}
