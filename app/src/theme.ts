@@ -839,8 +839,19 @@ export const type = {
   /** Large screen title — the one place the display face carries a whole line.
    *  30, from 34 (owner, 25 Oct 2026): beside the 22pt section headings it
    *  stood a size too loud, and on the tabs whose title stays put it kept
-   *  height from the list. Still two clear steps above `section`. */
-  title: { fontSize: 30, fontFamily: display.bold, letterSpacing: 0.3 },
+   *  height from the list. Still two clear steps above `section`.
+   *
+   *  26, from 30 (owner, 1 Dec 2026), and with it the scale of titles is
+   *  three sizes where it was four: 26 where a reader arrives (a tab, the
+   *  hero, the three ways in — `titleDetail`), 22 for the name of a thing
+   *  on its photograph, 20 for a page reached from another. At 30 the
+   *  step down to what stood under it was 1.5 (a 20pt heading) and then
+   *  1.1; it is 1.3 and 1.1 now. Collections was the page that showed it:
+   *  its featured list was named at 26 under a 30pt title, 1.15 apart —
+   *  that name is 22 now, with the other names on photographs.
+   *  Everything at 20 was weighed and ruled out: a tab's name would stand
+   *  level with the headings under it. */
+  title: { fontSize: 26, fontFamily: display.bold, letterSpacing: 0.3 },
   /** Title of a screen that opens over another one, where a back control
    *  and the title share the top of the page. Same face as `title`: a
    *  screen's name should not change typeface with how it was reached. */

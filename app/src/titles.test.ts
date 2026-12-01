@@ -36,6 +36,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { type } from './theme';
 
 const ROOT = __dirname;
 
@@ -153,5 +154,33 @@ describe('a sheet’s title', () => {
   it.each(['components/AuthSheet.tsx', 'screens/sketching/styles.ts'])('is a headline in %s', (file) => {
     expect(titleOf(file)).toContain('...type.headline');
     expect(titleOf(file)).not.toMatch(/fontSize/);
+  });
+});
+
+// ── and the three sizes a title has (1 Dec 2026) ──
+//
+// 26 where a reader arrives, 22 for the name of a thing on its
+// photograph, 20 for a page reached from another. Collections named its
+// featured list at 26 under a title of 30, and that is what this holds:
+// nothing on a photograph is named at the size of the page it is on.
+describe('the sizes of a title', () => {
+  const styleOf = (file: string, name: string) =>
+    new RegExp(`\\n  ${name}: \\{([^}]*)\\}`).exec(readFileSync(join(ROOT, file), 'utf8'))?.[1] ?? '';
+
+  it('are three: where you arrive, a name on a photograph, a page inside', () => {
+    expect(type.title.fontSize).toBe(26);
+    expect(type.titleDetail.fontSize).toBe(type.title.fontSize);
+    expect(type.titleCompact.fontSize).toBe(20);
+  });
+
+  it.each([
+    ['screens/collections/styles.ts', 'mosaicTitleFeatured'],
+    ['screens/collectionDetail/styles.ts', 'listName'],
+  ])('names a thing on its photograph at 22 over 28 (%s)', (file, name) => {
+    expect(styleOf(file, name)).toContain('fontSize: 22, lineHeight: 28');
+  });
+
+  it('sets the hero’s line for the size it now is', () => {
+    expect(styleOf('screens/explore/styles.ts', 'heroTitle')).toContain('...type.title, lineHeight: 32');
   });
 });

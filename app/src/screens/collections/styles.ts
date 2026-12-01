@@ -3,7 +3,7 @@
 
 import { StyleSheet } from 'react-native';
 import { CHIP_H, TABS_ROW_GAP } from '../../components/ui';
-import { colors, font, mosaicScrim, onPhoto, radius, space, type } from '../../theme';
+import { colors, display, font, mosaicScrim, onPhoto, radius, space, type } from '../../theme';
 
 /** Under the open box and its kinds: the gap the tabs leave, so the
  *  shelf starts the same distance under whichever row is last. */
@@ -100,7 +100,11 @@ export const s = StyleSheet.create({
   mosaicBadgeInline: { position: 'relative', top: 0, left: 0, alignSelf: 'flex-start' },
   mosaicWordsBelow: { paddingHorizontal: 2, paddingTop: 11, paddingBottom: 0 },
   mosaicWordsFeatured: { padding: 20 },
-  mosaicTitleFeatured: { ...type.titleDetail, color: onPhoto.text, lineHeight: 32 },
+  // 22 over 28, the name of a thing on its photograph — a place's, a
+  // person's, a collection's on its own page. It was `titleDetail`, 26,
+  // under a page titled at 30 and then at 26 (owner, 1 Dec 2026): the
+  // one list would have been named as loudly as the page it is on.
+  mosaicTitleFeatured: { fontSize: 22, lineHeight: 28, fontFamily: display.bold, letterSpacing: 0.2, color: onPhoto.text },
   mosaicInkShadow: { textShadowColor: 'rgba(0,0,0,0.65)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   mosaicTitleBelow: { color: colors.text },
   // Full white on a photograph, not the 82% secondary ink: at 82% a 12–13pt
