@@ -36,6 +36,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { type } from './theme';
 
 const ROOT = __dirname;
 
@@ -129,5 +130,57 @@ describe('page titles', () => {
     expect(tag).toContain('compactTitle');
     expect(tag.endsWith('>')).toBe(true);
     expect(tag).not.toContain('<Text');
+  });
+});
+
+// ── and the sheets (1 Dec 2026) ──
+//
+// A sheet's title had five sizes, 18 to 22, each set where the sheet was
+// written. One now, `type.sheetTitle`; a sheet that asks (signing in) and
+// a state that stands in for content (nothing to plan from) wear
+// `type.headline`. Read from the source as above: a literal size put
+// back in any of these fails here.
+describe('a sheet’s title', () => {
+  const titleOf = (file: string) => /\n  title: \{([^}]*)\}/.exec(readFileSync(join(ROOT, file), 'utf8'))?.[1] ?? '';
+
+  it.each([
+    'components/ui/sheet.tsx', 'components/FriendPicker.tsx',
+    'components/ExploreFilterSheet.tsx', 'components/SaveSheet.tsx',
+  ])('is the one size in %s', (file) => {
+    expect(titleOf(file)).toContain('...type.sheetTitle');
+    expect(titleOf(file)).not.toMatch(/fontSize/);
+  });
+
+  it.each(['components/AuthSheet.tsx', 'screens/sketching/styles.ts'])('is a headline in %s', (file) => {
+    expect(titleOf(file)).toContain('...type.headline');
+    expect(titleOf(file)).not.toMatch(/fontSize/);
+  });
+});
+
+// ── and the three sizes a title has (1 Dec 2026) ──
+//
+// 26 where a reader arrives, 22 for the name of a thing on its
+// photograph, 20 for a page reached from another. Collections named its
+// featured list at 26 under a title of 30, and that is what this holds:
+// nothing on a photograph is named at the size of the page it is on.
+describe('the sizes of a title', () => {
+  const styleOf = (file: string, name: string) =>
+    new RegExp(`\\n  ${name}: \\{([^}]*)\\}`).exec(readFileSync(join(ROOT, file), 'utf8'))?.[1] ?? '';
+
+  it('are three: where you arrive, a name on a photograph, a page inside', () => {
+    expect(type.title.fontSize).toBe(26);
+    expect(type.titleDetail.fontSize).toBe(type.title.fontSize);
+    expect(type.titleCompact.fontSize).toBe(20);
+  });
+
+  it.each([
+    ['screens/collections/styles.ts', 'mosaicTitleFeatured'],
+    ['screens/collectionDetail/styles.ts', 'listName'],
+  ])('names a thing on its photograph at 22 over 28 (%s)', (file, name) => {
+    expect(styleOf(file, name)).toContain('fontSize: 22, lineHeight: 28');
+  });
+
+  it('sets the hero’s line for the size it now is', () => {
+    expect(styleOf('screens/explore/styles.ts', 'heroTitle')).toContain('...type.title, lineHeight: 32');
   });
 });

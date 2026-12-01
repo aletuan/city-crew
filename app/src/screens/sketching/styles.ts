@@ -2,12 +2,16 @@
 // its parts: as they were in one file.
 
 import { StyleSheet } from 'react-native';
-import { colors, font, radius, space } from '../../theme';
+import { colors, font, radius, space, type } from '../../theme';
 
 export const s = StyleSheet.create({
   body: { alignItems: 'center', paddingHorizontal: space.page, paddingTop: 10, gap: 14 },
 
-  title: { color: colors.text, fontSize: 27, fontFamily: 'SpaceGrotesk_700Bold', textAlign: 'center', marginTop: 6 },
+  // What is said when there is nothing to plan from, or the places did
+  // not load. `headline`, 20, as every state that stands in for content
+  // — from 27 (owner, 1 Dec 2026), which stood over the page's own title
+  // (20) and broke "Chưa đủ chỗ để dựng một ngày" onto two lines.
+  title: { color: colors.text, ...type.headline, textAlign: 'center', marginTop: 6 },
 
   // ── the rhythm between the tiers ──
   //

@@ -62,7 +62,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { FriendProfile } from '../lib/data';
 import { useI18n } from '../lib/i18n';
-import { colors, display, font, space } from '../theme';
+import { colors, font, space, type } from '../theme';
 import { Glyph, ICON } from './ui/glyph';
 import { Avatar, GradientCta, PressableScale, Sheet } from './ui';
 
@@ -247,7 +247,7 @@ function Strip({ rows, people, rowTestID, onToggle }: {
 }
 
 const s = StyleSheet.create({
-  title: { color: colors.text, fontSize: 22, fontFamily: display.bold },
+  title: { color: colors.text, ...type.sheetTitle },
   subtitle: { color: colors.textTertiary, fontSize: 14, marginTop: 3, marginBottom: 10 },
   none: { color: colors.textTertiary, fontSize: 15, lineHeight: 21, paddingVertical: 18 },
 

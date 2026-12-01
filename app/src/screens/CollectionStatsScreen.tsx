@@ -74,7 +74,8 @@
 // pressable: there is nowhere further to go from a number, and the
 // people behind the likes and copies are one Back away.
 //
-// The total is set at 30, `type.title`'s size, the app's largest type
+// The total is set at 30 (`type.title`'s size until 1 Dec 2026, when
+// titles came down to 26 and this figure was left), the app's largest type
 // (picked off the scale, not measured on a device). A narrow phone fits
 // six digits in a tile's width at that size by arithmetic — 375pt less
 // the page's two 22s, the 14 between the tiles and each tile's two 16s,
@@ -242,7 +243,7 @@ const s = StyleSheet.create({
   tileInner: { padding: space.cardPadding, gap: 6 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: { color: colors.textSecondary, ...type.meta, fontWeight: font.semibold, flexShrink: 1 },
-  total: { color: colors.text, fontSize: type.title.fontSize, fontFamily: display.bold, fontVariant: ['tabular-nums'] },
+  total: { color: colors.text, fontSize: 30, fontFamily: display.bold, fontVariant: ['tabular-nums'] },
   // The caption size the trip screens set their small lines at (13).
   week: { color: colors.textSecondary, fontSize: 13, fontVariant: ['tabular-nums'] },
 });

@@ -7,7 +7,7 @@ import type { ExploreFilters, ExploreSort, ExploreStatus, HoursWindow } from '..
 import { clockOf } from '../lib/format';
 import { answerFor, AXIS, axisOf, clockAt, headsFor } from '../lib/hoursSlider';
 import { useI18n } from '../lib/i18n';
-import { colors, display, font, radius, space } from '../theme';
+import { colors, font, radius, space, type } from '../theme';
 import { Card, fireHaptic, GradientCta, PressableScale, SECONDARY_CONTROL_H, Sheet, useReducedMotion } from './ui';
 import { HoursSlider } from './HoursSlider';
 import { SLIDE } from './SearchField';
@@ -548,7 +548,7 @@ const s = StyleSheet.create({
     // headings below take from each other.
     marginBottom: space.titleToContent,
   },
-  title: { color: colors.text, fontSize: 21, fontFamily: display.bold },
+  title: { color: colors.text, ...type.sheetTitle },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceGlass },
   // Sentence case, in ink rather than in the tertiary grey, because
   // these now head blocks of rows rather than labelling a strip of

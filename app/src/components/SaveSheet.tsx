@@ -11,7 +11,7 @@ import { Glyph, ICON } from './ui/glyph';
 import { Collection, holds, Place } from '../lib/data';
 import { useI18n } from '../lib/i18n';
 import { localized } from '../lib/localized';
-import { colors, display, font } from '../theme';
+import { colors, font, type } from '../theme';
 import { PressableScale, Sheet } from './ui';
 
 export default function SaveSheet({ place, collections, onClose, onToggle, onNew }: {
@@ -88,7 +88,7 @@ export default function SaveSheet({ place, collections, onClose, onToggle, onNew
 }
 
 const s = StyleSheet.create({
-  title: { color: colors.text, fontSize: 20, fontFamily: display.bold },
+  title: { color: colors.text, ...type.sheetTitle },
   subtitle: { color: colors.textTertiary, fontSize: 14, marginTop: 2, marginBottom: 6 },
 
   list: { maxHeight: 320 },
