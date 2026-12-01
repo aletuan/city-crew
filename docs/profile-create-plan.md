@@ -1,0 +1,125 @@
+# Tạo từ Trang cá nhân: check-in và bộ sưu tập
+
+Chủ dự án chốt ngày 1/12/2026, sau bản vẽ cùng ngày. Tài liệu này là kế
+hoạch; PR nào làm một bước thì đánh dấu bước đó ở đây trong cùng PR.
+
+## 1. Vì sao
+
+Trang cá nhân là nơi check-in và bộ sưu tập của mình hiện ra, nhưng không
+có lối tạo ở đó. Check-in hôm nay chỉ bắt đầu được từ trang một quán
+(`placeDetail/CheckinPill`), tức là phải tìm ra quán trước. Bộ sưu tập tạo
+được từ tab Bộ sưu tập, và từ Trang cá nhân chỉ khi trang còn trống.
+
+## 2. Quyết định đã chốt
+
+1. **Một hàng dưới bốn con số:** tiêu đề "Hoạt động" bên trái, pill hai
+   phần bên phải — **Check-in | + Bộ sưu tập**. Chỉ chủ trang thấy pill.
+   Tiêu đề "Hoạt động" đã bỏ ngày 20/11 (`profile-home-plan.md`, mục 4);
+   chủ dự án đưa lại ngày 1/12 vì nay nó có việc: gọi tên phần bên dưới
+   và cân với pill. Quyết định 20/11 hết hiệu lực ở điểm này.
+2. **Pill cùng kiểu trang quán** (`placeDetail/Actions`): nền thẻ, vạch
+   chia mảnh, icon và chữ, không tô nền; cao `SECONDARY_CONTROL_H` (44).
+   Check-in đứng trước và mang màu accent: nó là việc thường xuyên, tạo
+   bộ sưu tập là việc hiếm.
+3. **"+ Bộ sưu tập" mở form đang có** (`CollectionFormScreen`): không ảnh
+   bìa trong form (chủ dự án, 22/11), lưu bằng dấu tích ở đầu trang.
+   Tạo xong thì **vào thẳng trang bộ sưu tập mới**, nơi "Tìm địa điểm"
+   (`collectionDetail/OwnEmpty`) nối tiếp. Hôm nay `leaveForm` quay về
+   trang trước, trừ khi chọn Bạn bè.
+4. **"Check-in" mở một sheet chọn địa điểm:** ô tìm theo tên; "Gần bạn";
+   và một dòng cho quán chưa có trong app.
+5. **Gần bạn = 5 quán gần nhất, trong tối đa 300 m.** Không tự chọn quán
+   gần nhất. Không cho chỉnh bán kính; một dòng "Xem thêm quán gần đây"
+   nới tới 500 m. Tính trên máy từ toạ độ trong catalog (`lib/geo`),
+   không gọi Google.
+6. **Không có quyền vị trí** thì "Gần bạn" nhường chỗ cho quán đã lưu và
+   vừa xem; ô tìm vẫn dùng được.
+7. **Quán chưa có trong app:** dùng lại luồng tìm và import của màn Tìm
+   kiếm (`screens/search/google`, `fetch-place`), với các giới hạn nó đã
+   có. Chỉ gọi Google khi người dùng bấm thêm. Lượt tìm đó mang theo vị
+   trí hiện tại để quán đang ngồi lên đầu.
+8. **Check-in ở quán chưa duyệt: chỉ chủ nhân thấy cho tới khi duyệt**,
+   với nhãn "Chờ duyệt" trên thẻ.
+
+## 3. Số đo
+
+Đo ngày 1/12/2026 trên các quán đã công khai: đứng tại một quán, số quán
+khác trong bán kính (trung vị; trong ngoặc là phân vị 90).
+
+| Bán kính | Sài Gòn (584) | Hà Nội (543) | Đà Lạt (157) | Đà Nẵng (99) |
+|---|---|---|---|---|
+| 100 m | 1 (5) | 1 (5) | 0 (2) | 0 (2) |
+| 200 m | 3,5 (14) | 4 (12) | 1 (6) | 1 (3,2) |
+| 300 m | 7 (24) | 9 (22,8) | 2 (12,4) | 1 (7) |
+| 500 m | 20 (52) | 19 (43) | 6 (24) | 5 (14) |
+
+Nhiều nhất trong 500 m: 71 quán (Sài Gòn và Hà Nội). Quán gần nhất,
+trung vị: 74 m ở Sài Gòn, 78 m ở Hà Nội, 175 m ở Đà Lạt, 163 m ở Đà
+Nẵng. Ở Sài Gòn 10% số quán có quán khác cách chưa tới 9 m.
+
+Đọc ra: một bán kính cố định cho 71 dòng ở chỗ này và 1 dòng ở chỗ khác,
+nên luật chính là **số quán**, bán kính chỉ là trần. 300 m là mức mà hơn
+nửa số vị trí ở hai thành phố lớn có đủ 5 quán; 200 m thì chưa. Và 9 m
+là lý do không tự chọn: GPS không tách nổi hai quán sát vách.
+
+Giới hạn: vị trí quán được lấy làm đại diện cho vị trí người dùng, nên số
+nghiêng về khu catalog dày. Sai số GPS trên máy chưa đo.
+
+## 4. Đã cân nhắc và bỏ
+
+- **Nút "+ Tạo" mở sheet chọn loại:** thêm một lần chạm cho hai lựa chọn.
+- **Nút "+" giữa thanh tab:** bấm được từ mọi màn, nhưng thanh đã đủ năm
+  mục.
+- **Thanh trượt bán kính:** người dùng nghĩ bằng tên quán, không bằng
+  mét; ô tìm đã làm việc đó cho cả thành phố.
+- **Gợi ý gần bạn lấy từ Google:** mỗi lần mở sheet là một lần tính tiền
+  (`tech-eval-app-store.md`, C2).
+- **Check-in ở quán chưa duyệt công khai ngay:** quán chưa ai kiểm sẽ lên
+  shelf của Khám phá, kể cả địa chỉ nhà riêng.
+- **Bắt chờ duyệt mới được check-in:** ngõ cụt đúng lúc người dùng đang
+  ngồi ở quán.
+
+## 5. Hiện trạng đã đọc trong code (1/12/2026)
+
+- Chính sách ghi của `checkins` không đòi quán đã công khai:
+  `may_check_in` chỉ giới hạn 30 lượt một ngày và 10 phút một quán. Tác
+  giả đã check-in được ở quán chưa duyệt.
+- `person_checkins` lọc `is_published and review_status = 'approved'` cho
+  mọi người xem, **kể cả chủ nhân**: check-in ở quán chưa duyệt hôm nay
+  không hiện ở đâu. Quyết định 8 cần sửa chỗ này.
+- `place_guest_reviews` có lọc quán công khai. `featured_checkins` chưa
+  đọc kỹ; bước N5 phải xác nhận bằng một test trong `supabase/tests`.
+- Quán do người dùng import vào `is_published: false`
+  (`_shared/import-place.ts`), 60 lượt tìm một tài khoản một ngày, 2.000
+  lượt cả app (`fetch-place`).
+- Trang quán chưa duyệt đã có lời cho chủ nhân ("Hiện chỉ bạn thấy địa
+  điểm này…").
+
+## 6. Các bước
+
+Tất cả sau cờ `profile_create` cho tới khi N5 xong.
+
+- [ ] **N1 — Hàng "Hoạt động" và pill.** Trên trang của mình; nửa "+ Bộ
+  sưu tập" mở form, tạo xong vào trang bộ sưu tập. Nửa Check-in mở sheet
+  của N2. Kiểm trên 375pt và ở tiếng Anh, tiếng Nhật: hàng có khoảng
+  331pt.
+- [ ] **N2 — Sheet chọn địa điểm, không cần vị trí.** Ô tìm trong catalog,
+  quán đã lưu và vừa xem; chọn một quán thì mở đúng sheet check-in đang
+  có (`CheckinSheet`).
+- [ ] **N3 — Gần bạn.** 5 quán trong 300 m, "Xem thêm" tới 500 m, khoảng
+  cách trên mỗi dòng. Đọc `app/src/lib/legal.ts` và
+  `docs/store/app-privacy-labels.md` trước: vị trí chỉ dùng trên máy,
+  và câu chữ phải nói đúng như vậy.
+- [ ] **N4 — Quán chưa có.** Dòng "Không thấy quán của bạn?" dùng luồng
+  Google của màn Tìm kiếm; `fetch-place` nhận thêm vị trí để ưu tiên kết
+  quả gần. Đọc `tech-eval-app-store.md` trước khi đụng `import-place.ts`.
+- [ ] **N5 — Chờ duyệt.** Migration: `person_checkins` trả cả check-in ở
+  quán chưa duyệt **cho chính chủ**, kèm một cột để app vẽ nhãn; người
+  khác vẫn không thấy. Test cho cả ba hàm đọc. Theo `docs/migrations.md`.
+
+## 7. Còn mở
+
+1. Bộ sưu tập rỗng có lên feed của Trang cá nhân không. Đề xuất: không,
+   cho tới khi có một quán. Chưa kiểm feed hôm nay làm gì.
+2. Khi quán được duyệt, có báo cho người đã check-in không.
+3. Trang của người khác: chỗ của pill để trống, hay dành cho việc khác.
