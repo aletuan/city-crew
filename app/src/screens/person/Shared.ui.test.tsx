@@ -135,3 +135,51 @@ describe('Shared, with visits', () => {
     expect(screen.queryByTestId('person-activity')).toBeNull();
   });
 });
+
+// A list of your own, shared or public, with no place in it: no page but
+// yours draws it (`listsOn`), and its card says so (owner, 1 Dec 2026).
+describe('your own empty list, on your own page', () => {
+  const full = (slug: string, d: number) => ({ ...list(slug, d), collection_places: [{ place_id: 'p1' }] } as unknown as Collection);
+  const mine = (lists: Collection[], kindOf: (c: Collection) => 'public' | 'private' | 'friends', me: string | null = 'lan') => render(
+    <Shared
+      me={me} person={LAN} lists={lists} visits={[]} visitCard={visitCard}
+      seenOf={(c) => (kindOf(c) === 'friends' ? { kind: 'friends', n: 2 } : { kind: kindOf(c) as 'public' | 'private' })}
+      coverFor={() => undefined} onOpen={() => {}} onCreate={() => {}} onExplore={() => {}}
+    />,
+  );
+  const cards = () => screen.getAllByTestId('person-act');
+  const markOf = (el: HTMLElement) => el.querySelector('[data-testid="activity-mark"]') as HTMLElement;
+  const noteOf = (el: HTMLElement) => el.querySelector('[data-testid="person-list-unseen"]');
+
+  it('wears "No places yet" for its answer, keeps who it is for beside the count, and says nobody sees it', () => {
+    mine([list('pub', 20), list('shared', 10)], (c) => (c.slug === 'pub' ? 'public' : 'friends'));
+    const [pub, shared] = cards();
+    expect(markOf(pub).getAttribute('aria-label')).toBe('No places yet');
+    expect(markOf(pub).textContent).toBe('·No places yet');
+    expect(pub.textContent).toContain('0 places · Public');
+    expect(noteOf(pub)?.textContent).toBe('Nobody else sees this until it has its first place.');
+    expect(markOf(shared).getAttribute('aria-label')).toBe('No places yet');
+    expect(shared.textContent).toContain('0 places · Friends');
+    expect(noteOf(shared)).toBeTruthy();
+  });
+
+  it('is an ordinary card once it has a place, when it is private, and on anybody else’s page', () => {
+    mine([full('pub', 20), list('secret', 10)], (c) => (c.slug === 'pub' ? 'public' : 'private'));
+    const [pub, secret] = cards();
+    expect(markOf(pub).getAttribute('aria-label')).toBe('Public');
+    expect(pub.textContent).toContain('1 place');
+    expect(pub.textContent).not.toContain('· Public');
+    expect(noteOf(pub)).toBeNull();
+    // The padlock already says nobody sees it, with a place or without.
+    expect(markOf(secret).getAttribute('aria-label')).toBe('Private');
+    expect(noteOf(secret)).toBeNull();
+    cleanup();
+    // Not yours: a reader, or nobody signed in, is told nothing of the kind.
+    mine([list('pub', 20)], () => 'public', 'minh');
+    expect(markOf(cards()[0]).getAttribute('aria-label')).toBe('Public');
+    expect(noteOf(cards()[0])).toBeNull();
+    cleanup();
+    mine([list('pub', 20)], () => 'public', null);
+    expect(noteOf(cards()[0])).toBeNull();
+  });
+});

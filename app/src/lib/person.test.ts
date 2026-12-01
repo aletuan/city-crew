@@ -47,9 +47,10 @@ describe('listsOn', () => {
     expect(listsOn('lan', 'minh', { ...none, shelf }).map((c) => c.slug)).toEqual(['full']);
     expect(listsOn('lan', null, { ...none, shelf }).map((c) => c.slug)).toEqual(['full']);
     expect(listsOn('lan', 'lan', { ...none, shelf, mine: shelf }).map((c) => c.slug)).toEqual(['empty', 'full']);
-    // A list they shared with you is theirs to have lent empty.
-    const lent = [list('lent', { is_public: false, collection_places: none_ })];
-    expect(listsOn('lan', 'minh', { ...none, shared: lent }).map((c) => c.slug)).toEqual(['lent']);
+    // A list they shared with you waits the same way (owner, 1 Dec 2026;
+    // until then it was "theirs to have lent empty").
+    const lent = [list('lent', { is_public: false, collection_places: none_ }), list('lent-full', { is_public: false })];
+    expect(listsOn('lan', 'minh', { ...none, shared: lent }).map((c) => c.slug)).toEqual(['lent-full']);
   });
 
   it('is every list of your own on your own page, the private and the shared with the public', () => {

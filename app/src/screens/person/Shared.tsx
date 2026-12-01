@@ -165,6 +165,30 @@ export function marks(seen: ListSeen, t: T): ActivityMark {
 }
 
 /**
+ * The mark of a list of yours that nobody else is sent yet: shared or
+ * public, and empty (owner, 1 Dec 2026). In place of the globe or the
+ * two heads, as "Pending" is on a visit at an unreviewed place
+ * (`CheckinAct`): "Public" on a card no page but yours draws would be
+ * untrue. The words are the ones an empty list already wears on the
+ * Collections tab (`collections/cards`).
+ */
+function unseenMark(t: T): ActivityMark {
+  const said = t('No places yet', 'Chưa có địa điểm', 'スポットはまだありません', '还没有地点', '還沒有地點');
+  return { icon: 'time-outline', label: said, text: said };
+}
+
+/** What that means for who sees it, under the card's words: without it
+ *  the owner shows a friend the page and the friend has no such card. */
+function Unseen() {
+  const { t } = useI18n();
+  return (
+    <Text style={s.unseen} testID="person-list-unseen">
+      {t('Nobody else sees this until it has its first place.', 'Chưa ai thấy cho tới khi có địa điểm đầu tiên.', '最初のスポットが入るまで、ほかの人には表示されません。', '在加入第一个地点之前，其他人看不到。', '在加入第一個地點之前，其他人看不到。')}
+    </Text>
+  );
+}
+
+/**
  * Your own page with nothing on it: no collection, made or copied, and
  * no visit. The first thing a new reader's own page says to them.
  *
@@ -315,6 +339,11 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
   // Yours, and with somewhere for its ⋯ to go: the page says how to edit.
   const [menuFor, setMenuFor] = useState<Collection | null>(null);
   const mine = (c: Collection) => !!onEdit && !!me && c.owner_id === me;
+  // Yours, shared or public, and with no place in it: the one card on
+  // your page that nobody else's page has (`listsOn`). A private one is
+  // not this — nobody sees it with a place in it either, and its padlock
+  // already says so.
+  const unseen = (c: Collection) => !!me && c.owner_id === me && c.collection_places.length === 0 && seenOf(c).kind !== 'private';
   const ASK = t('Write a few lines about this collection', 'Viết vài dòng về bộ sưu tập này', 'このコレクションについてひとこと書く', '为这个合集写几句介绍', '為這個合集寫幾句介紹');
 
   const listCard = (c: Collection) => (
@@ -330,10 +359,14 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
       // column where some sentences ended in a picture and some did not.
       didGlyph="copy-outline"
       when={c.created_at ? agoLabel(c.created_at, Date.now(), lang, t) : undefined}
-      mark={marks(seenOf(c), t)}
+      mark={unseen(c) ? unseenMark(t) : marks(seenOf(c), t)}
       title={localized(c, 'title', lang)}
       uri={coverFor(c)}
-      meta={reasonOf?.(c) ?? placesWord(c.collection_places.length)}
+      // On a card nobody else is sent yet, who it is for moves down here
+      // from the mark, so its owner still reads who will see it once it
+      // has a place.
+      meta={reasonOf?.(c) ?? (unseen(c) ? `${placesWord(0)} · ${seenName(seenOf(c).kind === 'public' ? 'public' : 'friends', t)}` : placesWord(c.collection_places.length))}
+      under={unseen(c) ? <Unseen /> : undefined}
       desc={localized(c, 'desc', lang)}
       // Your own list on your own page: the line that asks for words
       // where it has none (the card draws it only then), and the ⋯ a
@@ -419,6 +452,10 @@ const s = StyleSheet.create({
   // Where the first card's reason line will be: the page's own spinner
   // stands 20 under the head (`PersonScreen`'s `spinner`), and so does this.
   wait: { marginTop: 20 },
+  // The line under an unseen list's words: the quiet type a visit's
+  // "Only you see this…" is in (`CheckinAct`'s `taken`), 6 under the
+  // ask for a description so the two do not read as one sentence.
+  unseen: { color: colors.textTertiary, fontSize: 13, lineHeight: 17, marginTop: 6 },
   // No heading over the feed since 20 Nov 2026 (owner). "Activity" stood
   // here in the small capitals the place page heads a fact with, with a
   // count and then "Account ›" on its right; once the gear took the

@@ -177,8 +177,15 @@ người và gỡ khỏi code ngày 1/12/2026 (chủ dự án), sau khi N5 lên 
 
 ## 7. Còn mở
 
-1. Bộ sưu tập rỗng có lên feed của Trang cá nhân không. Đề xuất: không,
-   cho tới khi có một quán. Chưa kiểm feed hôm nay làm gì.
+1. ~~Bộ sưu tập rỗng có lên feed của Trang cá nhân không.~~ Không, cho
+   tới khi có địa điểm đầu tiên (chủ dự án, 1/12). List công khai rỗng
+   đã ẩn với người khác từ 20/11 (`listsOn`); list rỗng chia sẻ cho bạn
+   bè thì chưa, nay ẩn cùng một luật. Trên trang của chính chủ, thẻ đó
+   mang nhãn "Chưa có địa điểm" thay cho Công khai/Bạn bè, kèm dòng
+   "Chưa ai thấy cho tới khi có địa điểm đầu tiên." Loại: chặn tạo list
+   rỗng, vì luồng từ Trang cá nhân là tạo trước, thêm quán sau. Đo trên
+   live hôm đó: 82 list công khai của người dùng, 0 rỗng; 35 không công
+   khai, 2 rỗng.
 2. Khi quán được duyệt, có báo cho người đã check-in không.
 3. ~~Trang của người khác: chỗ của pill để trống, hay dành cho việc khác.~~
    Tiêu đề "Hoạt động" đứng một mình, không pill (chủ dự án, 1/12).
