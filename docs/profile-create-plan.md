@@ -109,9 +109,19 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
   tiếng Nhật; hàng có 331 trên máy 375pt và 349 trên máy 393pt. Tiếng
   Việt sát mép trên máy nhỏ, tiếng Nhật tràn trên cả hai, nên hàng
   xuống dòng: pill nằm dưới tên. Chưa xem trên máy thật.
-- [ ] **N2 — Sheet chọn địa điểm, không cần vị trí.** Ô tìm trong catalog,
-  quán đã lưu và vừa xem; chọn một quán thì mở đúng sheet check-in đang
-  có (`CheckinSheet`).
+- [x] **N2 — Sheet chọn địa điểm, không cần vị trí.**
+  `person/CheckinPicker`: ô tìm theo tên trong catalog, và trước khi gõ
+  là hai kệ, mỗi kệ tối đa 5 quán — **Đã từng đến** (theo check-in cũ,
+  mới nhất trước) rồi **Đã lưu**. Chọn một quán thì check-in được ghi
+  bằng đúng tay của trang quán (`useCheckIn`) và sheet ghi chú, ảnh mở
+  ra sau đó.
+  Khác với bản kế hoạch ban đầu: không có kệ "vừa xem", vì app không lưu
+  danh sách quán vừa mở (chỉ lưu từ khoá đã tìm); thay bằng "đã từng
+  đến". Một lần chạm vào dòng là check-in luôn, như nút trên trang quán,
+  không hỏi lại; chạm nhầm thì gỡ từ menu của thẻ. Tìm trong catalog của
+  thành phố đang chọn.
+  Cùng PR: hàng "Hoạt động" bỏ lề riêng (tên sát mép trái, pill sát mép
+  phải của trang), theo ảnh chụp của chủ dự án ngày 1/12.
 - [ ] **N3 — Gần bạn.** 5 quán trong 300 m, "Xem thêm" tới 500 m, khoảng
   cách trên mỗi dòng. Đọc `app/src/lib/legal.ts` và
   `docs/store/app-privacy-labels.md` trước: vị trí chỉ dùng trên máy,

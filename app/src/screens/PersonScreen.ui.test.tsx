@@ -115,6 +115,8 @@ vi.mock('../components/AvatarPicker', () => ({
 vi.mock('../lib/catalog', () => ({
   useCollections: () => ({ data: state.shelf, loading: false, reload: () => {} }),
   usePlaces: () => ({ data: state.places, loading: false, reload: () => {} }),
+  // The check-in picker's (`person/CheckinPicker`).
+  useSearchTerms: () => ({}),
   useLikes: () => ({ likes: state.likes, myLikes: state.myLikes, toggleLike: spies.toggleLike }),
 }));
 // The heart's two ways out: the like, and the invitation to sign in.
@@ -127,6 +129,7 @@ vi.mock('../nav', async (orig) => ({ ...(await orig<typeof import('../nav')>()),
 vi.mock('../lib/save', () => ({
   useSaveActions: () => ({ askToSignIn: spies.askToSignIn }),
   useMyLists: () => ({ data: state.mine, loading: false, reload: () => {} }),
+  useSavedSlugs: () => new Set<string>(),
 }));
 vi.mock('../lib/data', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -1173,6 +1176,9 @@ describe('lists that are not for everybody', () => {
     // The feed's name and the two ways to add to it (owner, 1 Dec 2026 —
     // docs/profile-create-plan.md): yours alone, and behind its switch.
     describe('the Activity row', () => {
+      // `restore({})` in the page's `beforeEach` is a launch with nothing
+      // remembered: it leaves a switch a test turned on where it is.
+      afterEach(() => appFlags.reset());
       it('is not there while the switch is off', async () => {
         await show('me');
         expect(screen.queryByTestId('person-create')).toBeNull();
@@ -1188,12 +1194,13 @@ describe('lists that are not for everybody', () => {
         expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', { then: 'open' });
       });
 
-      // Until the picker (N2): a place is found, and its page checks in.
-      it('sends Check in to Search for now', async () => {
+      it('opens the place picker from Check in, on this page', async () => {
         appFlags.restore({ profile_create: true });
         const navigation = await show('me');
+        expect(screen.queryByTestId('checkin-picker-input')).toBeNull();
         fireEvent.click(screen.getByTestId('person-create-checkin'));
-        expect(navigation.navigate).toHaveBeenCalledWith('Search');
+        expect(screen.getByTestId('checkin-picker-input')).toBeTruthy();
+        expect(navigation.navigate).not.toHaveBeenCalled();
       });
 
       it('is not on somebody else’s page', async () => {
