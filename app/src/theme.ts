@@ -875,14 +875,20 @@ export const type = {
   headline: { fontSize: 20, fontFamily: display.bold, letterSpacing: 0.2 },
   /**
    * Section heading over a shelf or a list of pictures: Explore's three,
-   * Search's. 22, and weighed at 20 on 1 Dec 2026 (owner) and left: a
-   * place card's name is `cardTitle`, 18 in the same weight, and
-   * "Places" at 20 would stand two points over the names it heads — a
-   * step of 1.11, where 22 keeps 1.22. What 20 would have bought is room
-   * beside "Xem tất cả" ("Bộ sưu tập từ cộng đồng" takes 54% of a 430pt
-   * row) and a softer step down to the shelves' 16pt card names.
+   * Search's. 20, from 22 (owner, 1 Dec 2026): over the shelves' 16pt
+   * card names the step was a hard one, and "Bộ sưu tập từ cộng đồng"
+   * took 54% of a 430pt row, up against "Xem tất cả".
+   *
+   * It was weighed twice that morning. A place card's name is
+   * `cardTitle`, 18 in the same weight, so "Places" stands two points
+   * over the names it heads, 1.11 — and 22 was kept for that at first.
+   * The owner saw both drawn and chose 20: the heading and a name are
+   * never neighbours (the chips and a photograph lie between), so place
+   * tells them apart where size nearly does not. Bringing the name down
+   * to 17 instead was ruled out: it is the most-read line in the app,
+   * on every screen a place card is on.
    */
-  section: { fontSize: 22, fontWeight: font.semibold, letterSpacing: 0.2 },
+  section: { fontSize: 20, fontWeight: font.semibold, letterSpacing: 0.2 },
   /**
    * Heading over a card of rows on a settings kind of page: Account's
    * six, a guest's, Activity's. 18 (owner, 1 Dec 2026). At 22 they stood

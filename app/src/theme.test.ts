@@ -341,8 +341,11 @@ describe('the type scale', () => {
     expect(type.group.fontSize).toBeLessThan(type.titleCompact.fontSize);
     expect(type.group.fontSize).toBeLessThan(type.section.fontSize);
     expect(type.titleCompact.fontSize).toBeLessThan(type.title.fontSize);
-    // And a section stands a clear step over the cards it heads: a place
-    // card's name is `cardTitle`. 20 over 18 was weighed and left.
-    expect(type.section.fontSize / type.cardTitle.fontSize).toBeGreaterThanOrEqual(1.2);
+    // A section stays over the cards it heads — a place card's name is
+    // `cardTitle` — and no larger than a pushed page's title. Two points
+    // over is the step the owner chose (see `type.section`), so this
+    // holds the order, not a ratio.
+    expect(type.section.fontSize).toBeGreaterThan(type.cardTitle.fontSize);
+    expect(type.section.fontSize).toBeLessThanOrEqual(type.titleCompact.fontSize);
   });
 });
