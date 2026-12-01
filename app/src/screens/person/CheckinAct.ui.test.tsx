@@ -738,6 +738,39 @@ describe('your own card’s ⋯', () => {
   });
 });
 
+describe('a visit at a place still to be reviewed, on your own page', () => {
+  it('wears the place’s own word instead of its answer, and says who sees it', async () => {
+    // The pending one second: the newest noteless visit carries the ask
+    // for a note, and this card must hold its line with nothing above it.
+    await show('me', ME, [
+      visit('k2', { audience: 'public' }),
+      visit('k1', { audience: 'public', pending: true }),
+    ]);
+    const [b, a] = cards();
+    const mark = within(a).getByTestId('activity-mark');
+    // "Public" on a card nobody else is sent would be untrue.
+    expect(mark.getAttribute('aria-label')).toBe('Pending');
+    expect(mark.textContent).toBe('·Pending');
+    expect(within(a).getByTestId('person-visit-pending').textContent).toBe('Only you see this until City Crew approves the place.');
+    expect(within(b).getByTestId('activity-mark').getAttribute('aria-label')).toBe('Public');
+    expect(within(b).queryByTestId('person-visit-pending')).toBeNull();
+  });
+
+  it('keeps the note above the line, and the desk’s mark above the place’s', async () => {
+    await show('me', ME, [
+      visit('k1', { audience: 'friends', note: 'First here.', pending: true }),
+      visit('k2', { audience: 'public', hidden: true, pending: true }),
+    ]);
+    const [a, b] = cards();
+    const note = within(a).getByTestId('person-visit-note');
+    const line = within(a).getByTestId('person-visit-pending');
+    expect(note.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Hidden by the desk is the stronger fact: approval would not bring it back.
+    expect(within(b).getByTestId('activity-mark').getAttribute('aria-label')).toBe('Hidden by City Crew');
+    expect(within(b).getByTestId('person-visit-pending')).toBeTruthy();
+  });
+});
+
 describe('what the desk took down, on your own page', () => {
   it('marks a hidden visit, and says a hidden note was hidden', async () => {
     await show('me', ME, [

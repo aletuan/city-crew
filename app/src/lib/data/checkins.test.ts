@@ -185,7 +185,7 @@ describe('fetchPersonCheckins', () => {
       place: { name_en: 'Cong', name_vi: 'Cộng', cover: 'https://x/cover.jpg', i18n: { ja: { name: 'コン' } }, categories: ['cafes'] },
       city_id: 'hanoi', day: '2026-11-24', note: 'Crisp sourdough.', audience: 'friends', likes: 2, liked: true,
       photos: [{ id: 'p1', path: 'u2/k1/p1.jpg', width: 1200, height: 900 }],
-      hidden: false, note_hidden: false,
+      hidden: false, note_hidden: false, pending: false,
     }]);
     expect(fake().log).toEqual([{ op: 'rpc', fn: 'person_checkins', payload: { p_person: 'u1' }, filters: [] }]);
   });
@@ -197,7 +197,7 @@ describe('fetchPersonCheckins', () => {
     }] });
     expect(await fetchPersonCheckins('u1')).toEqual([{
       id: 'k1', place_slug: 'cong', place: { name_en: '', name_vi: '', cover: null, i18n: null, categories: [] },
-      city_id: null, day: '2026-11-24', note: null, audience: null, likes: 0, liked: false, photos: [], hidden: false, note_hidden: false,
+      city_id: null, day: '2026-11-24', note: null, audience: null, likes: 0, liked: false, photos: [], hidden: false, note_hidden: false, pending: false,
     }]);
   });
 
@@ -213,6 +213,15 @@ describe('fetchPersonCheckins', () => {
     expect(b.audience).toBeNull();
     expect(c.audience).toBe('public');
     expect(d.audience).toBe('friends');
+  });
+
+  it('takes a place still to be reviewed only on the word true', async () => {
+    fake().replies({ data: [
+      { id: 'a', place_slug: 'p', day: '2026-11-24', pending: true },
+      { id: 'b', place_slug: 'p', day: '2026-11-24', pending: 'yes' },
+      { id: 'c', place_slug: 'p', day: '2026-11-24' },
+    ] });
+    expect((await fetchPersonCheckins('u1')).map((v) => v.pending)).toEqual([true, false, false]);
   });
 
   it('takes the desk’s marks only on the word true', async () => {

@@ -1821,6 +1821,7 @@ export type Database = {
           hidden: boolean
           note: string
           note_hidden: boolean
+          pending: boolean
           photos: Json
           place_slug: string
         }[]

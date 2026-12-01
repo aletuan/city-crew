@@ -267,7 +267,7 @@ export function useVisitCards({ me, person, onPlace }: {
         // (`person_checkins`), so a card on somebody else's page wears
         // the friends' mark unless it says otherwise.
         mark={markOf(v, shared, t)}
-        lead={said ? <>{said}{taken}</> : undefined}
+        lead={said || v.pending ? <>{said}{taken}{v.pending ? <Waiting /> : null}</> : undefined}
         placeRow
         title={name}
         // A visit with photos of its own draws none of the place's while
@@ -355,8 +355,24 @@ export function useVisitCards({ me, person, onPlace }: {
 
 type T = (en: string, vi: string, ja: string, zh: string, hant?: string) => string;
 
+/** Why nobody else has this card, said on the card: the mark names the
+ *  state in the place's own word (`ReviewBadge`), and this line says
+ *  what it means for who sees the visit — without it the owner shows a
+ *  friend the page, the friend sees nothing, and the app reads as broken
+ *  (the same reasoning as the place card's pill, `PlaceCard`). Under the
+ *  note, not instead of it: a note is still theirs to read. */
+function Waiting() {
+  const { t } = useI18n();
+  return (
+    <Text style={s.taken} testID="person-visit-pending">
+      {t('Only you see this until City Crew approves the place.', 'Chỉ bạn thấy cho tới khi City Crew duyệt địa điểm này.', 'City Crew がこのスポットを承認するまで、あなたにだけ表示されます。', '在 City Crew 审核通过这个地点之前，只有你能看到。', '在 City Crew 審核通過這個地點之前，只有你能看到。')}
+    </Text>
+  );
+}
+
 /** A card's mark: what the desk did, before who sees it — a hidden visit
- *  is seen by nobody but you, whatever it was answered. Anybody else is
+ *  is seen by nobody but you, whatever it was answered — then a place
+ *  still to be reviewed, which hides it the same way. Anybody else is
  *  told Public when it is and nothing for Friends (`person_checkins`),
  *  so a card on somebody else's page wears the friends' mark unless it
  *  says otherwise. */
@@ -364,6 +380,14 @@ function markOf(v: PersonCheckin, shared: boolean, t: T): ActivityMark {
   if (v.hidden) {
     const said = t('Hidden by City Crew', 'Đã bị City Crew ẩn', 'City Crew により非表示', '已被 City Crew 隐藏', '已被 City Crew 隱藏');
     return { icon: 'eye-off-outline', label: said, text: said };
+  }
+  // After the desk's own hand, before the answer: whatever the visit was
+  // answered, nobody else is sent one at a place still to be reviewed
+  // (`person_checkins`), so "Public" here would be untrue. The word is
+  // the place's pill's (`ReviewBadge`) — one state, one name.
+  if (v.pending) {
+    const said = t('Pending', 'Chờ duyệt', '審査待ち', '待审核', '待審核');
+    return { icon: 'hourglass-outline', label: said, text: said };
   }
   if (v.audience === 'public') return { icon: SEEN_GLYPH.public, label: t('Public', 'Công khai', '公開', '公开', '公開') };
   return shared

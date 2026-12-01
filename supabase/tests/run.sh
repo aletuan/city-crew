@@ -938,3 +938,13 @@ for f in "$ROOT"/supabase/migrations/*_checkin_photo_uploader.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/checkin_photo_uploader_test.sql"
+
+# A check-in at a place the desk has not reviewed (N5 of
+# docs/profile-create-plan.md, 1 Dec 2026): its owner's, marked pending,
+# and nobody else's. Last, after everything that makes `person_checkins`
+# again, and after the shelf and the reviews it asks about.
+echo "→ a check-in at an unreviewed place"
+for f in "$ROOT"/supabase/migrations/*_checkin_pending_place.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/checkin_pending_place_test.sql"

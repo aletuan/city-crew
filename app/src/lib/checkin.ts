@@ -383,6 +383,11 @@ export type PersonCheckin = {
    *  or a hidden note. Absent on a row the cache kept from before. */
   hidden?: boolean;
   note_hidden?: boolean;
+  /** The place has not been reviewed yet, so nobody but you is sent this
+   *  visit (`20261201100000_checkin_pending_place.sql`). Only ever true
+   *  on your own page; it goes the moment the desk approves the place.
+   *  Absent on a row the cache kept from before. */
+  pending?: boolean;
 };
 
 // ── photos on a visit (K3 of docs/checkin-photos-plan.md) ──

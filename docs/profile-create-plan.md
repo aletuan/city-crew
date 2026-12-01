@@ -95,8 +95,8 @@ nghiêng về khu catalog dày. Sai số GPS trên máy chưa đo.
 - `person_checkins` lọc `is_published and review_status = 'approved'` cho
   mọi người xem, **kể cả chủ nhân**: check-in ở quán chưa duyệt hôm nay
   không hiện ở đâu. Quyết định 8 cần sửa chỗ này.
-- `place_guest_reviews` có lọc quán công khai. `featured_checkins` chưa
-  đọc kỹ; bước N5 phải xác nhận bằng một test trong `supabase/tests`.
+- `place_guest_reviews` có lọc quán công khai. `featured_checkins` cũng
+  lọc, trong `_featured_visits` (đọc và giữ bằng test ở N5).
 - Quán do người dùng import vào `is_published: false`
   (`_shared/import-place.ts`), 60 lượt tìm một tài khoản một ngày, 2.000
   lượt cả app (`fetch-place`).
@@ -161,9 +161,18 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
   phím** (trước đó bàn phím che hết sheet khi chạm ô tìm), và các dòng
   trong sheet hết bị thụt hai lần lề (lỗi của N2–N3, thấy trong code).
   Cho tới N5, check-in ở quán vừa thêm chưa hiện ở đâu cả.
-- [ ] **N5 — Chờ duyệt.** Migration: `person_checkins` trả cả check-in ở
-  quán chưa duyệt **cho chính chủ**, kèm một cột để app vẽ nhãn; người
-  khác vẫn không thấy. Test cho cả ba hàm đọc. Theo `docs/migrations.md`.
+- [x] **N5 — Chờ duyệt.** Migration
+  `20261201100000_checkin_pending_place.sql`: `person_checkins` trả cả
+  check-in ở quán chưa duyệt **cho chính chủ**, kèm cột `pending`; thẻ
+  mang nhãn "Chờ duyệt" (cùng chữ với pill của quán, `ReviewBadge`) thay
+  cho nhãn Công khai/Bạn bè, và dòng "Chỉ bạn thấy cho tới khi City Crew
+  duyệt địa điểm này." Test `checkin_pending_place_test.sql` giữ cả ba
+  hàm đọc: bạn bè, người lạ, shelf Khám phá và đánh giá của quán đều
+  không có nó, kể cả với chính chủ ở hai hàm sau; duyệt xong thì có hết.
+  Khác kế hoạch ở một điểm: chỉ quán `review_status = 'pending'` mới được
+  trả. Quán bị gỡ hoặc bị `flagged` không "chờ" gì cả, nên vẫn không
+  hiện, như trước. Bản app cũ đọc hàm mới sẽ vẽ thẻ không có nhãn.
+  Chưa làm: cờ `profile_create` vẫn còn; gỡ cờ là một quyết định riêng.
 
 ## 7. Còn mở
 

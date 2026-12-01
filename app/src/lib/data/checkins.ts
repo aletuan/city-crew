@@ -139,6 +139,7 @@ export async function fetchPersonCheckins(personId: string): Promise<PersonCheck
     photos: visitPhotosOf(r.photos),
     hidden: r.hidden === true,
     note_hidden: r.note_hidden === true,
+    pending: r.pending === true,
   }));
 }
 
