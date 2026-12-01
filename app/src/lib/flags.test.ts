@@ -45,6 +45,7 @@ describe('flagsStore', () => {
       comments: false,
       checkin_photos: false,
       checkin_public: false,
+      profile_create: false,
     });
   });
 

@@ -82,7 +82,7 @@ export default function CollectionFormScreen({ navigation, route }: {
   // The save itself — copy, rename or create, and what each says when it
   // is refused: `useFormSave` (23 Nov 2026), which also holds `saved`.
   const { submit, busy, error, saved } = useFormSave({
-    uid, cityId: city?.id, title, desc, editing, copyFrom, addPlaceSlug, col, aud, mine, cols, note, navigation, t,
+    uid, cityId: city?.id, title, desc, editing, copyFrom, addPlaceSlug, open: route.params?.then === 'open', col, aud, mine, cols, note, navigation, t,
   });
   useEffect(() => {
     if (!changed) return undefined;

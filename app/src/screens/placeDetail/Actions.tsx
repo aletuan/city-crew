@@ -76,6 +76,20 @@ export const actionStyles = StyleSheet.create({
   // The part that leads: the accent, a weight up.
   lead: { color: colors.accent, fontWeight: font.semibold },
   done: { color: colors.okInk, fontWeight: font.semibold },
+  // The shell, here since 1 Dec 2026 for the person page's own pill
+  // (`person/Create`): one pill in the app, drawn from one place.
+  //
+  // The card's ground and the hairline every card in the app stands in:
+  // flat, no shadow — it is in the page, not over it.
+  pill: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: colors.surfaceCard, borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlass,
+    overflow: 'hidden',
+  },
+  // Between two parts: a hairline less than half the pill's height.
+  rule: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: colors.borderGlass },
+  ruleCompact: { height: 18 },
 });
 
 function Part({ icon, label, spoken, ink = colors.text, lead = false, done = false, compact, onPress, selected, anchorRef, testID }: {
@@ -186,10 +200,10 @@ export function PlaceActions({ place, checkin, lent, onSave, saveAnchor, compact
     />,
   );
   return (
-    <View style={s.pill} testID={compact ? 'detail-stuck-actions' : 'detail-actions'}>
+    <View style={actionStyles.pill} testID={compact ? 'detail-stuck-actions' : 'detail-actions'}>
       {parts.map((part, i) => (
         <React.Fragment key={(part as React.ReactElement).key}>
-          {i > 0 ? <View style={[s.rule, compact && s.ruleCompact]} /> : null}
+          {i > 0 ? <View style={[actionStyles.rule, compact && actionStyles.ruleCompact]} /> : null}
           {part}
         </React.Fragment>
       ))}
@@ -257,16 +271,3 @@ export function useStuckActions({ heroH, barScroll, scroll }: {
   return { stuck, onScroll, onHeadLayout, onPillLayout, style };
 }
 
-const s = StyleSheet.create({
-  // The card's ground and the hairline every card in the app stands in:
-  // flat, no shadow — it is in the page, not over it.
-  pill: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surfaceCard, borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlass,
-    overflow: 'hidden',
-  },
-  // Between two parts: a hairline less than half the pill's height.
-  rule: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: colors.borderGlass },
-  ruleCompact: { height: 18 },
-});

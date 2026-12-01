@@ -242,6 +242,54 @@ describe('creating a collection from a bookmark', () => {
     expect(goTo).not.toHaveBeenCalled();
   });
 
+  // Made from your own page's pill (owner, 1 Dec 2026 —
+  // docs/profile-create-plan.md): the list's page takes the form's place,
+  // where "Find places" goes on. Not back to a page with an empty list.
+  describe('opened to make a list from your own page', () => {
+    it('opens the new list in the form’s place, and does not go back', async () => {
+      const navigation = nav();
+      render(<CollectionFormScreen navigation={navigation} route={routeWith({ then: 'open' })} />);
+      await pick('private');
+      create('Mine alone');
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('CollectionDetail', { slug: 'new-list' }));
+      expect(navigation.goBack).not.toHaveBeenCalled();
+      expect(goTo).not.toHaveBeenCalled();
+      expect(colsReload).not.toHaveBeenCalled();
+    });
+
+    it('still refreshes the catalog for a public one', async () => {
+      const navigation = nav();
+      render(<CollectionFormScreen navigation={navigation} route={routeWith({ then: 'open' })} />);
+      create('Weekend list');
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('CollectionDetail', { slug: 'new-list' }));
+      expect(colsReload).toHaveBeenCalled();
+    });
+
+    // The ticks could not be written: the page is told Friends, so its
+    // picker opens for them — there, not through the Collections tab.
+    it('hands Friends on to that page when the ticks were not written', async () => {
+      const navigation = nav();
+      render(<CollectionFormScreen navigation={navigation} route={routeWith({ then: 'open' })} />);
+      await tickFriends(0);
+      writeFriends.mockRejectedValueOnce(new Error('offline'));
+      create('For the crew');
+      await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('CollectionDetail', { slug: 'new-list', seen: 'friends' }));
+      expect(goTo).not.toHaveBeenCalled();
+      expect(navigation.goBack).not.toHaveBeenCalled();
+    });
+
+    it('leaves a rename as it was: back onto the page under it', async () => {
+      const navigation = nav();
+      catalog.data = [HEIM];
+      saved.data = [{ ...(listOf([HEIM]) as object), is_public: false }];
+      render(<CollectionFormScreen navigation={navigation} route={routeWith({ slug: 'night-bar', title: 'Night bar', then: 'open' })} />);
+      await pick('public');
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
+      expect(navigation.replace).not.toHaveBeenCalled();
+    });
+  });
+
   // Friends is chosen in the form (owner, 22 Nov 2026): the picker opens
   // at once, Done keeps the ticks, and Save makes the list private and
   // writes them. The page after it is the ordinary one, no picker.

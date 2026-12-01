@@ -148,6 +148,7 @@ import { useDuckOnScroll } from '../components/tabBarDuck';
 import { useProfile, useSession } from '../lib/auth';
 import { useVisitCards } from './person/CheckinAct';
 import Shared, { useReach } from './person/Shared';
+import { CreateRow } from './person/Create';
 import { Requests } from './person/Requests';
 import { FindField, usePageFind, useSwapFade } from './person/Find';
 import { OwnTools, Search } from './person/Tools';
@@ -793,6 +794,9 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
           had the row, and its head already stood at the cover's foot. */}
       {own && me ? <View testID="person-own-counts"><Counts navigation={navigation} /></View> : null}
       {own && me ? <Requests me={me} onOpen={() => toProfileRoom(navigation, 'Crew')} /> : null}
+      {/* The feed's name, and what puts something in it — `person/Create`.
+          Check in opens Search until its own picker is in (N2). */}
+      {own && me ? <CreateRow onCheckin={() => navigation.navigate('Search')} onCollection={() => navigation.navigate('CollectionForm', { then: 'open' })} /> : null}
     </>
   );
 }

@@ -140,6 +140,19 @@ export const FLAG_DEFAULTS = {
    *     on conflict (key) do update set enabled = true;
    */
   checkin_public: false,
+  /**
+   * The "Activity" row on your own person page, with its pill: Check in
+   * and a new collection, started where they will be shown
+   * (`docs/profile-create-plan.md`). **Off** as shipped, until the five
+   * steps are in: the pill's first part is a place picker that N2 to N4
+   * build, and a check-in at a place not yet reviewed is seen by nobody,
+   * its owner included, until N5. To try it on one's own phone:
+   *
+   *     insert into app_flags (key, enabled, note) values
+   *       ('profile_create', true, 'Check in and New collection on your own page.')
+   *     on conflict (key) do update set enabled = true;
+   */
+  profile_create: false,
 } as const;
 
 export type FlagKey = keyof typeof FLAG_DEFAULTS;

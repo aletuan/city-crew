@@ -1170,6 +1170,39 @@ describe('lists that are not for everybody', () => {
       state.myShares = [share('noodles', 'lan-id'), share('noodles', 'minh-id'), share('open', 'lan-id')];
     });
 
+    // The feed's name and the two ways to add to it (owner, 1 Dec 2026 —
+    // docs/profile-create-plan.md): yours alone, and behind its switch.
+    describe('the Activity row', () => {
+      it('is not there while the switch is off', async () => {
+        await show('me');
+        expect(screen.queryByTestId('person-create')).toBeNull();
+      });
+
+      it('stands under your counts, and opens the form that then opens the list', async () => {
+        appFlags.restore({ profile_create: true });
+        const navigation = await show('me');
+        const head = screen.getByTestId('person-own-counts');
+        const row = screen.getByTestId('person-create');
+        expect(head.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        fireEvent.click(screen.getByTestId('person-create-collection'));
+        expect(navigation.navigate).toHaveBeenCalledWith('CollectionForm', { then: 'open' });
+      });
+
+      // Until the picker (N2): a place is found, and its page checks in.
+      it('sends Check in to Search for now', async () => {
+        appFlags.restore({ profile_create: true });
+        const navigation = await show('me');
+        fireEvent.click(screen.getByTestId('person-create-checkin'));
+        expect(navigation.navigate).toHaveBeenCalledWith('Search');
+      });
+
+      it('is not on somebody else’s page', async () => {
+        appFlags.restore({ profile_create: true });
+        await show('lan');
+        expect(screen.queryByTestId('person-create')).toBeNull();
+      });
+    });
+
     it('holds every list you made, the shared and the private with the public', async () => {
       await show('me');
       expect(acts().map((c) => within(c).getByTestId('activity-open').getAttribute('aria-label')))

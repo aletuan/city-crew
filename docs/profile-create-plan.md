@@ -99,10 +99,16 @@ nghiêng về khu catalog dày. Sai số GPS trên máy chưa đo.
 
 Tất cả sau cờ `profile_create` cho tới khi N5 xong.
 
-- [ ] **N1 — Hàng "Hoạt động" và pill.** Trên trang của mình; nửa "+ Bộ
-  sưu tập" mở form, tạo xong vào trang bộ sưu tập. Nửa Check-in mở sheet
-  của N2. Kiểm trên 375pt và ở tiếng Anh, tiếng Nhật: hàng có khoảng
-  331pt.
+- [x] **N1 — Hàng "Hoạt động" và pill.** Trên trang của mình
+  (`person/Create`); nửa "+ Bộ sưu tập" mở form, tạo xong thì trang bộ
+  sưu tập thay chỗ form (`leaveForm`, tham số `then: 'open'`). Nửa
+  Check-in **tạm mở Tìm kiếm** cho tới N2. Vỏ pill dùng chung với trang
+  quán (`actionStyles`).
+  Đo bằng Inter (rộng hơn font của máy một chút), khoảng cách 12: tên và
+  pill rộng 298 ở tiếng Anh, 330 ở tiếng Việt, 191 ở tiếng Trung, 401 ở
+  tiếng Nhật; hàng có 331 trên máy 375pt và 349 trên máy 393pt. Tiếng
+  Việt sát mép trên máy nhỏ, tiếng Nhật tràn trên cả hai, nên hàng
+  xuống dòng: pill nằm dưới tên. Chưa xem trên máy thật.
 - [ ] **N2 — Sheet chọn địa điểm, không cần vị trí.** Ô tìm trong catalog,
   quán đã lưu và vừa xem; chọn một quán thì mở đúng sheet check-in đang
   có (`CheckinSheet`).
