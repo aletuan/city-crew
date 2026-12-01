@@ -105,7 +105,8 @@ nghiêng về khu catalog dày. Sai số GPS trên máy chưa đo.
 
 ## 6. Các bước
 
-Tất cả sau cờ `profile_create` cho tới khi N5 xong.
+Tất cả sau cờ `profile_create` cho tới khi N5 xong. Cờ đã bật cho mọi
+người và gỡ khỏi code ngày 1/12/2026 (chủ dự án), sau khi N5 lên live.
 
 - [x] **N1 — Hàng "Hoạt động" và pill.** Trên trang của mình
   (`person/Create`); nửa "+ Bộ sưu tập" mở form, tạo xong thì trang bộ
@@ -172,7 +173,7 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
   Khác kế hoạch ở một điểm: chỉ quán `review_status = 'pending'` mới được
   trả. Quán bị gỡ hoặc bị `flagged` không "chờ" gì cả, nên vẫn không
   hiện, như trước. Bản app cũ đọc hàm mới sẽ vẽ thẻ không có nhãn.
-  Chưa làm: cờ `profile_create` vẫn còn; gỡ cờ là một quyết định riêng.
+  Cờ `profile_create` gỡ ở PR kế tiếp.
 
 ## 7. Còn mở
 

@@ -40,8 +40,9 @@
 // the two sheets the first has to have gone — iOS will not present one
 // while another is leaving (`AvatarPicker` has the same wait).
 //
-// The switch (`profile_create`) stays off until the rest of the plan is
-// in.
+// It was behind a switch (`profile_create`) while N1–N5 were built; the
+// owner turned it on for everybody and had the switch taken out (1 Dec
+// 2026), once a check-in at an unreviewed place had somewhere to show.
 
 import React, { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
@@ -54,7 +55,6 @@ import type { Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
 import { localized } from '../../lib/localized';
 import { coverOf } from '../../lib/place';
-import { useFlag } from '../../lib/useFlag';
 import { colors, type as typo } from '../../theme';
 import { actionStyles } from '../placeDetail/Actions';
 import { useCheckIn } from '../placeDetail/useCheckIn';
@@ -129,13 +129,10 @@ function useCheckinFromHere(uid: string, onChecked: () => void) {
 /**
  * The feed's name alone, on somebody else's page (owner, 1 Dec 2026):
  * the same word over the same thing, without the pill — there is nothing
- * of theirs for a visitor to make. Behind the same switch as your own,
- * so the two pages gain the name together.
+ * of theirs for a visitor to make.
  */
 export function FeedName() {
   const { t } = useI18n();
-  const on = useFlag('profile_create');
-  if (!on) return null;
   return (
     <View style={s.row} testID="person-feed-name">
       <Text style={s.name} accessibilityRole="header">{t('Activity', 'Hoạt động', 'アクティビティ', '动态', '動態')}</Text>
@@ -143,13 +140,8 @@ export function FeedName() {
   );
 }
 
-/** The row, on your own page and while the switch is on; else nothing. */
-export function CreateRow(props: { uid: string; onCollection: () => void; onChecked: () => void }) {
-  const on = useFlag('profile_create');
-  return on ? <Row {...props} /> : null;
-}
-
-function Row({ uid, onCollection, onChecked }: { uid: string; onCollection: () => void; onChecked: () => void }) {
+/** The row, on your own page. */
+export function CreateRow({ uid, onCollection, onChecked }: { uid: string; onCollection: () => void; onChecked: () => void }) {
   const { t } = useI18n();
   const checkin = useCheckinFromHere(uid, onChecked);
   return (

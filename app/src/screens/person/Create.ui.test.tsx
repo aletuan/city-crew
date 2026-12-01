@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 //
 // Your own page's "Activity" row and its pill (owner, 1 Dec 2026 —
-// docs/profile-create-plan.md, N1): nothing while the switch is off;
-// on, the feed's name and two parts, each its own press, in the place
+// docs/profile-create-plan.md, N1): the feed's name and two parts, each its own press, in the place
 // page's pill.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '../../uitest/render';
-import { appFlags } from '../../lib/flags';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { actionStyles } from '../placeDetail/Actions';
 import { CreateRow, FeedName } from './Create';
@@ -33,20 +31,14 @@ vi.mock('../placeDetail/useCheckIn', () => ({
 const mine = vi.hoisted(() => ({ reload: vi.fn() }));
 vi.mock('../../lib/checkins', () => ({ useMyCheckins: () => ({ data: [], loading: false, error: null, reload: mine.reload }) }));
 
-afterEach(() => { appFlags.reset(); lang.now = 'en'; visit.checkIn.mockClear(); mine.reload.mockClear(); picker.props = null; });
+afterEach(() => { lang.now = 'en'; visit.checkIn.mockClear(); mine.reload.mockClear(); picker.props = null; });
 
 const row = (over: Partial<Parameters<typeof CreateRow>[0]> = {}) =>
   render(<CreateRow uid="me" onCollection={() => {}} onChecked={() => {}} {...over} />);
 const OKKIO = { slug: 'okkio', name_en: 'OKKIO Caffe', name_vi: 'OKKIO Caffe', city_id: 'hcmc', place_photos: [{ id: 'p1', photo_uri: 'https://x/okkio.jpg' }] };
 
 describe('CreateRow', () => {
-  it('is nothing while the switch is off', () => {
-    row();
-    expect(screen.queryByTestId('person-create')).toBeNull();
-  });
-
   it('names the feed, and offers Check in before a collection', () => {
-    appFlags.set('profile_create', true);
     row();
     expect(screen.getByTestId('person-create-name').textContent).toBe('Activity');
     expect(screen.getByRole('heading', { name: 'Activity' })).toBeTruthy();
@@ -59,7 +51,6 @@ describe('CreateRow', () => {
   });
 
   it('opens the form from the second part, and the picker from the first', () => {
-    appFlags.set('profile_create', true);
     const onCollection = vi.fn();
     row({ onCollection });
     expect(screen.queryByTestId('checkin-picker')).toBeNull();
@@ -77,7 +68,6 @@ describe('CreateRow', () => {
   // iOS will not raise one sheet while another is leaving: the visit
   // waits for the picker to have gone.
   it('checks in at the place picked, once the picker has gone', () => {
-    appFlags.set('profile_create', true);
     row();
     fireEvent.click(screen.getByTestId('person-create-checkin'));
     act(() => picker.props!.onPick(OKKIO));
@@ -92,7 +82,6 @@ describe('CreateRow', () => {
 
   // Modal.onDismiss is iOS's alone; the tests' platform has none.
   it('does not wait for a dismissal the platform never sends', async () => {
-    appFlags.set('profile_create', true);
     row();
     fireEvent.click(screen.getByTestId('person-create-checkin'));
     act(() => picker.props!.onPick({ slug: 'bare', name_en: 'Bare', place_photos: [] }));
@@ -100,7 +89,6 @@ describe('CreateRow', () => {
   });
 
   it('checks in as you, draws the visit’s own sheet, and passes its reload on to the page', () => {
-    appFlags.set('profile_create', true);
     const onChecked = vi.fn();
     row({ uid: 'u9', onChecked });
     expect(visit.given!.uid).toBe('u9');
@@ -113,7 +101,6 @@ describe('CreateRow', () => {
 
   // One pill in the app: the place page's shell, at its bar's height.
   it('is the place page’s pill, at the secondary control’s height, with a hairline between the two', () => {
-    appFlags.set('profile_create', true);
     row();
     const pill = screen.getByTestId('person-create-pill');
     const shell = StyleSheet.flatten(actionStyles.pill) as { borderRadius: number };
@@ -131,7 +118,6 @@ describe('CreateRow', () => {
   // Japanese is 401 wide on a row of 331 (measured, `Create`): the pill
   // goes under the name rather than off the page.
   it('wraps rather than runs off a narrow page', () => {
-    appFlags.set('profile_create', true);
     row();
     expect(getComputedStyle(screen.getByTestId('person-create')).flexWrap).toBe('wrap');
   });
@@ -139,7 +125,6 @@ describe('CreateRow', () => {
   // The page's content has the margin; one more here set the name and the
   // pill 18 in from the cards' edges (owner's screenshot, 1 Dec 2026).
   it('keeps to the page’s edges: the name at the left, the pill at the right', () => {
-    appFlags.set('profile_create', true);
     row();
     const drawn = getComputedStyle(screen.getByTestId('person-create'));
     expect([drawn.paddingLeft, drawn.paddingRight]).toEqual(['0px', '0px']);
@@ -147,7 +132,6 @@ describe('CreateRow', () => {
   });
 
   it('speaks the reader’s language', () => {
-    appFlags.set('profile_create', true);
     lang.now = 'vi';
     row();
     expect(screen.getByTestId('person-create').textContent).toBe('Hoạt độngCheck-inBộ sưu tập');
@@ -156,13 +140,7 @@ describe('CreateRow', () => {
 
 // Somebody else's page: the same word over the same thing, and no pill.
 describe('FeedName', () => {
-  it('is nothing while the switch is off', () => {
-    render(<FeedName />);
-    expect(screen.queryByTestId('person-feed-name')).toBeNull();
-  });
-
   it('names the feed, at the page’s left edge, with nothing to press', () => {
-    appFlags.set('profile_create', true);
     render(<FeedName />);
     const row = screen.getByTestId('person-feed-name');
     expect(row.textContent).toBe('Activity');
