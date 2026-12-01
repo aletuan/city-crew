@@ -313,14 +313,28 @@ export const makingOwn = (editing: string | undefined, copyFrom: unknown): boole
  * A public list is drawn from the catalog's copy too (the Community tab,
  * a person's page), which refreshes only on a pull or a stale
  * foreground; `reload` is that copy's, asked only for a list made public.
+ *
+ * `open` (1 Dec 2026, `docs/profile-create-plan.md`): a list made from
+ * your own page's pill is opened in the form's place. Going back would
+ * leave the reader on their page beside a list with nothing in it and
+ * no word on what comes next; its own page has "Find places". In the
+ * stack the form was pushed onto — your page's — so Back from the list
+ * is your page. Friends — only ever the ticks that could not be written —
+ * is handed on the same way, to that page.
  */
 export function leaveForm(
   navigation: Nav,
   saved: { current: boolean },
   made: { slug: string; audience: Visibility; renamed?: boolean } | null,
   reload: () => void,
+  open = false,
 ) {
   saved.current = true;
+  if (open && made && !made.renamed) {
+    navigation.replace('CollectionDetail', made.audience === 'friends' ? { slug: made.slug, seen: 'friends' } : { slug: made.slug });
+    if (made.audience === 'public') reload();
+    return;
+  }
   const { routes, index } = navigation.getState();
   const under = routes[index - 1];
   if (made?.renamed && under?.name === 'CollectionDetail') {

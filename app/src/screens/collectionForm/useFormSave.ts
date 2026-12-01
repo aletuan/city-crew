@@ -22,7 +22,7 @@ import { createList, leaveForm, shareChosen, type useAudience } from './formPart
 type Params = NonNullable<RootRoute<'CollectionForm'>['params']>;
 
 export function useFormSave({
-  uid, cityId, title, desc, editing, copyFrom, addPlaceSlug, col, aud, mine, cols, note, navigation, t,
+  uid, cityId, title, desc, editing, copyFrom, addPlaceSlug, open, col, aud, mine, cols, note, navigation, t,
 }: {
   uid: string | undefined;
   /** The city on screen, which a new list is filed under. */
@@ -32,6 +32,8 @@ export function useFormSave({
   editing: Params['slug'];
   copyFrom: Params['copyFrom'];
   addPlaceSlug: Params['addPlaceSlug'];
+  /** Made from your own page's pill: its page opens — `leaveForm`. */
+  open?: boolean;
   /** The list being renamed, once it is in hand. */
   col: Collection | null;
   aud: ReturnType<typeof useAudience>;
@@ -123,7 +125,7 @@ export function useFormSave({
       mine.reload();
       // Back to the list, where the collection is now the first row of your own
       // section — unless Friends could not be written: then its page opens the picker.
-      leaveForm(navigation, saved, made, cols.reload);
+      leaveForm(navigation, saved, made, cols.reload, open);
     } catch (e) {
       // The daily cap — twenty lists, three hundred saves — is the one
       // refusal that is nobody's fault and nothing to fix; it gets its

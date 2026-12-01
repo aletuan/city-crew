@@ -94,6 +94,10 @@ export type RootStackParamList = {
     /** Set when the form was reached from a place's bookmark: the new
      *  collection takes this place as its first member. */
     addPlaceSlug?: string;
+    /** Set when the form was opened to make a list from your own page's
+     *  pill (`person/Create`): once made, the list's page takes the
+     *  form's place, where "Find places" goes on. */
+    then?: 'open';
     /** Set when the form is a copy being edited before it exists: the
      *  source list's facts, carried whole because the source belongs to
      *  somebody else and no query of "mine" can resolve it. The copy is
