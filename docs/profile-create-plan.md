@@ -28,16 +28,24 @@ có lối tạo ở đó. Check-in hôm nay chỉ bắt đầu được từ tra
    trang trước, trừ khi chọn Bạn bè.
 4. **"Check-in" mở một sheet chọn địa điểm:** ô tìm theo tên; "Gần bạn";
    và một dòng cho quán chưa có trong app.
-5. **Gần bạn = 5 quán gần nhất, trong tối đa 300 m.** Không tự chọn quán
+5. **Gần bạn = 5 quán gần nhất, trong tối đa 2 km.** Không tự chọn quán
    gần nhất. Không cho chỉnh bán kính; một dòng "Xem thêm quán gần đây"
-   nới tới 500 m. Tính trên máy từ toạ độ trong catalog (`lib/geo`),
+   mở ra tới 15 quán. Tính trên máy từ toạ độ trong catalog (`lib/geo`),
    không gọi Google.
+   Trần ban đầu là 300 m, nới tới 500 m khi bấm (mục 3 có số đo). Chủ
+   dự án đổi thành **2 km** tối 1/12, ngay sau lần đầu chạy trên máy:
+   số đo ở mục 3 lấy vị trí các quán làm chuẩn, còn người dùng thì hay
+   đứng ở chỗ catalog thưa, nơi 300 m là một kệ trống cạnh một quán
+   cách 400 m. Vì số dòng vẫn giữ ở 5, trần rộng không tốn gì ở chỗ
+   dày (5 quán gần nhất vẫn là 5 quán đó). Cái giá: dòng thứ năm có thể
+   cách gần 2 km, không còn là "chỗ tôi đang ngồi"; khoảng cách trên
+   mỗi dòng là thứ nói ra điều đó.
 6. **Không có quyền vị trí** thì "Gần bạn" nhường chỗ cho quán đã lưu và
    vừa xem; ô tìm vẫn dùng được.
 7. **Quán chưa có trong app:** dùng lại luồng tìm và import của màn Tìm
    kiếm (`screens/search/google`, `fetch-place`), với các giới hạn nó đã
-   có. Chỉ gọi Google khi người dùng bấm thêm. Lượt tìm đó mang theo vị
-   trí hiện tại để quán đang ngồi lên đầu.
+   có. Chỉ gọi Google khi người dùng bấm thêm. ~~Lượt tìm đó mang theo vị
+   trí hiện tại để quán đang ngồi lên đầu.~~ Bỏ khi làm N4: xem bước đó.
 8. **Check-in ở quán chưa duyệt: chỉ chủ nhân thấy cho tới khi duyệt**,
    với nhãn "Chờ duyệt" trên thẻ.
 
@@ -123,9 +131,9 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
   Cùng PR: hàng "Hoạt động" bỏ lề riêng (tên sát mép trái, pill sát mép
   phải của trang), theo ảnh chụp của chủ dự án ngày 1/12.
 - [x] **N3 — Gần bạn.** `person/useNearFix` và `checkinPicks.nearby`: 5
-  quán gần nhất trong 300 m, mỗi dòng có khoảng cách, "Xem thêm quán gần
-  đây" nới tới 500 m (tối đa 15 dòng) và chỉ hiện khi có thêm quán để
-  xem. Quán đã ở mục Gần bạn thì không lặp lại ở hai kệ dưới.
+  quán gần nhất trong 2 km (ban đầu 300 m, xem quyết định 5), mỗi dòng
+  có khoảng cách, "Xem thêm quán gần đây" mở tới 15 dòng và chỉ hiện
+  khi có thêm quán để xem. Quán đã ở mục Gần bạn thì không lặp lại ở hai kệ dưới.
   **Quyền vị trí không bị hỏi khi mở sheet:** đã cho phép thì có Gần bạn
   ngay; chưa thì có một dòng "Quán gần bạn", bấm vào mới hiện câu hỏi
   của hệ điều hành. Từ chối, hoặc không lấy được vị trí, thì sheet như
@@ -139,9 +147,20 @@ Tất cả sau cờ `profile_create` cho tới khi N5 xong.
   và cho check-in. Ngày hiệu lực 1/12/2026.
   Cùng PR (chủ dự án, 1/12): trang của người khác có tiêu đề "Hoạt
   động", không có pill (`FeedName`), sau cùng cờ.
-- [ ] **N4 — Quán chưa có.** Dòng "Không thấy quán của bạn?" dùng luồng
-  Google của màn Tìm kiếm; `fetch-place` nhận thêm vị trí để ưu tiên kết
-  quả gần. Đọc `tech-eval-app-store.md` trước khi đụng `import-place.ts`.
+- [x] **N4 — Quán chưa có.** Trong sheet, dưới kết quả của một cái tên
+  đã gõ: "Thêm “…”" hỏi Google Maps bằng đúng hook và các dòng của màn
+  Tìm kiếm (`useCandidates`, `GoogleAsk`, `CandidateRow`), với các giới
+  hạn sẵn có. Bấm một kết quả mới thì quán được thêm rồi check-in luôn;
+  kết quả mà catalog đã có dưới tên khác thì dòng ghi "Đã có trên City
+  Crew" và nút của nó là "Check-in".
+  **Không gửi vị trí cho Google**, khác quyết định 7 ban đầu: gõ đủ tên
+  là ra quán, mỗi dòng đã có khoảng cách, và gửi vị trí cho việc này là
+  thêm một điều chính sách phải nêu. `fetch-place` và `import-place.ts`
+  không đổi.
+  Cùng PR, từ ảnh chụp của chủ dự án tối 1/12: **sheet đứng trên bàn
+  phím** (trước đó bàn phím che hết sheet khi chạm ô tìm), và các dòng
+  trong sheet hết bị thụt hai lần lề (lỗi của N2–N3, thấy trong code).
+  Cho tới N5, check-in ở quán vừa thêm chưa hiện ở đâu cả.
 - [ ] **N5 — Chờ duyệt.** Migration: `person_checkins` trả cả check-in ở
   quán chưa duyệt **cho chính chủ**, kèm một cột để app vẽ nhãn; người
   khác vẫn không thấy. Test cho cả ba hàm đọc. Theo `docs/migrations.md`.
