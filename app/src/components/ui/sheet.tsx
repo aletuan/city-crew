@@ -78,7 +78,7 @@ import { useSheetDrag } from '../sheetDrag';
 import { Animated, Modal, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../../lib/i18n';
-import { colors, display, space } from '../../theme';
+import { colors, space, type } from '../../theme';
 import { PressableScale } from './controls';
 import { Glyph, ICON } from './glyph';
 
@@ -176,7 +176,7 @@ const s = StyleSheet.create({
   },
   grabber: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: colors.textTertiary },
   head: { alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  title: { color: colors.text, fontSize: 18, fontFamily: display.bold },
+  title: { color: colors.text, ...type.sheetTitle },
   close: { position: 'absolute', right: 0 },
   closeFace: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
 });

@@ -131,3 +131,27 @@ describe('page titles', () => {
     expect(tag).not.toContain('<Text');
   });
 });
+
+// ── and the sheets (1 Dec 2026) ──
+//
+// A sheet's title had five sizes, 18 to 22, each set where the sheet was
+// written. One now, `type.sheetTitle`; a sheet that asks (signing in) and
+// a state that stands in for content (nothing to plan from) wear
+// `type.headline`. Read from the source as above: a literal size put
+// back in any of these fails here.
+describe('a sheet’s title', () => {
+  const titleOf = (file: string) => /\n  title: \{([^}]*)\}/.exec(readFileSync(join(ROOT, file), 'utf8'))?.[1] ?? '';
+
+  it.each([
+    'components/ui/sheet.tsx', 'components/FriendPicker.tsx',
+    'components/ExploreFilterSheet.tsx', 'components/SaveSheet.tsx',
+  ])('is the one size in %s', (file) => {
+    expect(titleOf(file)).toContain('...type.sheetTitle');
+    expect(titleOf(file)).not.toMatch(/fontSize/);
+  });
+
+  it.each(['components/AuthSheet.tsx', 'screens/sketching/styles.ts'])('is a headline in %s', (file) => {
+    expect(titleOf(file)).toContain('...type.headline');
+    expect(titleOf(file)).not.toMatch(/fontSize/);
+  });
+});

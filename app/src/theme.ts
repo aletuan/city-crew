@@ -897,6 +897,18 @@ export const type = {
    * pages. The size of a card's title, which is what each one names.
    */
   group: { fontSize: 18, fontWeight: font.semibold, letterSpacing: 0.1 },
+  /**
+   * The title of a sheet: a menu, a picker, the filters. 18, the size
+   * `Sheet` always drew, and since 1 Dec 2026 (owner) the one size: the
+   * friend picker's stood at 22, the filters' at 21 and saving a place
+   * at 20, each set where it was written. Two points over the 16pt rows
+   * under it, and told apart by the display face — as the ⋯ menus, a
+   * check-in and the avatar picker already were. A sheet that asks for
+   * something (signing in) wears `headline`, a step louder; one that
+   * stands in for a page (the terms, the start, the welcome) keeps
+   * `titleDetail`.
+   */
+  sheetTitle: { fontSize: 18, fontFamily: display.bold },
   /** Card title. */
   cardTitle: { fontSize: 18, fontWeight: font.semibold, letterSpacing: 0.1 },
   body: { fontSize: 16, fontWeight: font.regular },

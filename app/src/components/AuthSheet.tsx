@@ -34,7 +34,7 @@ import { Image } from 'expo-image';
 import { useI18n } from '../lib/i18n';
 import type { SignInWhy } from '../lib/save';
 import { useScheme } from '../lib/theme';
-import { colors, display, font, gradAI, labelScaleCap } from '../theme';
+import { colors, font, gradAI, labelScaleCap, type } from '../theme';
 import { CONTROL_H, PressableScale, Sheet, useNarrowWindow } from './ui';
 import artDark from '../../assets/signin-art-dark.webp';
 import artLight from '../../assets/signin-art-light.webp';
@@ -121,7 +121,9 @@ const s = StyleSheet.create({
   // The margin below is the one the explanation line used to hold: the
   // title now sits straight over the button and needs the same air.
   title: {
-    color: colors.text, fontSize: 22, fontFamily: display.bold,
+    // `headline`, 20: an ask, so a step over a sheet's 18 — and from 22
+    // (owner, 1 Dec 2026), which no other title in the app stood at.
+    color: colors.text, ...type.headline,
     textAlign: 'center', marginTop: 4, marginBottom: 6,
   },
   // A rounded rectangle, not a pill. The reference draws it this way and
