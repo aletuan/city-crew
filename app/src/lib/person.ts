@@ -113,6 +113,15 @@ const madeAt = (c: Collection): number => Date.parse(c.created_at ?? '') || 0;
  * The Community tab has always drawn only lists with a place; this is
  * that rule on the other door to the same lists. Your own page keeps
  * them: it is where you go to fill one.
+ *
+ * A list they shared with you waits the same way (owner, 1 Dec 2026).
+ * Until then it was drawn empty — "theirs to have lent empty" — on the
+ * reasoning that sharing was a deliberate act. But the form shares at
+ * the moment of making, before there is anything to share, and since
+ * that day a list is started from the person page itself; the friend
+ * got a card over nothing for exactly the minutes the public rule was
+ * written to cover. The owner's own card says so (`Shared`, "No places
+ * yet"), so the page they see and the page a friend sees agree.
  */
 export function listsOn(
   ownerId: string | null | undefined,
@@ -121,10 +130,11 @@ export function listsOn(
 ): Collection[] {
   if (!ownerId) return [];
   const theirs = (c: Collection) => c.owner_id === ownerId;
+  const filled = (c: Collection) => c.collection_places.length > 0;
   const open = listsBy(ownerId, from.shelf);
   const [first, second] = ownerId === reader
     ? [from.mine.filter(theirs), open]
-    : [open.filter((c) => c.collection_places.length > 0), from.shared.filter(theirs)];
+    : [open.filter(filled), from.shared.filter((c) => theirs(c) && filled(c))];
   const have = new Set(first.map((c) => c.slug));
   const rest = second.filter((c) => !have.has(c.slug));
   if (!rest.length) return first;
