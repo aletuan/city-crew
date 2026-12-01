@@ -20,8 +20,10 @@ import { browseColumns } from '../../lib/searchRows';
 import { colors } from '../../theme';
 import { s } from './styles';
 
-/** A zero-state section's eyebrow, and Clear beside Recent. */
-export function Eyebrow({ label, clear, onClear }: { label: string; clear?: boolean; onClear: () => void }) {
+/** A zero-state section's eyebrow, and Clear beside Recent. `onClear` is
+ *  only for the one with Clear: the check-in picker's shelves have none
+ *  (`person/CheckinPicker`). */
+export function Eyebrow({ label, clear, onClear }: { label: string; clear?: boolean; onClear?: () => void }) {
   const { t } = useI18n();
   return (
     <View style={s.eyebrowRow}>

@@ -34,20 +34,31 @@
 // both — the row wraps, and the pill goes under the name. Not checked on
 // a phone.
 //
-// Until N2 the first part opens Search: a place is found there and its
-// page has the check-in. The switch (`profile_create`) is off until the
-// picker that replaces it is in.
+// Check in opens the picker (`CheckinPicker`, N2): a place is chosen
+// there and the visit is written by the place page's own hands
+// (`useCheckIn`), its sheet for the words and the photos after. Between
+// the two sheets the first has to have gone — iOS will not present one
+// while another is leaving (`AvatarPicker` has the same wait).
+//
+// The switch (`profile_create`) stays off until the rest of the plan is
+// in.
 
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
+import { useMyCheckins } from '../../lib/checkins';
+import type { Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
+import { localized } from '../../lib/localized';
+import { coverOf } from '../../lib/place';
 import { useFlag } from '../../lib/useFlag';
-import { colors, space, type as typo } from '../../theme';
+import { colors, type as typo } from '../../theme';
 import { actionStyles } from '../placeDetail/Actions';
+import { useCheckIn } from '../placeDetail/useCheckIn';
+import { CheckinPicker } from './CheckinPicker';
 
 function Part({ icon, label, spoken, lead = false, onPress, testID }: {
   icon: keyof typeof Ionicons.glyphMap;
@@ -74,14 +85,56 @@ function Part({ icon, label, spoken, lead = false, onPress, testID }: {
   );
 }
 
+/**
+ * Check in from here: the picker, then the visit and its sheet.
+ *
+ * `onChecked` is the page's: its own feed is not drawn from the app's
+ * shared list of your visits, so the reload that follows a visit is
+ * passed on to it — on the tap, and again when the sheet's words are
+ * saved, which is when `useCheckIn` asks.
+ */
+function useCheckinFromHere(uid: string, onChecked: () => void) {
+  const { lang } = useI18n();
+  const visits = useMyCheckins();
+  const tap = useCheckIn({
+    uid,
+    visits: { ...visits, reload: () => { visits.reload(); onChecked(); } },
+    // Signed in, or this row is not drawn.
+    askToSignIn: () => {},
+  });
+  const [picking, setPicking] = useState(false);
+  const pending = useRef<Place | null>(null);
+  const flush = () => {
+    const p = pending.current;
+    pending.current = null;
+    if (p) void tap.checkIn({ slug: p.slug, name: localized(p, 'name', lang), cover: coverOf(p)?.photo_uri ?? null, cityId: p.city_id ?? null });
+  };
+  const pick = (p: Place) => {
+    pending.current = p;
+    setPicking(false);
+    // Modal.onDismiss is iOS-only; elsewhere nothing would ever flush it.
+    if (Platform.OS !== 'ios') setTimeout(flush, 250);
+  };
+  return {
+    open: () => setPicking(true),
+    sheets: (
+      <>
+        <CheckinPicker visible={picking} onClose={() => setPicking(false)} onPick={pick} onDismiss={flush} />
+        {tap.sheet}
+      </>
+    ),
+  };
+}
+
 /** The row, on your own page and while the switch is on; else nothing. */
-export function CreateRow({ onCheckin, onCollection }: {
-  onCheckin: () => void;
-  onCollection: () => void;
-}) {
-  const { t } = useI18n();
+export function CreateRow(props: { uid: string; onCollection: () => void; onChecked: () => void }) {
   const on = useFlag('profile_create');
-  if (!on) return null;
+  return on ? <Row {...props} /> : null;
+}
+
+function Row({ uid, onCollection, onChecked }: { uid: string; onCollection: () => void; onChecked: () => void }) {
+  const { t } = useI18n();
+  const checkin = useCheckinFromHere(uid, onChecked);
   return (
     <View style={s.row} testID="person-create">
       <Text style={s.name} accessibilityRole="header" testID="person-create-name">
@@ -92,7 +145,7 @@ export function CreateRow({ onCheckin, onCollection }: {
           icon="checkmark-circle-outline"
           label={t('Check in', 'Check-in', 'チェックイン', '打卡', '打卡')}
           lead
-          onPress={onCheckin}
+          onPress={checkin.open}
           testID="person-create-checkin"
         />
         <View style={[actionStyles.rule, actionStyles.ruleCompact]} />
@@ -104,6 +157,7 @@ export function CreateRow({ onCheckin, onCollection }: {
           testID="person-create-collection"
         />
       </View>
+      {checkin.sheets}
     </View>
   );
 }
@@ -114,7 +168,10 @@ const s = StyleSheet.create({
   row: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
     columnGap: 12, rowGap: 10,
-    paddingHorizontal: space.page, marginTop: 18, marginBottom: 2,
+    // No margin of its own: the page's content has it (`PersonScreen`'s
+    // `content`). With one here the name began 18 in from the cards' edge
+    // and the pill ended 18 short of it (owner's screenshot, 1 Dec 2026).
+    marginTop: 18, marginBottom: 2,
   },
   name: { ...typo.section, color: colors.text },
   // A part hugs its word: the pill is as wide as what it says, where the

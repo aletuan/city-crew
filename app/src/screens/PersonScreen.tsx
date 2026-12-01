@@ -372,7 +372,7 @@ export default function PersonScreen({ navigation, route, home }: {
           (`useSwapFade`). */}
       {find.on
         ? <FindField find={find} name={own ? null : person.full_name || atHandle(person.handle)} />
-        : <Head me={me} person={person} own={own} cover={wall.cover} coverH={coverH} scroll={bar.scroll} onCover={wall.onCover} trying={wall.trying} friend={friend} onRowLayout={top.onRowLayout} navigation={navigation} />}
+        : <Head me={me} person={person} own={own} cover={wall.cover} coverH={coverH} scroll={bar.scroll} onCover={wall.onCover} trying={wall.trying} friend={friend} onRowLayout={top.onRowLayout} onChecked={seen.read.reload} navigation={navigation} />}
 
       {/* What they have shared: what they did, newest first, and every
           — `person/Shared`. */}
@@ -656,8 +656,10 @@ function useReloadOnReturn(navigation: Nav, on: boolean, reload: () => void) {
  * Its own function since 20 Nov 2026, when searching the page
  * (`person/Find`) put a box in its place.
  */
-function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend, onRowLayout, navigation }: {
+function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend, onRowLayout, onChecked, navigation }: {
   me: string | null;
+  /** A check-in made from this page: its feed is asked again. */
+  onChecked: () => void;
   /** The cover's whole height, the clock's inset with it. */
   coverH: number;
   /** How far the page has scrolled — the head fades under the bar. */
@@ -794,9 +796,8 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
           had the row, and its head already stood at the cover's foot. */}
       {own && me ? <View testID="person-own-counts"><Counts navigation={navigation} /></View> : null}
       {own && me ? <Requests me={me} onOpen={() => toProfileRoom(navigation, 'Crew')} /> : null}
-      {/* The feed's name, and what puts something in it — `person/Create`.
-          Check in opens Search until its own picker is in (N2). */}
-      {own && me ? <CreateRow onCheckin={() => navigation.navigate('Search')} onCollection={() => navigation.navigate('CollectionForm', { then: 'open' })} /> : null}
+      {/* The feed's name, and what puts something in it — `person/Create`. */}
+      {own && me ? <CreateRow uid={me} onCollection={() => navigation.navigate('CollectionForm', { then: 'open' })} onChecked={onChecked} /> : null}
     </>
   );
 }
