@@ -6,9 +6,15 @@
 // on a row is the answer.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '../../uitest/render';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../uitest/render';
 import type { Place } from '../../lib/data';
 import { CheckinPicker } from './CheckinPicker';
+
+// A phone's height, which the test's window does not have.
+vi.mock('react-native', async (orig) => ({
+  ...(await orig<typeof import('react-native')>()),
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
+}));
 
 const lang = vi.hoisted(() => ({ now: 'en' as 'en' | 'vi' }));
 vi.mock('../../lib/i18n', () => ({ useI18n: () => ({ lang: lang.now, t: (en: string, viText: string) => (lang.now === 'vi' ? viText : en) }) }));
@@ -22,7 +28,24 @@ const state = vi.hoisted(() => ({
 vi.mock('../../lib/catalog', () => ({ usePlaces: () => ({ data: state.places }), useSearchTerms: () => ({}) }));
 vi.mock('../../lib/checkins', () => ({ useMyCheckins: () => ({ data: state.visits }) }));
 vi.mock('../../lib/save', () => ({ useSavedSlugs: (on: boolean) => { state.savedAsked.push(on); return on ? state.saved : new Set(); } }));
-vi.mock('../../lib/city', () => ({ useCity: () => ({ city: null }) }));
+vi.mock('../../lib/city', () => ({ useCity: () => ({ city: { id: 'hcmc', tz: 'Asia/Ho_Chi_Minh' } }) }));
+// The keyboard's height over the screen's foot — `useRide`'s number.
+const keys = vi.hoisted(() => ({ lift: 0 }));
+vi.mock('../../components/keyboard', () => ({ useRide: () => ({ lift: keys.lift }) }));
+// Google Maps, for a place not here: Search's hook, with its own tests.
+type Cand = { place_id: string; name: string; address: string; lat: null; lng: null; rating: null; rating_count: null };
+const google = vi.hoisted(() => ({
+  results: null as null | Cand[],
+  known: {} as Record<string, { state: 'none' } | { state: 'live' | 'mine'; slug?: string }>,
+  searching: false,
+  adding: null as string | null,
+  batch: { running: false, total: 0, done: 0, state: {} as Record<string, string> },
+  run: vi.fn((_q: string) => {}),
+  addMany: vi.fn(async (_list: Cand[]) => ({ done: 0, skipped: 0, failed: 0, held: 0, made: [] as unknown[] })),
+  awayFrom: (_c: Cand) => '',
+  clear: vi.fn(),
+}));
+vi.mock('../../lib/candidates', () => ({ useCandidates: () => google }));
 // Where the phone is — `useNearFix` has its own tests; here, what the
 // sheet draws for each answer.
 const near = vi.hoisted(() => ({
@@ -52,6 +75,10 @@ beforeEach(() => {
   state.saved = new Set();
   state.savedAsked = [];
   near.state = 'none'; near.at = null; near.allow.mockClear(); near.asked = [];
+  keys.lift = 0;
+  google.results = null; google.known = {}; google.searching = false; google.adding = null;
+  google.batch = { running: false, total: 0, done: 0, state: {} };
+  google.run.mockClear(); google.addMany.mockReset().mockResolvedValue({ done: 0, skipped: 0, failed: 0, held: 0, made: [] }); google.clear.mockClear();
 });
 
 describe('CheckinPicker', () => {
@@ -144,23 +171,25 @@ describe('CheckinPicker', () => {
       expect(near.asked.at(-1)).toBe(true);
     });
 
-    it('lists the nearest within 300 m first, each with how far, over the other shelves', () => {
-      state.places = [n('two', 2), n('one', 1), n('four', 4), PHO];
+    it('lists the nearest first, each with how far, over the other shelves', () => {
+      state.places = [n('two', 2), n('one', 1), n('nine', 9), n('beyond', 19), PHO];
       state.saved = new Set(['pho', 'one']);
       found();
       show();
       const shelf = screen.getByTestId('checkin-picker-near');
       expect(shelf.textContent).toContain('Near you');
-      expect(rowsIn(shelf)).toEqual(['checkin-pick-one', 'checkin-pick-two']);
+      // Within 2 km: the one 2.1 km off is not near.
+      expect(rowsIn(shelf)).toEqual(['checkin-pick-one', 'checkin-pick-two', 'checkin-pick-nine']);
       expect(screen.getByTestId('checkin-pick-one').textContent).toContain('100 m');
       expect(screen.getByTestId('checkin-pick-two').textContent).toContain('200 m');
+      expect(screen.getByTestId('checkin-pick-nine').textContent).toContain('1 km');
       // Once on the sheet: the saved one that is near is not drawn again.
-      expect(rowsIn(screen.getByTestId('checkin-picker-list'))).toEqual(['checkin-pick-one', 'checkin-pick-two', 'checkin-pick-pho']);
-      expect(screen.getByTestId('checkin-pick-pho').textContent).not.toMatch(/\d m/);
+      expect(rowsIn(screen.getByTestId('checkin-picker-list'))).toEqual(['checkin-pick-one', 'checkin-pick-two', 'checkin-pick-nine', 'checkin-pick-pho']);
+      expect(screen.getByTestId('checkin-pick-pho').textContent).not.toMatch(/\d k?m/);
     });
 
-    it('holds five, and offers the rest out to 500 m on a press', () => {
-      state.places = [0.2, 0.4, 0.6, 0.8, 1, 1.2, 3.5, 4.4, 6].map((k, i) => n(`p${i}`, k));
+    it('holds five, and offers the rest of what is within 2 km on a press', () => {
+      state.places = [0.2, 0.4, 0.6, 0.8, 1, 1.2, 3.5, 4.4, 19].map((k, i) => n(`p${i}`, k));
       found();
       show();
       expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toHaveLength(5);
@@ -169,23 +198,21 @@ describe('CheckinPicker', () => {
       expect(screen.queryByTestId('checkin-picker-more')).toBeNull();
     });
 
-    it('offers no more when there is no more within 500 m', () => {
-      state.places = [n('one', 1), n('beyond', 6)];
+    it('offers no more when the five are all there is', () => {
+      state.places = [n('one', 1), n('beyond', 19)];
       found();
       show();
       expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toEqual(['checkin-pick-one']);
       expect(screen.queryByTestId('checkin-picker-more')).toBeNull();
     });
 
-    it('says so when nothing is within 300 m, and still offers what is within 500', () => {
-      state.places = [n('four', 4)];
+    it('says so when nothing is within 2 km', () => {
+      state.places = [n('beyond', 19)];
       found();
       show();
-      expect(screen.getByTestId('checkin-picker-nowhere').textContent).toBe('No place in City Crew within 300 m of you.');
+      expect(screen.getByTestId('checkin-picker-nowhere').textContent).toBe('No place in City Crew within 2 km of you.');
       expect(screen.queryByTestId('checkin-picker-hint')).toBeNull();
-      fireEvent.click(screen.getByTestId('checkin-picker-more'));
-      expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toEqual(['checkin-pick-four']);
-      expect(screen.queryByTestId('checkin-picker-nowhere')).toBeNull();
+      expect(screen.queryByTestId('checkin-picker-more')).toBeNull();
     });
 
     it('goes back to five the next time, after a pick and after a close', () => {
@@ -238,6 +265,130 @@ describe('CheckinPicker', () => {
       show();
       for (const id of ['checkin-picker-near', 'checkin-picker-allow', 'checkin-picker-finding']) expect(screen.queryByTestId(id)).toBeNull();
       expect(screen.getByTestId('checkin-picker-hint')).toBeTruthy();
+    });
+  });
+
+  // The sheet is at the screen's foot with the field in it: the keyboard
+  // came up over all of it (owner's phone, 1 Dec 2026).
+  describe('with the keyboard up', () => {
+    const panel = () => getComputedStyle(screen.getByTestId('checkin-picker'));
+    const SCREEN = 852;
+    const tallest = Math.round(SCREEN * 0.88);
+    it('stands on the keyboard, and is only as tall as what is left above it', () => {
+      keys.lift = 300;
+      show();
+      expect(panel().bottom).toBe('300px');
+      expect(panel().maxHeight).toBe(`${tallest - 300}px`);
+    });
+
+    it('stands at the screen’s foot without one', () => {
+      show();
+      expect(panel().bottom).toBe('0px');
+      expect(panel().maxHeight).toBe(`${tallest}px`);
+    });
+  });
+
+  // Search's rows carry the page's margin; so does the sheet.
+  it('lets the list out to the sheet’s edges, so its rows line up with the field', () => {
+    show();
+    expect(getComputedStyle(screen.getByTestId('checkin-picker-list')).marginLeft).toBe('-22px');
+  });
+
+  describe('a place the app does not hold', () => {
+    const cand = (id: string, name: string): Cand => ({ place_id: id, name, address: '12 Hẻm 3, Quận 1', lat: null, lng: null, rating: null, rating_count: null });
+    const typed = async (text: string) => { type(text); await waitFor(() => expect(screen.getByText(`Add “${text}”`)).toBeTruthy()); };
+
+    it('offers to ask Google Maps under the answer to a name, found or not, and asks only on the press', async () => {
+      show();
+      await typed('zzz');
+      expect(screen.getByTestId('checkin-picker-none')).toBeTruthy();
+      expect(screen.getByText('We look it up on Google Maps')).toBeTruthy();
+      expect(google.run).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText('Add “zzz”'));
+      expect(google.run).toHaveBeenCalledWith('zzz');
+      cleanup();
+      show();
+      await typed('okkio');
+      expect(screen.getByTestId('checkin-pick-okkio')).toBeTruthy();
+    });
+
+    it('is not offered before a name is typed', () => {
+      show();
+      expect(screen.queryByText(/^Add “/)).toBeNull();
+    });
+
+    it('adds the one pressed and hands it over, with nothing else said about the name', async () => {
+      const made = place('tiem-banh', 'Tiệm bánh trong hẻm');
+      google.results = [cand('g1', 'Tiệm bánh trong hẻm'), cand('g2', 'Tiệm bánh khác')];
+      google.addMany.mockResolvedValue({ done: 1, skipped: 0, failed: 0, held: 0, made: [made] });
+      const onPick = vi.fn();
+      show({ onPick });
+      type('tiem banh');
+      await waitFor(() => expect(screen.getByTestId('checkin-google-g1')).toBeTruthy());
+      // Asked already: not "no place by that name", and no second offer.
+      expect(screen.queryByTestId('checkin-picker-none')).toBeNull();
+      expect(screen.queryByText(/^Add “/)).toBeNull();
+      fireEvent.click(within(screen.getByTestId('checkin-google-g1')).getByRole('checkbox'));
+      await waitFor(() => expect(onPick).toHaveBeenCalledWith(made));
+      expect(google.addMany).toHaveBeenCalledWith([google.results[0]]);
+      await waitFor(() => expect(google.clear).toHaveBeenCalled());
+    });
+
+    it('stays where it is when the place could not be added', async () => {
+      google.results = [cand('g1', 'Tiệm bánh trong hẻm')];
+      const onPick = vi.fn();
+      show({ onPick });
+      type('tiem banh');
+      await waitFor(() => expect(screen.getByTestId('checkin-google-g1')).toBeTruthy());
+      fireEvent.click(within(screen.getByTestId('checkin-google-g1')).getByRole('checkbox'));
+      await waitFor(() => expect(google.addMany).toHaveBeenCalled());
+      await act(async () => {});
+      expect(onPick).not.toHaveBeenCalled();
+    });
+
+    // The catalog has it under a name the words did not find.
+    it('checks in at one already here, by the row’s own word, with nothing added', async () => {
+      google.results = [cand('g1', 'Okkio Coffee Roasters'), cand('g2', 'Somewhere of mine')];
+      google.known = { g1: { state: 'live', slug: 'okkio' }, g2: { state: 'mine', slug: 'my-pending' } };
+      const onPick = vi.fn();
+      show({ onPick });
+      type('roasters');
+      await waitFor(() => expect(screen.getByTestId('checkin-google-g1')).toBeTruthy());
+      const row = screen.getByTestId('checkin-google-g1');
+      expect(row.textContent).toContain('Already on City Crew');
+      expect(within(row).queryByText('View')).toBeNull();
+      fireEvent.click(within(row).getByText('Check in'));
+      expect(onPick).toHaveBeenCalledWith(OKKIO);
+      // Yours, not yet in the catalog on screen: its slug and its name.
+      type('roasters');
+      await waitFor(() => expect(screen.getByTestId('checkin-google-g2')).toBeTruthy());
+      fireEvent.click(within(screen.getByTestId('checkin-google-g2')).getByText('Check in'));
+      expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ slug: 'my-pending', name_en: 'Somewhere of mine', city_id: 'hcmc', place_photos: [] }));
+      expect(google.addMany).not.toHaveBeenCalled();
+    });
+
+    it('says so when Google Maps has nothing', async () => {
+      google.results = [];
+      show();
+      type('zzz');
+      await waitFor(() => expect(screen.getByText('Nothing on Google Maps that is not already here.')).toBeTruthy());
+    });
+
+    it('forgets Google’s answer when the words change, on a close and on a pick — and only when there is one', async () => {
+      show();
+      type('a');
+      fireEvent.click(screen.getByTestId('checkin-picker-close'));
+      expect(google.clear).not.toHaveBeenCalled();
+      cleanup();
+      google.results = [cand('g1', 'Tiệm bánh')];
+      show();
+      // The hook holds an answer here from before the sheet drew, which no
+      // launch does; what is counted is from the first key on.
+      google.clear.mockClear();
+      type('tiem');
+      await waitFor(() => expect(google.clear).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByTestId('checkin-picker-close'));
+      expect(google.clear).toHaveBeenCalledTimes(2);
     });
   });
 });

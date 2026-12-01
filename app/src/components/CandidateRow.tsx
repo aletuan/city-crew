@@ -18,7 +18,19 @@ import type { Candidate, Known } from '../lib/suggest';
 import { useI18n } from '../lib/i18n';
 import { colors, font, radius, space } from '../theme';
 
-export default function CandidateRow({ c, known, busy, away, item, selected, onToggle, onOpen }: {
+/** The way to a place already here: "View", or the caller's word. Its
+ *  own function so the row's does not grow past its ceiling
+ *  (`oversize.js`) for one more choice. */
+function Open({ label, onPress }: { label?: string; onPress: () => void }) {
+  const { t } = useI18n();
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.94} hitSlop={CHIP_SLOP} contentStyle={s.viewBtn}>
+      <Text style={s.viewText}>{label ?? t('View', 'Xem', '見る', '查看', '檢視')}</Text>
+    </PressableScale>
+  );
+}
+
+export default function CandidateRow({ c, known, busy, away, item, selected, onToggle, onOpen, openLabel }: {
   c: Candidate;
   known: Known;
   busy: boolean;
@@ -37,6 +49,9 @@ export default function CandidateRow({ c, known, busy, away, item, selected, onT
    *  places. */
   onToggle?: () => void;
   onOpen: (slug: string) => void;
+  /** The word on the way to a place already here, where it is not
+   *  "View": the check-in picker's press checks in (`person/CheckinPicker`). */
+  openLabel?: string;
 }) {
   const { t } = useI18n();
   const live = known.state === 'live';
@@ -113,9 +128,7 @@ export default function CandidateRow({ c, known, busy, away, item, selected, onT
       </View>
 
       {openable ? (
-        <PressableScale onPress={() => onOpen(openable)} scaleTo={0.94} hitSlop={CHIP_SLOP} contentStyle={s.viewBtn}>
-          <Text style={s.viewText}>{t('View', 'Xem', '見る', '查看', '檢視')}</Text>
-        </PressableScale>
+        <Open label={openLabel} onPress={() => onOpen(openable)} />
       ) : mine || locksRow(item) ? null : busy ? (
         <ActivityIndicator color={colors.accent} />
       ) : onToggle ? (

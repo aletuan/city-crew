@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../../lib/data';
-import { HITS, hitsFor, NEAR_M, NEAR_MORE, NEAR_MORE_M, nearby, SHELF, shelves } from './checkinPicks';
+import { HITS, hitsFor, NEAR_M, NEAR_MORE, nearby, SHELF, shelves } from './checkinPicks';
 
 const place = (slug: string, name = slug): Place => ({ slug, name_en: name, name_vi: name, categories: ['cafes'] }) as unknown as Place;
 const at = (place_slug: string, day: number) => ({ place_slug, at: `2026-11-${String(day).padStart(2, '0')}T10:00:00Z` });
@@ -76,17 +76,24 @@ describe('nearby', () => {
   const places = [north('far', 4), north('third', 3), north('first', 1), north('second', 2), north('edge', 4.4)];
 
   it('lists what stands within the distance, nearest first, each with how far', () => {
-    const out = nearby(places, here, NEAR_M, SHELF);
+    const out = nearby(places, here, 300, SHELF);
     expect(out.map((n) => n.place.slug)).toEqual(['first', 'second']);
     expect(out.map((n) => Math.round(n.km * 1000))).toEqual([111, 222]);
   });
 
-  it('reaches further when asked: 500 m takes the ones at 334, 445 and 489', () => {
-    expect(nearby(places, here, NEAR_MORE_M, NEAR_MORE).map((n) => n.place.slug)).toEqual(['first', 'second', 'third', 'far', 'edge']);
+  it('takes more of them the further it reaches: 500 m adds the ones at 334, 445 and 489', () => {
+    expect(nearby(places, here, 500, NEAR_MORE).map((n) => n.place.slug)).toEqual(['first', 'second', 'third', 'far', 'edge']);
   });
 
   it('holds no more rows than asked for, and keeps the nearest', () => {
-    expect(nearby(places, here, NEAR_MORE_M, 2).map((n) => n.place.slug)).toEqual(['first', 'second']);
+    expect(nearby(places, here, 500, 2).map((n) => n.place.slug)).toEqual(['first', 'second']);
+  });
+
+  // The owner's ceiling (1 Dec 2026): 2 km, where it began at 300 m.
+  it('reaches 2 km as the picker asks, and not past it', () => {
+    const wide = [north('at-1900', 17.1), north('at-2100', 18.9), north('first', 1)];
+    expect(NEAR_M).toBe(2000);
+    expect(nearby(wide, here, NEAR_M, SHELF).map((n) => n.place.slug)).toEqual(['first', 'at-1900']);
   });
 
   it('counts a place at the distance itself as within it', () => {

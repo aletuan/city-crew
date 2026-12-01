@@ -13,17 +13,21 @@
 // ceiling — the catalog is too uneven for a radius. Standing at a
 // published place on 1 Dec 2026, the others within 300 m were 7 at the
 // median in Sài Gòn, 9 in Hà Nội, 2 in Đà Lạt and 1 in Đà Nẵng; within
-// 500 m, 20, 19, 6 and 5, and 71 at the most. So: the five nearest
-// within 300 m — the distance at which more than half of the two large
-// cities' places have five neighbours, and past which a place is not
-// "where I am" but a search — and, asked for, more of them out to
-// 500 m. Never the nearest one alone: in Sài Gòn a tenth of the places
-// have another within 9 m, which no phone's fix tells apart.
-// (`docs/profile-create-plan.md` has the table.)
+// 500 m, 20, 19, 6 and 5, and 71 at the most. So: the five nearest, and
+// more of them when asked. Never the nearest one alone: in Sài Gòn a
+// tenth of the places have another within 9 m, which no phone's fix
+// tells apart. (`docs/profile-create-plan.md` has the table.)
 //
-// After: the catalog's own search (`findPlaces`), exact hits only. Its
-// second tier — places of a *kind* the words name — answers "somewhere
-// like this", which is not the question of somebody standing in one.
+// The ceiling is 2 km (owner, 1 Dec 2026, the evening the list first ran
+// on a phone). It began at 300 m, reaching 500 m on a press: the
+// distance at which more than half of the two large cities' places have
+// five neighbours. That is the catalog measured from its own places; a
+// reader is as often somewhere it is thin, and there 300 m is an empty
+// shelf beside a place 400 m off. With the rows held to five the ceiling
+// costs nothing where the catalog is dense — the five nearest are the
+// same five — and where it is thin the shelf has something on it. What
+// it gives up: a fifth row 1.8 km away is not "where I am", and the
+// distance on each row is what says so.
 
 import type { Checkin } from '../../lib/checkin';
 import { distanceKm } from '../../lib/geo';
@@ -38,13 +42,11 @@ export const SHELF = 5;
  *  that a fourth letter would have cut. */
 export const HITS = 20;
 
-/** "Near you" is within this of the phone, in metres. */
-export const NEAR_M = 300;
-/** …and, asked for more, within this. */
-export const NEAR_MORE_M = 500;
-/** Rows of the longer list: three shelves' worth. A bound, as `HITS` is:
- *  52 places stand within 500 m at the ninetieth percentile in Sài Gòn,
- *  and the sixteenth nearest is nobody's "here". */
+/** "Near you" is within this of the phone, in metres — see the top. */
+export const NEAR_M = 2000;
+/** Rows of the longer list, asked for: three shelves' worth. A bound, as
+ *  `HITS` is: 52 places stand within 500 m at the ninetieth percentile in
+ *  Sài Gòn, and the sixteenth nearest is nobody's "here". */
 export const NEAR_MORE = 15;
 
 export type Near = { place: Place; km: number };

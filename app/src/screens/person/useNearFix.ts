@@ -16,7 +16,7 @@
 // The fix: the last one the phone holds if it is under two minutes old
 // and good to 100 m, else a new one at the "hundred metres" setting.
 // Bounds, not measurements — no fix has been measured on a phone for
-// this. Two minutes is a walk of 150 m, half the 300 m the list reaches;
+// this. Two minutes is a walk of 150 m, which moves no row of a list that reaches 2 km;
 // and a fix to the nearest ten metres takes seconds the reader spends
 // looking at an empty sheet, to order five rows that a 9 m neighbour
 // makes ambiguous at any accuracy.
