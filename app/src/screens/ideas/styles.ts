@@ -3,7 +3,7 @@
 
 import { StyleSheet } from 'react-native';
 import { SECONDARY_CONTROL_H } from '../../components/ui';
-import { colors, font, quoteFace, radius, space, type } from '../../theme';
+import { colors, font, onPhoto, quoteFace, radius, space, type } from '../../theme';
 
 /** The Day / Evening track's padding and border, which its halves sit inside. */
 const SEG_PAD = 3;
@@ -67,11 +67,26 @@ export const s = StyleSheet.create({
   fromMeta: { color: colors.textTertiary, fontSize: 13 },
   // The pin's gap to its figure on the shelf's cards.
   fromCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  // On the page's margin, as the when-card above them is. The seed cards
-  // had only their vertical padding and ran to the screen's edges, so
-  // the two cards on this screen stood at two widths and the ticks sat
-  // under the phone's rounded corner (owner's screenshot, 21 Nov 2026).
-  seedCard: { marginHorizontal: space.page, paddingVertical: 4 },
+  // The strip of lists (`Seeds`): from the page's margin, and off the
+  // screen's right edge, as Explore's shelf runs.
+  seedStrip: { paddingHorizontal: space.page, gap: space.cardGap },
+  // Width and height are the window's — `tileSize`.
+  seedTile: { borderRadius: radius.image, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: colors.bgElevated },
+  seedTileEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+  seedTick: { position: 'absolute', top: 10, right: 10 },
+  // `SelectTick`'s 26, in the photograph's white over a little shade.
+  seedRing: {
+    width: 26, height: 26, borderRadius: 13, borderWidth: 1.5,
+    borderColor: onPhoto.text, backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  seedTileText: { padding: 12, gap: 4 },
+  // The shelf's card title a point down, so two lines fit a 146pt tile.
+  seedTileTitle: { color: onPhoto.text, fontSize: 15, fontWeight: font.semibold, lineHeight: 19 },
+  seedTileMeta: { color: onPhoto.textSecondary, fontSize: 13 },
+  // The last tile: the card's paper and the accent, a way on and not a list.
+  seedAll: { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceCard, paddingHorizontal: 12 },
+  seedAllText: { color: colors.accent, fontSize: 15, fontWeight: font.semibold, textAlign: 'center' },
+  seedChosen: { color: colors.textSecondary, fontSize: 14, paddingHorizontal: space.page, marginTop: 12 },
   // Under the heading, in the rows' own meta voice: it is about the rows.
   // On the heading's own margin, since it is the heading's second line;
   // pulled up into the heading's gap so the two read as one block.
@@ -89,16 +104,6 @@ export const s = StyleSheet.create({
   movedText: { flex: 1, color: colors.okInk, fontSize: 13, lineHeight: 19 },
   askTitle: { color: colors.text, ...type.cardTitle },
   askMeta: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
-  groupLabel: {
-    color: colors.textTertiary, fontSize: 12, fontWeight: font.semibold,
-    letterSpacing: 0.7, textTransform: 'uppercase', paddingHorizontal: space.page,
-    marginTop: 12, marginBottom: 8,
-  },
-  more: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4,
-    paddingVertical: 10, paddingHorizontal: space.page,
-  },
-  moreText: { color: colors.accent, fontSize: 14, fontWeight: font.medium },
 
   cta: { paddingHorizontal: space.page, marginTop: 4, gap: 10 },
   ctaOff: { opacity: 0.4 },

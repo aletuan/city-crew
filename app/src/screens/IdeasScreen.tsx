@@ -42,6 +42,8 @@ import { Asks } from './ideas/Asks';
 import { DayPicker } from './ideas/DayPicker';
 import { PlanCta } from './ideas/PlanCta';
 import { Seeds } from './ideas/Seeds';
+import { SeedSheet } from './ideas/SeedSheet';
+import { stripOf } from './ideas/seedStrip';
 import { useListSeed } from './ideas/useListSeed';
 import { useSeedLists } from './ideas/useSeedLists';
 import { WhenWhere } from './ideas/WhenWhere';
@@ -126,10 +128,12 @@ export default function IdeasScreen({ navigation, route }: {
 
   // The lists this plan can start from — see `useSeedLists`.
   const { own, community } = useSeedLists(mine.data, cols.data, places, city?.id);
-  /** Whether the community's lists are open — all of them, or the ones
-   *  past the first three. Not remembered between visits: the screen
-   *  opens short, every time. */
-  const [more, setMore] = useState(false);
+  /** The lists the strip puts first: the ones ticked where it could not
+   *  show them — in the sheet, or sent here from a list's page
+   *  (`seedStrip.stripOf`). Not remembered between visits. */
+  const [lead, setLead] = useState<string[]>([]);
+  /** Every list, in a sheet to search (`SeedSheet`). */
+  const [allOpen, setAllOpen] = useState(false);
   const seeds = own.length > 0 || community.length > 0;
 
   // Only categories this city actually has, the same rule Explore's filter
@@ -147,7 +151,7 @@ export default function IdeasScreen({ navigation, route }: {
     cols: cols.data,
     places,
     setDraft,
-    setMore,
+    setLead,
   });
 
   /**
@@ -269,8 +273,8 @@ export default function IdeasScreen({ navigation, route }: {
             community={community}
             from={draft.from}
             onToggle={(slug) => set('from', toggle(draft.from, slug))}
-            more={more}
-            onMore={() => setMore(true)}
+            lead={lead}
+            onAll={() => setAllOpen(true)}
             city={city}
             moved={moved}
             cityName={cityName}
@@ -297,6 +301,16 @@ export default function IdeasScreen({ navigation, route }: {
           one. Closing without choosing leaves the list unticked: a guess
           would be a plan of the wrong half. */}
       <AskCity visible={asking !== null} onClose={close} actions={askActions} />
+      <SeedSheet
+        visible={allOpen}
+        // What was ticked in there leads the strip from here on: a tick
+        // beyond the eighth tile would otherwise be out of sight.
+        onClose={() => { setAllOpen(false); setLead(draft.from); }}
+        all={stripOf(own, community, lead).all}
+        from={draft.from}
+        onToggle={(slug) => set('from', toggle(draft.from, slug))}
+        city={city}
+      />
       <StartSheet
         visible={sheet}
         places={places}

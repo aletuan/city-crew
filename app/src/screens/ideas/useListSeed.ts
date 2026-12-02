@@ -9,14 +9,15 @@ import { type Collection, membersOf, type Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
 import type { TripDraft } from '../../lib/trip';
 
-export function useListSeed({ from, at, mine, cols, places, setDraft, setMore }: {
+export function useListSeed({ from, at, mine, cols, places, setDraft, setLead }: {
   from: string | undefined;
   at: number;
   mine: Collection[];
   cols: Collection[];
   places: Place[];
   setDraft: React.Dispatch<React.SetStateAction<TripDraft>>;
-  setMore: (on: boolean) => void;
+  /** Puts a list at the head of the strip — see `seedStrip.stripOf`. */
+  setLead: React.Dispatch<React.SetStateAction<string[]>>;
 }) {
   const { t } = useI18n();
   const { city, cities, setCity } = useCity();
@@ -24,7 +25,8 @@ export function useListSeed({ from, at, mine, cols, places, setDraft, setMore }:
    * A collection sent here to start from — the detail screen's "Plan a
    * trip" (`IdeasHome.from`).
    *
-   * Ticked on arrival, and the lists opened so the tick is in view. The
+   * Ticked on arrival, and put at the head of the strip so the tick is in
+   * view (`setLead`; it opened the community's rows, when there were rows). The
    * city is the question: the seeds only count places in the app's city
    * (`inCity`), so a list from elsewhere would arrive ticked and seed
    * nothing. Three cases, the start sheet's rule applied to a list. A
@@ -46,7 +48,7 @@ export function useListSeed({ from, at, mine, cols, places, setDraft, setMore }:
   const cityName = (c: City) => cityShort(c, t);
   const tick = (slug: string) => {
     setDraft((d) => (d.from.includes(slug) ? d : { ...d, from: [...d.from, slug] }));
-    setMore(true);
+    setLead((l) => (l.includes(slug) ? l : [slug, ...l]));
   };
   const follow = (slug: string, to: City) => {
     setCity(to.id);

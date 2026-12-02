@@ -1,89 +1,132 @@
+// The lists a plan can start from, as a strip of covers to scroll
+// sideways, with a sheet behind it for all of them (owner, 2 Dec 2026).
+//
+// It was a card of rows: yours, then the community's first three and
+// "3 more" — a tap that put every list the city has under the first,
+// at 66pt each. Ten in Đà Lạt was 650pt of rows over the Plan button,
+// and Saigon has several times ten. The owner asked for what the friend
+// picker does (`FriendPicker`): a strip, so the section is one height
+// whatever the city holds, a tile cut by the screen's edge to say there
+// are more, and the tick on the picture.
+//
+// What a strip of lists needs that a strip of friends does not is a way
+// to all of them. A crew tops out at twelve; a city's lists do not. So
+// the strip stops at `STRIP_MOST` and ends in "See all", which opens
+// `SeedSheet`: the rows this section used to be, with a field to search
+// them by name.
+//
+// What it costs, said to the owner before it was built:
+//   - a name gets two lines of a 160pt tile where a row gave it a whole
+//     line ("Caffee taste in Đà Lạt" and three emoji wraps);
+//   - three lists took about 200pt as rows and take about 200pt as
+//     tiles: the gain only starts with the fourth;
+//   - "Yours" and "Community" are not labelled on the strip. Yours come
+//     first; the sheet is where the two can be told apart at length.
+//
 // Out of `IdeasScreen` on 25 Nov 2026, so the screen's function fits the
-// ceiling (`oversize.js`); the reasoning moved with the code, unchanged.
+// ceiling (`oversize.js`).
 
 import React from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Glyph, ICON } from '../../components/ui/glyph';
-import { Card, PressableScale, SelectTick } from '../../components/ui';
+import { PressableScale, SelectTick } from '../../components/ui';
 import type { City } from '../../lib/city';
 import { coverUriOf } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
 import { placesOf } from '../../lib/collectionShelf';
-import { colors, space } from '../../theme';
-import { MoreRow } from './parts';
+import { colors, coverScrim, onPhoto, space } from '../../theme';
+import { chosenOf, stripOf } from './seedStrip';
 import { s } from './styles';
 import type { Seed } from './useSeedLists';
 
 /**
- * How many of the community's lists a reader with none of their own sees
- * before the tap. Three rows are about 200pt — one card that still leaves
- * the Plan button on the first screen of an iPhone 15 — and the three
- * ranked first are the city's answer to "what is there"; the rest is a
- * longer list of the same kind, not a different offer.
+ * Tiles to a screen. The fraction is on purpose, as the friend strip's
+ * half face is: a tile cut by the edge is what says the strip goes on.
+ * 2.4 makes a tile 161pt on a 430pt phone and 146 on a 393 — wide
+ * enough for two lines of a list's name at 15pt.
  */
-const COMMUNITY_FIRST = 3;
+const PER_SCREEN = 2.4;
+/** A tile's height to its width: upright, 5 to 4, as most of the
+ *  catalog's photographs are (`placeDetail/Hero`). */
+const UPRIGHT = 1.25;
+
+/** A tile's size for a window. */
+export function tileSize(winW: number): { w: number; h: number } {
+  const w = Math.round((winW - space.page - 2 * space.cardGap) / PER_SCREEN);
+  return { w, h: Math.round(w * UPRIGHT) };
+}
 
 /** The lists a plan can start from, yours and the community's. */
-export function Seeds({ own, community, from, onToggle, more, onMore, city, moved, cityName }: {
+export function Seeds({ own, community, from, onToggle, lead, onAll, city, moved, cityName }: {
   own: Seed[];
   community: Seed[];
   /** The slugs ticked. */
   from: string[];
   onToggle: (slug: string) => void;
-  more: boolean;
-  onMore: () => void;
+  /** The slugs the strip puts first — see `stripOf`. */
+  lead: string[];
+  /** Opens every list, to search. */
+  onAll: () => void;
   city: City | null;
   moved: City | null;
   cityName: (c: City) => string;
 }) {
   const { t } = useI18n();
-  /** One list as a row: cover, name, the places here, a tick. */
-  const seedRow = ({ c, members }: Seed, i: number) => {
+  const { w, h } = tileSize(useWindowDimensions().width);
+  const { all, shown, rest } = stripOf(own, community, lead);
+  const chosen = chosenOf(all, from);
+
+  /** One list as a tile: its cover, the tick on it, its name, the places here. */
+  const tile = ({ c, members }: Seed) => {
     const cover = coverUriOf(c, members);
     const on = from.includes(c.slug);
     return (
-      <View key={c.slug}>
-        {i > 0 ? <View style={s.divider} /> : null}
-        <PressableScale
-          onPress={() => onToggle(c.slug)}
-          contentStyle={s.fromRow}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: on }}
-        >
-          {cover
-            ? <Image source={{ uri: cover }} style={s.thumb} contentFit="cover" transition={200} />
-            : <View style={[s.thumb, s.thumbEmpty]}>
-                <Glyph name="copy-outline" size={ICON.action} color={colors.accentFaint} />
-              </View>}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.fromTitle} numberOfLines={1}>
-              {t(c.title_en, c.title_vi, c.title_ja)}
-            </Text>
-            {/* The count alone. "Your collection" stood here
-                once — but every row this section holds is
-                yours, and a label identical on every row
-                says nothing. The count stays because it is
-                the one fact that picks seeds: eight places
-                feed a plan, one barely seasons it.
+      <PressableScale
+        key={c.slug}
+        onPress={() => onToggle(c.slug)}
+        contentStyle={[s.seedTile, { width: w, height: h }]}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on }}
+        testID="ideas-seed-tile"
+      >
+        {cover
+          ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+          : <View style={[StyleSheet.absoluteFill, s.seedTileEmpty]}>
+              <Glyph name="copy-outline" size={ICON.hero} color={colors.accentFaint} />
+            </View>}
+        {/* The shelf's scrim, so a name reads on any cover. */}
+        <LinearGradient colors={coverScrim.colors} locations={coverScrim.locations} style={StyleSheet.absoluteFill} />
+        {/* On the corner, as on a face in the friend strip. Unticked it
+            is a ring in the photograph's own white: the page's hairline
+            ring would be lost on a picture. */}
+        <View style={s.seedTick}>
+          {on ? <SelectTick on /> : <View style={s.seedRing} />}
+        </View>
+        <View style={s.seedTileText}>
+          <Text style={s.seedTileTitle} numberOfLines={2}>{t(c.title_en, c.title_vi, c.title_ja)}</Text>
+          {/* The count alone. "Your collection" stood here
+              once — but every row this section holds is
+              yours, and a label identical on every row
+              says nothing. The count stays because it is
+              the one fact that picks seeds: eight places
+              feed a plan, one barely seasons it.
 
-                The pin and the figure, not "13 địa điểm"
-                (owner, 21 Nov 2026): the word stood on every
-                row of a list where every row counts the same
-                thing, and the Explore shelf, Collections'
-                tiles and a list's own card already say it with
-                the pin (owner, 2 Nov 2026). Spoken in full, so
-                VoiceOver still hears "13 places". In the row's
-                tertiary ink rather than the photo cards' — it
-                sits on paper, not a picture. */}
-            <View style={s.fromCount} accessible accessibilityLabel={placesOf(members.length, t)} testID="ideas-seed-count">
-              <Glyph name="location-outline" size={ICON.meta} color={colors.textTertiary} />
-              <Text style={s.fromMeta} numberOfLines={1}>{members.length}</Text>
-            </View>
+              The pin and the figure, not "13 địa điểm"
+              (owner, 21 Nov 2026): the word stood on every
+              row of a list where every row counts the same
+              thing, and the Explore shelf, Collections'
+              tiles and a list's own card already say it with
+              the pin (owner, 2 Nov 2026). Spoken in full, so
+              VoiceOver still hears "13 places". In the photo cards' ink on a tile, the row's
+              tertiary ink in the sheet. */}
+          <View style={s.fromCount} accessible accessibilityLabel={placesOf(members.length, t)} testID="ideas-seed-count">
+            <Glyph name="location-outline" size={ICON.meta} color={onPhoto.textSecondary} />
+            <Text style={s.seedTileMeta} numberOfLines={1}>{members.length}</Text>
           </View>
-          <SelectTick on={on} />
-        </PressableScale>
-      </View>
+        </View>
+      </PressableScale>
     );
   };
 
@@ -122,52 +165,44 @@ export function Seeds({ own, community, from, onToggle, more, onMore, city, move
           </Text>
         </View>
       )}
-      {own.length > 0 && (
-        <>
-          {/* Labelled only once there are two cards to tell apart. */}
-          {more && community.length > 0 && (
-            <Text style={s.groupLabel}>{t('Yours', 'Của bạn', '自分の', '我的', '我的')}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        // A tile and its gap, as Explore's shelf settles.
+        snapToInterval={w + space.cardGap}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        contentContainerStyle={s.seedStrip}
+        testID="ideas-seed-strip"
+      >
+        {shown.map(tile)}
+        {rest > 0 && (
+          <PressableScale
+            onPress={onAll}
+            contentStyle={[s.seedTile, s.seedAll, { width: w, height: h }]}
+            accessibilityRole="button"
+            testID="seeds-all"
+          >
+            <Glyph name="arrow-forward" size={ICON.nav} color={colors.accent} />
+            <Text style={s.seedAllText}>
+              {t(`See all (${all.length})`, `Xem tất cả (${all.length})`, `すべて見る（${all.length}）`, `查看全部（${all.length}）`, `檢視全部（${all.length}）`)}
+            </Text>
+          </PressableScale>
+        )}
+      </ScrollView>
+      {/* What is ticked, said in words: a ticked tile may be a swipe
+          away, and the Plan button says nothing of lists. The places
+          are counted once each (`chosenOf`). */}
+      {chosen.lists > 0 && (
+        <Text style={s.seedChosen} testID="seeds-chosen">
+          {t(
+            `${chosen.lists} chosen · ${placesOf(chosen.places, t)}`,
+            `Đã chọn ${chosen.lists} · ${placesOf(chosen.places, t)}`,
+            `${chosen.lists}件を選択 · ${placesOf(chosen.places, t)}`,
+            `已选 ${chosen.lists} 个 · ${placesOf(chosen.places, t)}`, `已選 ${chosen.lists} 個 · ${placesOf(chosen.places, t)}`,
           )}
-          <Card style={s.seedCard} testID="ideas-seed-card">{own.map(seedRow)}</Card>
-        </>
+        </Text>
       )}
-      {community.length > 0 && (own.length > 0
-        ? (more
-          ? (
-            <>
-              <Text style={s.groupLabel}>{t('Community', 'Cộng đồng', 'みんなの', '社区', '社群')}</Text>
-              <Card style={s.seedCard} testID="ideas-seed-card">{community.map(seedRow)}</Card>
-            </>
-          )
-          : (
-            <MoreRow
-              onPress={onMore}
-              label={t(
-                `More · ${community.length} community ${community.length === 1 ? 'collection' : 'collections'}`,
-                `Xem thêm · ${community.length} bộ sưu tập cộng đồng`,
-                `もっと見る · みんなのコレクション${community.length}件`,
-                `更多 · ${community.length} 个社区合集`, `更多 · ${community.length} 個社群合集`,
-              )}
-            />
-          ))
-        : (
-          <>
-            <Card style={s.seedCard} testID="ideas-seed-card">
-              {(more ? community : community.slice(0, COMMUNITY_FIRST)).map(seedRow)}
-            </Card>
-            {!more && community.length > COMMUNITY_FIRST && (
-              <MoreRow
-                onPress={onMore}
-                label={t(
-                  `${community.length - COMMUNITY_FIRST} more`,
-                  `Xem thêm ${community.length - COMMUNITY_FIRST}`,
-                  `さらに${community.length - COMMUNITY_FIRST}件`,
-                  `还有 ${community.length - COMMUNITY_FIRST} 个`, `還有 ${community.length - COMMUNITY_FIRST} 個`,
-                )}
-              />
-            )}
-          </>
-        ))}
     </View>
   );
 }
