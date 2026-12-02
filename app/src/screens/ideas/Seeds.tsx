@@ -26,7 +26,7 @@
 // Out of `IdeasScreen` on 25 Nov 2026, so the screen's function fits the
 // ceiling (`oversize.js`).
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -44,10 +44,16 @@ import type { Seed } from './useSeedLists';
 /**
  * Tiles to a screen. The fraction is on purpose, as the friend strip's
  * half face is: a tile cut by the edge is what says the strip goes on.
- * 2.4 makes a tile 161pt on a 430pt phone and 146 on a 393 — wide
- * enough for two lines of a list's name at 15pt.
+ *
+ * 2.8: a tile 136 x 170 on a 430pt phone, 123 x 154 on a 393. It was 2.4
+ * for a morning (2 Dec 2026) — 158 x 198 measured on the owner's
+ * recording, the section 270pt and the heaviest thing on a screen that
+ * is a form, for a step that is optional; the name used the lower third
+ * of each tile and the rest was photograph. 3.2 (119 x 149) was drawn
+ * beside it and left: "The Way to Hanoi Coffee" just fills two lines
+ * there, and a longer name is cut.
  */
-const PER_SCREEN = 2.4;
+const PER_SCREEN = 2.8;
 /** A tile's height to its width: upright, 5 to 4, as most of the
  *  catalog's photographs are (`placeDetail/Hero`). */
 const UPRIGHT = 1.25;
@@ -77,6 +83,13 @@ export function Seeds({ own, community, from, onToggle, lead, onAll, city, moved
   const { w, h } = tileSize(useWindowDimensions().width);
   const { all, shown, rest } = stripOf(own, community, lead);
   const chosen = chosenOf(all, from);
+
+  // Back to its start when what leads it changes. The sheet is opened
+  // from the strip's last tile, so on the owner's first recording it
+  // closed onto that end, with the lists just ticked at the other.
+  const strip = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const led = lead.join(' ');
+  useEffect(() => { strip.current?.scrollTo({ x: 0, animated: false }); }, [led]);
 
   /** One list as a tile: its cover, the tick on it, its name, the places here. */
   const tile = ({ c, members }: Seed) => {
@@ -166,6 +179,7 @@ export function Seeds({ own, community, from, onToggle, lead, onAll, city, moved
         </View>
       )}
       <ScrollView
+        ref={strip}
         horizontal
         showsHorizontalScrollIndicator={false}
         // A tile and its gap, as Explore's shelf settles.
