@@ -24,11 +24,26 @@ const state = vi.hoisted(() => ({
   visits: [] as { place_slug: string; at: string }[],
   saved: new Set<string>(),
   savedAsked: [] as boolean[],
+  // Another city's catalog, by its id, and whether it has arrived; the
+  // ids the sheet asked a catalog for, and the city it asked Google in.
+  elsewhere: {} as Record<string, unknown[]>,
+  loaded: true,
+  catalogs: [] as (string | null)[],
+  googleIn: [] as (string | null)[],
 }));
-vi.mock('../../lib/catalog', () => ({ usePlaces: () => ({ data: state.places }), useSearchTerms: () => ({}) }));
+vi.mock('../../lib/catalog', () => ({
+  useCatalogIn: (id: string | null) => { state.catalogs.push(id); return { places: { data: id && state.elsewhere[id] ? state.elsewhere[id] : state.places, loaded: state.loaded } }; },
+  useSearchTerms: () => ({}),
+}));
 vi.mock('../../lib/checkins', () => ({ useMyCheckins: () => ({ data: state.visits }) }));
 vi.mock('../../lib/save', () => ({ useSavedSlugs: (on: boolean) => { state.savedAsked.push(on); return on ? state.saved : new Set(); } }));
-vi.mock('../../lib/city', () => ({ useCity: () => ({ city: { id: 'hcmc', tz: 'Asia/Ho_Chi_Minh' } }) }));
+// Explore is on Sài Gòn throughout; Hà Nội is the other city the phone
+// can be found in. Centres and radii as the desk has them.
+const CITIES = vi.hoisted(() => [
+  { id: 'hcmc', tz: 'Asia/Ho_Chi_Minh', center_lat: 10.7769, center_lng: 106.7009, radius_km: 25 },
+  { id: 'hanoi', tz: 'Asia/Ho_Chi_Minh', center_lat: 21.0285, center_lng: 105.8542, radius_km: 25 },
+]);
+vi.mock('../../lib/city', () => ({ useCity: () => ({ city: CITIES[0], cities: CITIES }) }));
 // The keyboard's height over the screen's foot — `useRide`'s number.
 const keys = vi.hoisted(() => ({ lift: 0 }));
 vi.mock('../../components/keyboard', () => ({ useRide: () => ({ lift: keys.lift }) }));
@@ -45,7 +60,7 @@ const google = vi.hoisted(() => ({
   awayFrom: (_c: Cand) => '',
   clear: vi.fn(),
 }));
-vi.mock('../../lib/candidates', () => ({ useCandidates: () => google }));
+vi.mock('../../lib/candidates', () => ({ useCandidates: (at?: { id: string } | null) => { state.googleIn.push(at?.id ?? null); return google; } }));
 // Where the phone is — `useNearFix` has its own tests; here, what the
 // sheet draws for each answer.
 const near = vi.hoisted(() => ({
@@ -73,6 +88,7 @@ beforeEach(() => {
   state.places = [OKKIO, SLOW, PHO];
   state.visits = [];
   state.saved = new Set();
+  state.elsewhere = {}; state.loaded = true; state.catalogs = []; state.googleIn = [];
   state.savedAsked = [];
   near.state = 'none'; near.at = null; near.allow.mockClear(); near.asked = [];
   keys.lift = 0;
@@ -390,5 +406,53 @@ describe('CheckinPicker', () => {
       fireEvent.click(screen.getByTestId('checkin-picker-close'));
       expect(google.clear).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+// The sheet answers for the city the phone is in, not the one chosen on
+// Explore (owner, 2 Dec 2026): standing in Hà Nội with Explore on Sài
+// Gòn, it said there was nothing within 2 km and no place by the name.
+describe('the city the sheet answers for', () => {
+  const at = (p: Place, lat: number, lng: number) => ({ ...p, lat, lng }) as Place;
+  const GIANG = at(place('giang', 'Cà phê Giảng'), 21.0335, 105.8535);
+  const HANOI = { lat: 21.0330, lng: 105.8530 };
+
+  it('is the one chosen on Explore until the phone says where it is', () => {
+    show();
+    expect(state.catalogs.at(-1)).toBe('hcmc');
+    // Google is asked in the chosen city by leaving the city out.
+    expect(state.googleIn.at(-1)).toBeNull();
+  });
+
+  it('is the city the phone stands in: its places near you, by name, and Google asked there', async () => {
+    state.elsewhere = { hanoi: [GIANG] };
+    near.state = 'found'; near.at = HANOI;
+    show();
+    expect(state.catalogs.at(-1)).toBe('hanoi');
+    expect(state.googleIn.at(-1)).toBe('hanoi');
+    expect(rowsIn(screen.getByTestId('checkin-picker-near'))).toEqual(['checkin-pick-giang']);
+    expect(screen.queryByTestId('checkin-picker-nowhere')).toBeNull();
+    type('giảng');
+    await waitFor(() => expect(rowsIn(screen.getByTestId('checkin-picker-list'))).toEqual(['checkin-pick-giang']));
+    // And nothing of the chosen city's: its café is not a row here.
+    type('okkio');
+    await waitFor(() => expect(screen.getByTestId('checkin-picker-none')).toBeTruthy());
+  });
+
+  it('keeps looking, and does not say "nothing near", while that city’s catalog is on its way', () => {
+    state.elsewhere = { hanoi: [] }; state.loaded = false;
+    near.state = 'found'; near.at = HANOI;
+    show();
+    expect(screen.getByTestId('checkin-picker-finding')).toBeTruthy();
+    expect(screen.queryByTestId('checkin-picker-near')).toBeNull();
+    expect(screen.queryByTestId('checkin-picker-nowhere')).toBeNull();
+  });
+
+  it('stays with the chosen city for a phone outside every city', () => {
+    near.state = 'found'; near.at = { lat: 16.0, lng: 108.0 };
+    show();
+    expect(state.catalogs.at(-1)).toBe('hcmc');
+    expect(state.googleIn.at(-1)).toBeNull();
+    expect(screen.getByTestId('checkin-picker-nowhere')).toBeTruthy();
   });
 });

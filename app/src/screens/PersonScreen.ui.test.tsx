@@ -115,7 +115,9 @@ vi.mock('../components/AvatarPicker', () => ({
 vi.mock('../lib/catalog', () => ({
   useCollections: () => ({ data: state.shelf, loading: false, reload: () => {} }),
   usePlaces: () => ({ data: state.places, loading: false, reload: () => {} }),
-  // The check-in picker's (`person/CheckinPicker`).
+  // The check-in picker's (`person/CheckinPicker`): the city's catalog,
+  // whichever city it asks for.
+  useCatalogIn: () => ({ places: { data: state.places, loaded: true } }),
   useSearchTerms: () => ({}),
   useLikes: () => ({ likes: state.likes, myLikes: state.myLikes, toggleLike: spies.toggleLike }),
 }));
