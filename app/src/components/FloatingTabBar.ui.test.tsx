@@ -784,17 +784,33 @@ describe('the last tab wears your face', () => {
     expect(screen.getByTestId('tab-glyph-Explore')).toBeTruthy();
   });
 
-  // The pill alone says it is selected (owner, 26 Nov 2026): the 1.5pt
-  // ring in the pill's ink came off the same day.
-  it('wears the same hairline on the pill as off it, and no ring in the pill’s ink', () => {
+  // A ring in the pill's ink says it is selected, as the other tabs'
+  // outlines turn to that ink (owner, 2 Dec 2026). The first ring, the
+  // face's own border, came off on 26 Nov; this one stands off the face.
+  it('rings the face on the pill in the pill’s ink, off the photo, and not the idle one', () => {
     auth.profile = { avatar_url: FACE };
     mount(propsFor(4).props);
-    const on = viewStyleOf(screen.getByTestId('tab-face-on'));
-    const idle = viewStyleOf(screen.getByTestId('tab-face'));
-    expect(on.borderWidth).toBe(StyleSheet.hairlineWidth);
-    expect(idle.borderWidth).toBe(StyleSheet.hairlineWidth);
-    expect(on.borderColor).toBe(idle.borderColor);
-    expect([pillInk.light, pillInk.dark]).not.toContain(on.borderColor);
+    const ring = screen.getByTestId('tab-face-ring');
+    const on = screen.getByTestId('tab-face-on');
+    expect(ring.contains(on)).toBe(true);
+    expect(ring.contains(screen.getByTestId('tab-face'))).toBe(false);
+    const drawn = viewStyleOf(ring);
+    expect(drawn.borderWidth).toBe(1.5);
+    expect([pillInk.light, pillInk.dark]).toContain(drawn.borderColor);
+    // 26 + twice (ring 1.5 + gap 1.5), taken back out of the row.
+    expect(drawn.width).toBe(32);
+    expect(drawn.margin).toBe(-3);
+    // The face itself is the one it was: its hairline, its 26.
+    const face = viewStyleOf(on);
+    expect(face.width).toBe(26);
+    expect(face.borderWidth).toBe(StyleSheet.hairlineWidth);
+    expect(face.borderColor).toBe(viewStyleOf(screen.getByTestId('tab-face')).borderColor);
+  });
+
+  it('rings nothing where there is no face: the outline is its own ink', () => {
+    auth.profile = { avatar_url: '' };
+    mount(propsFor(4).props);
+    expect(screen.queryByTestId('tab-face-ring')).toBeNull();
   });
 
   it('keeps the outline signed out, or with no face to draw', () => {
