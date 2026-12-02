@@ -24,7 +24,8 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor } from '../uitest/render';
+import { within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '../uitest/render';
 import { space } from '../theme';
 import { useScrollToTop } from '@react-navigation/native';
 import { addDays, toISO } from '../lib/day';
@@ -712,13 +713,14 @@ describe('arriving from a collection', () => {
     };
   });
 
-  it('ticks a list with a place here, opens the lists, and moves nothing', () => {
-    renderScreen({ from: 'pho', at: 1 });
-    expect(ticked(/Phở run/)).toBe(true);
+  it('ticks a list with a place here, puts it first on the strip, and moves nothing', () => {
+    // Sent from the community's last: without the lead it would stand
+    // seventh, three swipes from the tick the reader just asked for.
+    renderScreen({ from: 'theirs4', at: 1 });
+    expect(ticked(/Theirs four/)).toBe(true);
+    expect(screen.getAllByRole('checkbox')[0].textContent).toBe('Theirs four1');
     expect(setCity).not.toHaveBeenCalled();
     expect(screen.queryByTestId('ideas-moved')).toBeNull();
-    // Opened: the community's fourth list is in view without "more".
-    expect(screen.getByRole('checkbox', { name: /Theirs four/ })).toBeTruthy();
   });
 
   it('follows a list whose places are all in one other city, and says so while the app is there', () => {
@@ -818,8 +820,8 @@ describe('start from what you love', () => {
     expect(counts().map((c) => c.textContent)).toEqual(['2', '1', '2']);
     expect(counts().every((c) => c.querySelector('[data-icon="location-outline"]'))).toBe(true);
     expect(screen.queryByText(/places?$/)).toBeNull();
-    // On the page's margin, as the when-card is: never edge to edge.
-    expect(viewStyleOf(screen.getByTestId('ideas-seed-card')).marginHorizontal).toBe(space.page);
+    // From the page's margin, as the when-card is.
+    expect(getComputedStyle(screen.getByTestId('ideas-seed-strip').firstElementChild!).paddingLeft).toBe(`${space.page}px`);
     // The count is the places in this city, in the same short line as
     // every other row: not "2 of 4", and never the four. So Phở run and
     // Mixed read the same.
@@ -861,13 +863,14 @@ describe('start from what you love', () => {
     expect(screen.queryByText('Start from what you love')).toBeNull();
   });
 
-  const names = () => screen.getAllByRole('checkbox').map((b) => b.textContent!.replace(/\d+$/, ''));
-  const more = () => screen.queryByTestId('seeds-more');
+  // The strip's tiles: a sheet on its way out is still in the document.
+  const names = () => within(screen.getByTestId('ideas-seed-strip')).getAllByRole('checkbox').map((b) => b.textContent!.replace(/\d+$/, ''));
+  const all = () => screen.queryByTestId('seeds-all');
 
-  // Your own lists are what you came for; the community's are behind one
-  // tap, ranked as Explore ranks them, and your own published list is
-  // shown once, under Yours.
-  it('shows your lists first and keeps the community behind one tap, most liked first', () => {
+  // One strip: your own lists are what you came for and stand first; the
+  // community's follow, ranked as Explore ranks them, and your own
+  // published list is shown once, among yours.
+  it('shows your lists first and the community after them, most liked first, on one strip', () => {
     state.uid = 'me';
     state.mine = [coll('pho', 'Phở run'), coll('minepub', 'My public one', { owner_id: 'me' } as Partial<Coll>)];
     state.cols = [
@@ -880,15 +883,12 @@ describe('start from what you love', () => {
     state.members = { pho: [here()], minepub: [here()], quiet: [here()], loud: [here()], saigon: [away()] };
     renderScreen();
     expect(screen.getByText('Collections with a place in Hanoi')).toBeTruthy();
-    expect(names()).toEqual(['Phở run', 'My public one']);
-    expect(screen.queryByText('Yours')).toBeNull();
-    expect(more()!.textContent).toBe('More · 2 community collections');
-
-    fireEvent.click(more()!);
-    expect(screen.getByText('Yours')).toBeTruthy();
-    expect(screen.getByText('Community')).toBeTruthy();
     expect(names()).toEqual(['Phở run', 'My public one', 'Loud nights', 'Quiet corners']);
-    expect(more()).toBeNull();
+    // Four fit the strip: nothing to see all of, and no labels on it.
+    expect(all()).toBeNull();
+    expect(screen.queryByText('Yours')).toBeNull();
+    expect(screen.queryByText('Community')).toBeNull();
+    expect(screen.queryByTestId('seeds-chosen')).toBeNull();
   });
 
   // Ranked by everybody's likes but the curator's own (owner, 17 Oct 2026).
@@ -901,7 +901,6 @@ describe('start from what you love', () => {
     state.rankLikes = { loud: 1, quiet: 2 };
     state.members = { pho: [here()], quiet: [here()], loud: [here()] };
     renderScreen();
-    fireEvent.click(more()!);
     expect(names()).toEqual(['Phở run', 'Quiet corners', 'Loud nights']);
   });
 
@@ -922,22 +921,19 @@ describe('start from what you love', () => {
   });
 
   // A guest owns nothing, and an account whose lists are all elsewhere
-  // owns nothing here: both see the city's own lists — three, then the
-  // rest — and can seed a plan from one.
-  it('offers a reader with no list here the three most liked, the rest a tap away, and seeds from them', () => {
+  // owns nothing here: both see the city's own lists and can seed a plan
+  // from one.
+  it('offers a reader with no list here the city’s own, most liked first, and seeds from them', () => {
     state.cols = ['a', 'b', 'c', 'd', 'e'].map((k) => coll(k, `List ${k.toUpperCase()}`));
     state.likes = { a: 1, b: 5, c: 4, d: 3, e: 2 };
     state.members = Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((k) => [k, [here()]]));
     const navigation = renderScreen();
-    expect(names()).toEqual(['List B', 'List C', 'List D']);
-    expect(screen.queryByText('Yours')).toBeNull();
-    expect(screen.queryByText('Community')).toBeNull();
-    expect(more()!.textContent).toBe('2 more');
-    fireEvent.click(more()!);
     expect(names()).toEqual(['List B', 'List C', 'List D', 'List E', 'List A']);
-    expect(more()).toBeNull();
+    expect(all()).toBeNull();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /List E/ }));
+    // Ticked where it stands: a tile does not jump under the thumb.
+    expect(names()).toEqual(['List B', 'List C', 'List D', 'List E', 'List A']);
     tap('Friends');
     tap('Cafés');
     fireEvent.click(cta());
@@ -950,7 +946,132 @@ describe('start from what you love', () => {
     state.cols = [coll('a', 'List A'), coll('b', 'List B')];
     renderScreen();
     expect(names()).toEqual(['List B', 'List A']);
-    expect(more()).toBeNull();
+  });
+
+  // What is ticked, in words under the strip: a place two ticked lists
+  // share is one place a plan can use.
+  it('says how many lists are ticked and how many places they hold between them, once each', () => {
+    state.cols = [coll('a', 'List A'), coll('b', 'List B'), coll('c', 'List C')];
+    state.likes = { a: 3, b: 2, c: 1 };
+    const shared = { ...here(), slug: 'shared' };
+    state.members = { a: [shared, { ...here(), slug: 'a1' }], b: [shared], c: [{ ...here(), slug: 'c1' }] };
+    renderScreen();
+    const chosen = () => screen.queryByTestId('seeds-chosen')?.textContent;
+    expect(chosen()).toBeUndefined();
+    fireEvent.click(screen.getByRole('checkbox', { name: /List B/ }));
+    expect(chosen()).toBe('1 chosen · 1 place');
+    fireEvent.click(screen.getByRole('checkbox', { name: /List A/ }));
+    expect(chosen()).toBe('2 chosen · 2 places');
+    fireEvent.click(screen.getByRole('checkbox', { name: /List C/ }));
+    expect(chosen()).toBe('3 chosen · 3 places');
+  });
+
+  describe('with more lists than the strip holds', () => {
+    const KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+    const rows = () => within(screen.getByTestId('seed-sheet')).getAllByRole('checkbox');
+    const rowNames = () => rows().map((b) => b.textContent!.replace(/\d+$/, ''));
+    const rowTicks = () => rows().map((b) => !!b.querySelector('[data-icon="checkmark"]'));
+    const open = () => fireEvent.click(all()!);
+    const done = () => fireEvent.click(screen.getByTestId('seed-sheet-done'));
+    // react-native-web keeps a closed Modal in the document until its
+    // fade ends, and jsdom runs no animation. So closing is read off
+    // what it does: the strip takes the ticks' lead, and the next
+    // opening starts clean.
+
+    beforeEach(() => {
+      state.cols = KEYS.map((k) => coll(k, `List ${k.toUpperCase()}`));
+      // Ranked A to J.
+      state.likes = Object.fromEntries(KEYS.map((k, i) => [k, 20 - i]));
+      state.members = Object.fromEntries(KEYS.map((k) => [k, [{ ...here(), slug: `p-${k}` }]]));
+    });
+
+    it('shows the first eight and ends in a tile that counts them all', () => {
+      renderScreen();
+      expect(names()).toEqual(KEYS.slice(0, 8).map((k) => `List ${k.toUpperCase()}`));
+      expect(all()!.textContent).toBe('See all (10)');
+      expect(screen.queryByTestId('seed-sheet')).toBeNull();
+    });
+
+    it('opens every list as rows, named for the city, and ticks the plan from there', () => {
+      const navigation = renderScreen();
+      open();
+      expect(within(screen.getByTestId('seed-sheet')).getByText('Collections in Hanoi')).toBeTruthy();
+      expect(rowNames()).toEqual(KEYS.map((k) => `List ${k.toUpperCase()}`));
+      // One group, so no name over it.
+      expect(screen.queryByText('Chosen')).toBeNull();
+      expect(screen.queryByText('All')).toBeNull();
+      expect(screen.getByTestId('seed-sheet-done').textContent).toBe('Done');
+
+      fireEvent.click(rows()[9]);
+      // In place, ticked: the row does not climb while the sheet is open.
+      expect(rowNames()[9]).toBe('List J');
+      expect(rowTicks()[9]).toBe(true);
+      expect(screen.getByTestId('seed-sheet-done').textContent).toBe('Done · 1');
+      fireEvent.click(rows()[9]);
+      expect(rowTicks()[9]).toBe(false);
+      fireEvent.click(rows()[9]);
+
+      done();
+      // Out of the sheet it leads the strip, ticked, and eight still show.
+      expect(names()).toEqual(['List J', ...KEYS.slice(0, 7).map((k) => `List ${k.toUpperCase()}`)]);
+      expect(screen.getByTestId('seeds-chosen').textContent).toBe('1 chosen · 1 place');
+      tap('Friends');
+      tap('Cafés');
+      fireEvent.click(cta());
+      expect(sent(navigation).from).toEqual(['j']);
+    });
+
+    it('opens again with what is ticked in a group of its own, and the rest named All', () => {
+      renderScreen();
+      fireEvent.click(screen.getByRole('checkbox', { name: /List C/ }));
+      open();
+      expect(within(screen.getByTestId('seed-sheet')).getByText('Chosen')).toBeTruthy();
+      expect(within(screen.getByTestId('seed-sheet')).getByText('All')).toBeTruthy();
+      expect(rowNames().slice(0, 3)).toEqual(['List C', 'List A', 'List B']);
+      expect(rowTicks().slice(0, 2)).toEqual([true, false]);
+      // Unticked in there, it keeps its place until the sheet closes.
+      fireEvent.click(rows()[0]);
+      expect(rowNames()[0]).toBe('List C');
+      expect(rowTicks()[0]).toBe(false);
+      done();
+      expect(screen.queryByTestId('seeds-chosen')).toBeNull();
+      expect(names()[0]).toBe('List A');
+    });
+
+    it('searches by name, marks and case aside, and starts from the whole list each time', () => {
+      state.cols = [...state.cols, coll('pho', 'Phở run')];
+      state.members.pho = [here()];
+      renderScreen();
+      open();
+      const field = () => screen.getByTestId('seed-sheet-search');
+      fireEvent.change(field(), { target: { value: 'PHO' } });
+      expect(rowNames()).toEqual(['Phở run']);
+      fireEvent.change(field(), { target: { value: 'zzz' } });
+      expect(within(screen.getByTestId('seed-sheet')).queryAllByRole('checkbox')).toEqual([]);
+      expect(screen.getByTestId('seed-sheet-none').textContent).toBe('No collection by that name.');
+      done();
+      open();
+      expect((field() as HTMLInputElement).value).toBe('');
+      expect(rows()).toHaveLength(11);
+      expect(screen.queryByTestId('seed-sheet-none')).toBeNull();
+    });
+
+    it('shows every list that leads, past eight if it must: no tick is out of sight', () => {
+      renderScreen();
+      open();
+      rows().forEach((r) => fireEvent.click(r));
+      done();
+      expect(names()).toHaveLength(10);
+      expect(all()).toBeNull();
+      expect(screen.getByTestId('seeds-chosen').textContent).toBe('10 chosen · 10 places');
+    });
+
+    it('names no city on the sheet while none is chosen', () => {
+      state.city = null;
+      renderScreen();
+      open();
+      expect(within(screen.getByTestId('seed-sheet')).getByText('Collections')).toBeTruthy();
+    });
   });
 
   it('names no city under the heading while none is chosen', () => {
