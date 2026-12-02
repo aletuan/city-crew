@@ -883,7 +883,8 @@ describe('start from what you love', () => {
     state.likes = { loud: 9, quiet: 2 };
     state.members = { pho: [here()], minepub: [here()], quiet: [here()], loud: [here()], saigon: [away()] };
     renderScreen();
-    expect(screen.getByText('Collections with a place in Hanoi')).toBeTruthy();
+    // The heading alone: the city is the row above, said once.
+    expect(screen.queryByText(/Collections with a place/)).toBeNull();
     expect(names()).toEqual(['Phở run', 'My public one', 'Loud nights', 'Quiet corners']);
     // Four fit the strip: nothing to see all of, and no labels on it.
     expect(all()).toBeNull();
@@ -1103,13 +1104,14 @@ describe('start from what you love', () => {
     });
   });
 
-  it('names no city under the heading while none is chosen', () => {
+  it('offers the section before a city is chosen, under its heading alone', () => {
     state.city = null;
     state.cols = [coll('a', 'List A')];
     state.members = { a: [here()] };
     renderScreen();
-    expect(screen.getByText('Start from what you love')).toBeTruthy();
-    expect(screen.queryByText(/Collections with a place/)).toBeNull();
+    const heading = screen.getByText('Start from what you love');
+    // Nothing between the heading and the strip.
+    expect(heading.nextElementSibling).toBe(screen.getByTestId('ideas-seed-strip'));
   });
 
   // Before the city resolves there is no "here" to count: every list with

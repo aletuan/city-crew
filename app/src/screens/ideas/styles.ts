@@ -87,13 +87,6 @@ export const s = StyleSheet.create({
   seedAll: { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.surfaceCard, paddingHorizontal: 12 },
   seedAllText: { color: colors.accent, fontSize: 15, fontWeight: font.semibold, textAlign: 'center' },
   seedChosen: { color: colors.textSecondary, fontSize: 14, paddingHorizontal: space.page, marginTop: 12 },
-  // Under the heading, in the rows' own meta voice: it is about the rows.
-  // On the heading's own margin, since it is the heading's second line;
-  // pulled up into the heading's gap so the two read as one block.
-  fromHint: {
-    color: colors.textTertiary, fontSize: 13, paddingHorizontal: space.page,
-    marginTop: -(space.headingToContent - 2), marginBottom: 10,
-  },
   // The start sheet's well, on the heading's margin: `okSoft` on `okInk`,
   // the pair the theme keeps for state the reader made.
   movedWell: {

@@ -148,20 +148,13 @@ export function Seeds({ own, community, from, onToggle, lead, onAll, city, moved
       <Text style={s.heading}>
         {t('Start from what you love', 'Bắt đầu từ thứ bạn thích', 'お気に入りから始める', '从你喜欢的开始', '從你喜歡的開始')}
       </Text>
-      {/* Which lists these are, said once: the rows count places
-          here, and this is the line that says what "here" is. The
-          city's short name, as the row above the sections prints
-          it, so the two never disagree. */}
-      {city && (
-        <Text style={s.fromHint}>
-          {t(
-            `Collections with a place in ${city.short_en}`,
-            `Bộ sưu tập có địa điểm ở ${city.short_vi}`,
-            `${city.short_ja ?? city.short_en}に場所があるコレクション`,
-            `有${city.short_en}地点的合集`, `有${city.short_en}地點的合集`,
-          )}
-        </Text>
-      )}
+      {/* No line under the heading (owner, 2 Dec 2026). "Collections
+          with a place in Hanoi" stood here from the days of rows, to
+          say what the count on each counts: the places here, not the
+          list's all. The city is the row right above this section, the
+          sheet is titled with it, and on the strip the line read as a
+          caption for pictures that need none. What is lost is that one
+          explanation, for a list that spans cities. */}
       {/* The start sheet's ok well, for the same fact: a city the
           reader's own choice moved the app to. Only while the app
           is still on it — a switch made afterwards is a new fact. */}
