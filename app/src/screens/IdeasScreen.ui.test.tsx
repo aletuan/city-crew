@@ -129,6 +129,7 @@ vi.mock('../components/StartSheet', () => ({
 }));
 
 import IdeasScreen from './IdeasScreen';
+import { tileSize } from './ideas/Seeds';
 
 const place = (slug: string, categories: string[]) => ({ slug, categories, vibe_tags: [], category: 'out' });
 const coll = (slug: string, title: string, over: Partial<Coll> = {}): Coll =>
@@ -1019,6 +1020,34 @@ describe('start from what you love', () => {
       tap('Cafés');
       fireEvent.click(cta());
       expect(sent(navigation).from).toEqual(['j']);
+    });
+
+    // The sheet is opened from the strip's far end; what was ticked in
+    // it stands at the near one (owner's recording, 2 Dec 2026).
+    it('brings the strip back to its start when the sheet closes on new ticks, and not for a tick on a tile', () => {
+      renderScreen();
+      // jsdom lays nothing out: the strip is "scrolled" by saying so.
+      const strip = () => screen.getByTestId('ideas-seed-strip');
+      const away = () => { strip().scrollLeft = 900; };
+      away();
+      fireEvent.click(screen.getByRole('checkbox', { name: /List B/ }));
+      expect(strip().scrollLeft).toBe(900);
+      open();
+      fireEvent.click(rows()[9]);
+      expect(strip().scrollLeft).toBe(900);
+      done();
+      expect(strip().scrollLeft).toBe(0);
+      // Closed again with nothing new, it stays where the reader left it.
+      away();
+      open();
+      done();
+      expect(strip().scrollLeft).toBe(900);
+    });
+
+    // 2.8 tiles to a window, 5 to 4 upright.
+    it('sizes a tile for the window', () => {
+      expect(tileSize(430)).toEqual({ w: 136, h: 170 });
+      expect(tileSize(393)).toEqual({ w: 123, h: 154 });
     });
 
     it('opens again with what is ticked in a group of its own, and the rest named All', () => {

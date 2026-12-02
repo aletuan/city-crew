@@ -80,7 +80,7 @@ export const s = StyleSheet.create({
     borderColor: onPhoto.text, backgroundColor: 'rgba(0,0,0,0.22)',
   },
   seedTileText: { padding: 12, gap: 4 },
-  // The shelf's card title a point down, so two lines fit a 146pt tile.
+  // The shelf's card title a point down, so two lines fit a 123pt tile.
   seedTileTitle: { color: onPhoto.text, fontSize: 15, fontWeight: font.semibold, lineHeight: 19 },
   seedTileMeta: { color: onPhoto.textSecondary, fontSize: 13 },
   // The last tile: the card's paper and the accent, a way on and not a list.
