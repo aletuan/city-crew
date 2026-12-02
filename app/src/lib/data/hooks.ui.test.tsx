@@ -17,9 +17,10 @@
 import React, { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, render, waitFor } from '../../uitest/render';
+import { act, cleanup, render, waitFor } from '../../uitest/render';
 import { cacheKey, packCache } from './cache';
 import { type Fetch, forgetSharedFetches } from './fetch';
+import { profileByHandle } from './people';
 
 const q = vi.hoisted(() => ({
   fetchPlaces: vi.fn(),
@@ -72,7 +73,7 @@ vi.mock('./stats', () => ({
 }));
 
 import {
-  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe,
+  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe,
 } from './hooks';
 
 /** A request the test answers when it chooses — or never. */
@@ -494,6 +495,66 @@ describe('a list’s activity, kept and shared', () => {
 // once the list's id is known, and never a word to the reader if the
 // count fails.
 // The mark a person wears on their page (16 Nov 2026).
+// A page opened again draws the last answer first (owner's recording, 2
+// Dec 2026). `useSharedFetch`'s rules are `fetch.ui.test`'s; these hold
+// what this hook asks, and under whose name it keeps the answer.
+describe('a person’s page, kept per reader', () => {
+  const ask = vi.mocked(profileByHandle);
+  const LAN = { id: 'p1', handle: 'lan', full_name: 'Lan', avatar_url: '' };
+  const frames: string[] = [];
+  function Page({ handle, reader }: { handle: string | null; reader: string | null }) {
+    const f = usePersonPageQuery(handle, reader);
+    frames.push(`${f.data?.full_name ?? '-'}|${f.loading}`);
+    return null;
+  }
+  beforeEach(async () => {
+    forgetSharedFetches();
+    ask.mockReset();
+    frames.length = 0;
+    for (const who of [null, 'u1', 'u2']) await AsyncStorage.removeItem(cacheKey('personpage', 'lan', who));
+  });
+
+  it('asks by the handle as normalised, and the second opening draws the answer on its first frame', async () => {
+    ask.mockResolvedValue(LAN);
+    const first = render(<Page handle="@Lan" reader="u1" />);
+    expect(frames[0]).toBe('-|true');
+    await waitFor(() => expect(frames.at(-1)).toBe('Lan|false'));
+    expect(ask).toHaveBeenCalledExactlyOnceWith('lan');
+    first.unmount();
+
+    frames.length = 0;
+    ask.mockResolvedValue({ ...LAN, full_name: 'Lan Anh' });
+    render(<Page handle="lan" reader="u1" />);
+    // The last answer at once, and the question asked again behind it.
+    expect(frames[0]).toBe('Lan|false');
+    await waitFor(() => expect(frames.at(-1)).toBe('Lan Anh|false'));
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps one reader’s answer from the next, a guest’s under nobody’s name', async () => {
+    ask.mockResolvedValue(LAN);
+    render(<Page handle="lan" reader="u1" />);
+    await waitFor(() => expect(frames.at(-1)).toBe('Lan|false'));
+    cleanup();
+    for (const reader of ['u2', null]) {
+      frames.length = 0;
+      ask.mockResolvedValue(null);
+      render(<Page handle="lan" reader={reader} />);
+      expect(frames[0]).toBe('-|true');
+      await waitFor(() => expect(frames.at(-1)).toBe('-|false'));
+      cleanup();
+    }
+  });
+
+  it('asks nothing for no handle', async () => {
+    render(<Page handle={null} reader="u1" />);
+    render(<Page handle="@" reader="u1" />);
+    await act(async () => {});
+    expect(frames.every((f) => f === '-|false')).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
+  });
+});
+
 describe('the mark a person wears', () => {
   const role = () => seen.role as Fetch<string | null>;
   function Page({ me, person }: { me: string | null; person: string | null }) {

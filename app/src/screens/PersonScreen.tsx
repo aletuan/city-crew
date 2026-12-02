@@ -156,12 +156,12 @@ import { useWall } from './person/Wall';
 import { BAR_H, CoverBar, fadeUnderBar, scrimOver, useHeadFade, usePastCover } from './person/Bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCardCopy } from './person/useCardCopy';
-import { OwnFace, useOwnPicture } from './person/OwnFace';
+import { OwnFace, useOwnPage, useOwnPicture } from './person/OwnFace';
 import { Counts } from './profile/Counts';
 import { useCollections, usePlaces } from '../lib/catalog';
 import { useTourAnchor } from '../components/SignupTour';
 import {
-  type Collection, coverUriOf, type FriendProfile, membersOf, useMyListShares, useProfileByHandle, useSharedWithMe,
+  type Collection, coverUriOf, type FriendProfile, membersOf, useMyListShares, usePersonPageQuery, useSharedWithMe,
 } from '../lib/data';
 import { atHandle, normalizeHandle } from '../lib/handle';
 import { useI18n } from '../lib/i18n';
@@ -298,9 +298,12 @@ export default function PersonScreen({ navigation, route, home }: {
   const { session } = useSession();
   const me = session?.user?.id ?? null;
   const handle = normalizeHandle(route.params.handle);
-  const who = useProfileByHandle(handle || null);
+  // Kept from the last time this page was read, and asked again behind it
+  // (`usePersonPageQuery`); your own, drawn from the profile in hand until
+  // it answers (`useOwnPage`).
+  const who = usePersonPageQuery(handle || null, me);
   // Your own picture as your profile has it now — `useOwnPicture`.
-  const person = useOwnPicture(who.data, me);
+  const person = useOwnPicture(useOwnPage(who.data, me, handle), me);
 
   const places = usePlaces();
   // What of theirs this reader may see, and what everybody may —

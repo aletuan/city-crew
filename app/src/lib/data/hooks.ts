@@ -503,6 +503,38 @@ export const useProfileByHandle = (handle: string | null) => {
   return useFetch(fetcher, null as FriendProfile | null);
 };
 
+/**
+ * A person's page, by the handle it was opened with — `profileByHandle`
+ * again, with a memory (owner's recording, 2 Dec 2026).
+ *
+ * `useProfileByHandle` asks afresh in every screen that mounts it, so a
+ * page opened a second time waited as long as the first: a second of
+ * grey head for somebody whose page was read a minute before. This is
+ * the same question as one shared entry (`useSharedFetch`): the second
+ * opening draws the last answer on its first frame and asks again behind
+ * it, in this launch or the next.
+ *
+ * Per reader, as every cache of what a reader is allowed to see is: who
+ * can read a profile is the database's to say, and one account's answer
+ * is not shown to the next one signed in on the phone. A guest's is kept
+ * under nobody's name.
+ *
+ * What a stale answer can show, for the beat before the fresh one lands:
+ * an old name, picture or cover; and the page of somebody who has since
+ * gone, which then turns to "Nobody here". Neither is worse than what
+ * the feed's own cards already do with the same person's face.
+ *
+ * The byline's lookups stay on `useProfileByHandle`: they ask for one
+ * face, once, on screens that already hold most of them.
+ */
+const NO_PROFILE = null as FriendProfile | null;
+
+export const usePersonPageQuery = (handle: string | null, readerId: string | null) => {
+  const asked = handle ? normalizeHandle(handle) : '';
+  const fetcher = useCallback(() => profileByHandle(asked), [asked]);
+  return useSharedFetch(asked ? cacheKey('personpage', asked, readerId) : null, fetcher, NO_PROFILE);
+};
+
 
 // ── how the public lists were used ──
 //
