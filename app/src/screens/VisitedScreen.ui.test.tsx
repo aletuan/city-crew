@@ -497,14 +497,15 @@ describe('VisitedScreen', () => {
   });
 
   it('says who sees each visit after its city: its answer, private where it gave none, pending at an unreviewed place', () => {
+    // Midday UTC: the same day on the suite's New York clock.
     const at = (p: Checkin['place'], pending: boolean) => ({ ...p!, pending });
     data.visits.data = [
-      visit('k5', 'wait', '2026-10-09T03:00:00Z', { audience: 'public', place: at(visit('', 'wait', '').place, true) }),
-      visit('k4', 'pub', '2026-10-08T03:00:00Z', { audience: 'public', place: at(visit('', 'pub', '').place, false) }),
-      visit('k3', 'fri', '2026-10-07T03:00:00Z', { audience: 'friends' }),
-      visit('k2', 'own', '2026-10-06T03:00:00Z', { audience: 'private' }),
-      visit('k1', 'old', '2026-10-05T03:00:00Z'),
-      visit('k0', '', '2026-10-04T03:00:00Z', { audience: 'public', place: null }),
+      visit('k5', 'wait', '2026-10-09T12:00:00Z', { audience: 'public', place: at(visit('', 'wait', '').place, true) }),
+      visit('k4', 'pub', '2026-10-08T12:00:00Z', { audience: 'public', place: at(visit('', 'pub', '').place, false) }),
+      visit('k3', 'fri', '2026-10-07T12:00:00Z', { audience: 'friends' }),
+      visit('k2', 'own', '2026-10-06T12:00:00Z', { audience: 'private' }),
+      visit('k1', 'old', '2026-10-05T12:00:00Z'),
+      visit('k0', '', '2026-10-04T12:00:00Z', { audience: 'public', place: null }),
     ];
     show();
     const seen = screen.getAllByTestId('visit-row').map((r) => within(r).getByTestId('visit-seen').getAttribute('aria-label'));
