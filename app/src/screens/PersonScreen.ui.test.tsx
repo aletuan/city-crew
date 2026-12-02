@@ -69,6 +69,7 @@ const state = vi.hoisted(() => ({
   me: 'me-id' as string | null,
   people: {} as Record<string, Who>,
   asked: [] as (string | null)[],
+  askedAs: [] as (string | null)[],
   lookup: { loading: false, error: null as string | null, reload: vi.fn() },
   shelf: [] as unknown[],
   places: [] as unknown[],
@@ -163,8 +164,9 @@ vi.mock('../lib/data', async (orig) => ({
     state.sharesAsked.push(owner);
     return { data: owner ? state.myShares : [], loading: false, reload: () => {} };
   },
-  useProfileByHandle: (h: string | null) => {
+  usePersonPageQuery: (h: string | null, reader: string | null) => {
     state.asked.push(h);
+    state.askedAs.push(reader);
     return { data: h ? state.people[h] ?? null : null, ...state.lookup };
   },
 }));
@@ -259,6 +261,7 @@ beforeEach(() => {
   state.me = 'me-id';
   state.people = { lan: LAN };
   state.asked = [];
+  state.askedAs = [];
   state.lookup = { loading: false, error: null, reload: vi.fn() };
   state.shelf = [];
   state.places = [];
@@ -2156,6 +2159,51 @@ describe('when there is nobody to show', () => {
   // owner's recording a friend's page opened as one layout and became
   // another. The cover's place is held instead, dark to the screen's
   // edges, with the bar's way back already over it.
+  // Your own page is the profile the app already holds (owner's
+  // recording, 2 Dec 2026): the tab read your handle off it, and then
+  // waited up to 1.75s on a grey head for the same row to come back.
+  it('draws your own page at once from the profile in hand, while its read is still out', async () => {
+    state.people = {};
+    state.lookup = { loading: true, error: null, reload: vi.fn() };
+    state.me = 'me-1';
+    state.myHandle = 'Lan';
+    state.myBio = 'Slow mornings';
+    await show('lan', true);
+    expect(screen.queryByTestId('person-loading')).toBeNull();
+    expect(screen.getByTestId('person-page')).toBeTruthy();
+    expect(screen.getByText('Slow mornings')).toBeTruthy();
+    // Yours: the counts only you see are on it.
+    expect(screen.getByTestId('person-own-counts')).toBeTruthy();
+    // Asked for all the same, as you: its answer takes over when it lands.
+    expect(state.asked).toContain('lan');
+    expect(state.askedAs.at(-1)).toBe('me-1');
+  });
+
+  it('keeps your own page when its read fails or comes back empty, and not for anyone else’s', async () => {
+    state.people = {};
+    state.me = 'me-1';
+    state.myHandle = 'lan';
+    state.lookup = { loading: false, error: 'timeout', reload: vi.fn() };
+    await show('lan', true);
+    expect(screen.getByTestId('person-page')).toBeTruthy();
+    expect(screen.queryByTestId('person-failed')).toBeNull();
+    cleanup();
+    state.lookup = { loading: false, error: null, reload: vi.fn() };
+    await show('lan', true);
+    expect(screen.getByTestId('person-page')).toBeTruthy();
+    cleanup();
+    // Somebody else's handle, yours in hand: their page waits as before.
+    state.lookup = { loading: true, error: null, reload: vi.fn() };
+    await show('minh');
+    expect(screen.getByTestId('person-loading')).toBeTruthy();
+    expect(screen.queryByTestId('person-page')).toBeNull();
+    cleanup();
+    // And signed out, a page by that handle is not "yours".
+    state.me = null;
+    await show('lan');
+    expect(screen.getByTestId('person-loading')).toBeTruthy();
+  });
+
   it('holds the cover’s place while the profile is on its way, the way back already over it', async () => {
     state.people = {};
     state.lookup = { loading: true, error: null, reload: vi.fn() };

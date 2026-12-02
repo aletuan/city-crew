@@ -24,6 +24,7 @@ import { RING_OUT_ON_PHOTO } from '../../components/EngagementRing';
 import { useProfile } from '../../lib/auth';
 import { savedPlaces } from '../../lib/badges';
 import type { FriendProfile } from '../../lib/data';
+import { normalizeHandle } from '../../lib/handle';
 import { useMyLists } from '../../lib/save';
 import { HeroFace } from '../profile/HeroFace';
 
@@ -67,5 +68,38 @@ export function useOwnPicture(person: FriendProfile | null, me: string | null): 
   return useMemo(
     () => (person && url !== null && url !== person.avatar_url ? { ...person, avatar_url: url } : person),
     [person, url],
+  );
+}
+
+/**
+ * Your own page, from the profile the app already holds (owner's
+ * recording, 2 Dec 2026).
+ *
+ * The last tab opens your page by your handle, which it reads off that
+ * profile — and the page then asked the database for the same row by
+ * that handle and drew a grey head until it answered: 0.25s to 1.75s on
+ * the recording (Expo Go, so longer than a release), longest as the app
+ * opened and the catalog was being read beside it. Everything the head
+ * draws is on the profile in hand: the name, the handle, the picture,
+ * the bio and the cover's choice; your id is the session's.
+ *
+ * So while the page's own read has nothing yet, your page is that
+ * profile. The read still goes out, and its answer takes over when it
+ * lands — it is the one a pull refreshes, and the one that follows a
+ * cover just changed (`useWall`'s `reload`). `handle` is the page's, as
+ * normalised: only the page that is yours is filled this way.
+ *
+ * It also stands where the read comes back empty or failed for your own
+ * handle. "Nobody here" over your own tab was never a true thing to say.
+ */
+export function useOwnPage(asked: FriendProfile | null, me: string | null, handle: string): FriendProfile | null {
+  const { profile } = useProfile();
+  const mine = !asked && !!me && !!handle && normalizeHandle(profile.handle) === handle;
+  const { full_name, avatar_url, bio, wall_kind, wall_ref } = profile;
+  return useMemo(
+    () => (mine
+      ? { id: me as string, handle, full_name, avatar_url, bio, wall_kind, wall_ref }
+      : asked),
+    [mine, asked, me, handle, full_name, avatar_url, bio, wall_kind, wall_ref],
   );
 }
