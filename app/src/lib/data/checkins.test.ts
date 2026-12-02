@@ -30,6 +30,8 @@ describe('fetchMyCheckins', () => {
         ],
         places: {
           slug: 'cong', name_en: 'Cong', name_vi: 'Cộng', i18n: null, categories: ['cafes', 'eats'],
+          // Flagged is not waiting for a review: only 'pending' marks a visit.
+          review_status: 'flagged',
           // The cover wins over sort order; a hidden one never shows.
           place_photos: [
             { photo_uri: 'https://x/second.jpg', is_cover: false, is_hidden: false, sort_order: 1 },
@@ -41,22 +43,22 @@ describe('fetchMyCheckins', () => {
       { id: 'k1', city_id: null, at: '2026-10-01T03:00:00Z', places: null },
       {
         id: 'k0', city_id: 'hanoi', at: '2026-09-01T03:00:00Z',
-        places: { slug: 'bare', name_en: 'Bare', name_vi: 'Bare', i18n: { ja: { name: 'ベア' } }, place_photos: [] },
+        places: { slug: 'bare', name_en: 'Bare', name_vi: 'Bare', i18n: { ja: { name: 'ベア' } }, review_status: 'pending', place_photos: [] },
       },
     ] });
     const rows = await fetchMyCheckins('u1');
     const [call] = fake().log;
     expect(call.table).toBe('checkins');
-    expect(call.payload).toBe('id, city_id, at, note, audience, checkin_photos(id, path, width, height, position, hidden_at), places(slug, name_en, name_vi, i18n, categories, place_photos(photo_uri, is_cover, is_hidden, sort_order))');
+    expect(call.payload).toBe('id, city_id, at, note, audience, checkin_photos(id, path, width, height, position, hidden_at), places(slug, name_en, name_vi, i18n, categories, review_status, place_photos(photo_uri, is_cover, is_hidden, sort_order))');
     expect(call.filters).toEqual([['user_id', 'u1']]);
     expect(call.order).toEqual(['at', { ascending: false }]);
     expect(rows).toEqual([
-      { id: 'k2', place_slug: 'cong', city_id: 'hanoi', at: '2026-10-08T03:00:00+07:00', note: 'Crisp sourdough.', audience: 'friends', photos: [{ id: 'p1', path: 'u1/k2/p1.jpg', width: 1200, height: 900 }, { id: 'p2', path: 'u1/k2/p2.jpg', width: 900, height: 1200 }], place: { name_en: 'Cong', name_vi: 'Cộng', i18n: null, cover: 'https://x/cover.jpg', categories: ['cafes', 'eats'] } },
+      { id: 'k2', place_slug: 'cong', city_id: 'hanoi', at: '2026-10-08T03:00:00+07:00', note: 'Crisp sourdough.', audience: 'friends', photos: [{ id: 'p1', path: 'u1/k2/p1.jpg', width: 1200, height: 900 }, { id: 'p2', path: 'u1/k2/p2.jpg', width: 900, height: 1200 }], place: { name_en: 'Cong', name_vi: 'Cộng', i18n: null, cover: 'https://x/cover.jpg', categories: ['cafes', 'eats'], pending: false } },
       // A row whose place is gone has no slug to show; it still counts.
       // No note and no answer on it: nulls, never holes.
       { id: 'k1', place_slug: '', city_id: null, at: '2026-10-01T03:00:00Z', note: null, audience: null, photos: [], place: null },
       // No categories on the row: an empty list, never a hole.
-      { id: 'k0', place_slug: 'bare', city_id: 'hanoi', at: '2026-09-01T03:00:00Z', note: null, audience: null, photos: [], place: { name_en: 'Bare', name_vi: 'Bare', i18n: { ja: { name: 'ベア' } }, cover: null, categories: [] } },
+      { id: 'k0', place_slug: 'bare', city_id: 'hanoi', at: '2026-09-01T03:00:00Z', note: null, audience: null, photos: [], place: { name_en: 'Bare', name_vi: 'Bare', i18n: { ja: { name: 'ベア' } }, cover: null, categories: [], pending: true } },
     ]);
   });
   it('throws the database’s words when the read fails', async () => {

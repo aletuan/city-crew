@@ -69,6 +69,10 @@ export type Checkin = {
     /** The place's kinds (`lib/categories`), for the Visited screen's
      *  second row of chips. Empty when the row has none. */
     categories: string[];
+    /** The desk has not reviewed the place yet, so nobody else is sent
+     *  this visit (`person_checkins`). Only ever true at a place the
+     *  reader added themselves; absent on a row the cache kept. */
+    pending?: boolean;
   } | null;
   /** The visit's own photos, in order, none hidden (`visitPhotosOf`).
    *  Absent on a row the cache kept before they rode along. */

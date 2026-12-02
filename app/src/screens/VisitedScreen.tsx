@@ -14,8 +14,8 @@
 // Activity's shape, deliberately: an eyebrow per group, a card of rows
 // under it, a chevron only where a row goes somewhere. The groups are
 // months rather than Upcoming and Earlier, because a visit has no
-// future half. The row's second line is the day, the clock and the city
-// — the city because the list spans every city the reader has been to,
+// future half. The row's second line is the day and the city, then who
+// sees the visit (`VisitRow`) — the city because the list spans every city the reader has been to,
 // while the catalog on the phone holds one. The names and the covers
 // come with the rows for the same reason.
 //
@@ -53,7 +53,7 @@ import {
 import { useCityList } from '../lib/city';
 import { cityShortById } from '../lib/cityName';
 import { useMyCheckins } from '../lib/checkins';
-import { clockOf, numericDate } from '../lib/format';
+import { numericDate } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useRemoveCheckin } from '../lib/useRemoveCheckin';
 import { localized } from '../lib/localized';
@@ -61,7 +61,7 @@ import { RECENTS_SHOWN, rememberSearch, VISIT_RECENTS_KEY } from '../lib/recents
 import { NO_RECENTS, RECENTS, useStored } from '../lib/stored';
 import { colors, display, font, space } from '../theme';
 import type { Nav } from '../nav';
-import { useVisitThumbs, VisitNoteSheet, VisitRow } from './visited/VisitRow';
+import { useVisitThumbs, VisitRow } from './visited/VisitRow';
 
 export default function VisitedScreen({ navigation }: { navigation: Nav }) {
   const { t, lang } = useI18n();
@@ -70,7 +70,6 @@ export default function VisitedScreen({ navigation }: { navigation: Nav }) {
   const thumbOf = useVisitThumbs(visits.data);
   const { cities } = useCityList();
   const [menuFor, setMenuFor] = useState<Checkin | null>(null);
-  const [noteFor, setNoteFor] = useState<Checkin | null>(null);
   const clearance = useTabBarClearance();
 
   // The box, always there under the title; and under the box, only once
@@ -154,12 +153,13 @@ export default function VisitedScreen({ navigation }: { navigation: Nav }) {
   const nameOf = (v: Checkin) => (v.place
     ? localized(v.place, 'name', lang)
     : t('A place that was removed', 'Một địa điểm đã bị gỡ', '削除された場所', '一个已被移除的地点', '一個已被移除的地點'));
-  /** The date, the clock, and the city when the app still knows it. No
+  /** The date, and the city when the app still knows it. No clock
+   *  (owner, 2 Dec 2026 — `VisitRow` has why) and no
    *  weekday — see `numericDate`: thirty rows of "Thứ 5," said nothing. */
   const metaOf = (v: Checkin) => {
     const d = new Date(v.at);
     const cityLabel = cityShortById(cities, v.city_id, t);
-    const parts = [numericDate(lang, d), clockOf(d.getHours() * 60 + d.getMinutes())];
+    const parts = [numericDate(lang, d)];
     if (cityLabel != null) parts.push(cityLabel);
     return parts.join(' · ');
   };
@@ -322,7 +322,6 @@ export default function VisitedScreen({ navigation }: { navigation: Nav }) {
                       name={nameOf(v)} meta={metaOf(v)} divided={i > 0} own={thumbOf(v)}
                       onOpen={v.place_slug ? () => { noteSearch(); navigation.navigate('PlaceDetail', { slug: v.place_slug }); } : undefined}
                       onMenu={() => setMenuFor(v)}
-                      onNote={() => setNoteFor(v)}
                     />
                   ))}
                 </Card>
@@ -344,9 +343,6 @@ export default function VisitedScreen({ navigation }: { navigation: Nav }) {
           </View>
         ) : null}
       />
-      {/* The words about one visit, written or changed — `VisitNote` on
-          its row is the way in. */}
-      <VisitNoteSheet v={noteFor} nameOf={nameOf} onDone={() => setNoteFor(null)} reload={visits.reload} />
     </Screen>
   );
 }
