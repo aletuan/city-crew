@@ -121,6 +121,7 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import LikeHeart from '../../components/LikeHeart';
+import { NoteVideoMark } from '../../components/NoteVideo';
 import { fireHaptic, PressableScale } from '../../components/ui';
 import { Avatar, FACE_EDGE } from '../../components/ui/surfaces';
 import { useScheme } from '../../lib/theme';
@@ -132,6 +133,8 @@ import { CACHE_CATALOG, cacheKey } from '../../lib/data/cache';
 import { atHandle } from '../../lib/handle';
 import { useI18n } from '../../lib/i18n';
 import { localized } from '../../lib/localized';
+import { noteParts } from '../../lib/noteVideo';
+import { useFlag } from '../../lib/useFlag';
 import { shelfRatio } from '../../lib/shelfCard';
 import { useRefreshOnForeground } from '../../lib/useRefreshOnForeground';
 import { colors, font, space } from '../../theme';
@@ -186,6 +189,7 @@ export function useHighlights(): Fetch<HighlightCheckin[]> {
 export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: readonly HighlightCheckin[] }) {
   const { t, lang } = useI18n();
   const light = useScheme().scheme === 'light';
+  const videoOn = useFlag('checkin_video');
   const linkOf = useSignedPhotos(cards.flatMap((c) => (c.photo ? [c.photo] : [])), cards.length >= FEATURED_MIN);
   const [pressed, setPressed] = useState<Record<string, boolean>>({});
 
@@ -223,6 +227,7 @@ export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: re
           const uri = c.photo ? linkOf(c.photo) : c.cover?.uri ?? null;
           const liked = pressed[c.id] ?? c.liked;
           const name = localized(c.place, 'name', lang);
+          const said = noteParts(c.note, videoOn);
           const more = c.visitors - c.faces.length;
           const people = c.faces.map((f) => f.full_name || atHandle(f.handle)).join(', ') + (more > 0 ? ` +${more}` : '');
           return (
@@ -242,7 +247,14 @@ export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: re
                 <Text style={[page.shelfCardTitle, s.name]} numberOfLines={1}>{name}</Text>
               </View>
               <View style={s.paper}>
-                {c.note ? <Text style={s.note} numberOfLines={2} testID="checkin-shelf-note">{c.note}</Text> : null}
+                {said.video ? (
+                  // The two lines a note has here, shared: one for the
+                  // words, one for the mark. Without words, the mark alone.
+                  <View>
+                    {said.words ? <Text style={s.note} numberOfLines={1} testID="checkin-shelf-note">{said.words}</Text> : null}
+                    <NoteVideoMark video={said.video} testID="checkin-shelf-video" />
+                  </View>
+                ) : c.note ? <Text style={s.note} numberOfLines={2} testID="checkin-shelf-note">{c.note}</Text> : null}
                 <View style={page.shelfCardFoot}>
                   <View style={s.faces}>
                     {c.faces.map((f, i) => (

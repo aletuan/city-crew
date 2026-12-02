@@ -41,7 +41,7 @@ vi.mock('../../lib/checkins', () => ({ useMyCheckins: () => ({ data: [], loadedA
 vi.mock('../../lib/city', () => ({
   useCityList: () => ({ cities: [{ id: 'hanoi', short_en: 'Hanoi', short_vi: 'Hà Nội', short_ja: null }] }),
 }));
-const flags = vi.hoisted(() => ({ place_checkin: true, checkin_photos: false, ready: true }));
+const flags = vi.hoisted(() => ({ place_checkin: true, checkin_photos: false, checkin_video: false, ready: true }));
 vi.mock('../../lib/useFlag', () => ({
   useFlag: (k: string) => (flags as Record<string, boolean>)[k] ?? false,
   useFlagsReady: () => flags.ready,
@@ -782,5 +782,28 @@ describe('what the desk took down, on your own page', () => {
     expect(within(a).queryByTestId('person-visit-note-hidden')).toBeNull();
     expect(within(b).getByTestId('activity-mark').getAttribute('aria-label')).toBe('Public');
     expect(within(b).getByTestId('person-visit-note-hidden').textContent).toBe('City Crew hid this note from others.');
+  });
+
+  // ── a video in the note (issue #1739; `checkin_video`) ──
+
+  describe('a TikTok link in a note', () => {
+    const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+    afterEach(() => { flags.checkin_video = false; });
+
+    it('is the note as written while the flag is off', async () => {
+      await show('me', LAN, [visit('k1', { note: `${FULL}\nLove the moment` })]);
+      expect(screen.getByTestId('person-visit-note').textContent).toBe(`${FULL}\nLove the moment`);
+      expect(screen.queryByTestId('person-visit-video')).toBeNull();
+    });
+
+    it('leaves the words and puts a chip under them; the chip alone for a note that was only the link', async () => {
+      flags.checkin_video = true;
+      await show('me', LAN, [visit('k1', { note: `${FULL}\nLove the moment` }), visit('k2', { note: FULL })]);
+      const [both, only] = cards();
+      expect(within(both).getByTestId('person-visit-note').textContent).toBe('Love the moment');
+      expect(within(both).getByTestId('person-visit-video').textContent).toBe('TikTok · @damdalat_');
+      expect(within(only).queryByTestId('person-visit-note')).toBeNull();
+      expect(within(only).getByTestId('person-visit-video')).toBeTruthy();
+    });
   });
 });

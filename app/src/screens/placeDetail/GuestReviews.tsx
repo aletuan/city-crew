@@ -63,6 +63,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import LikeHeart from '../../components/LikeHeart';
+import { NoteVideoChip } from '../../components/NoteVideo';
 import PhotoViewer from '../../components/PhotoViewer';
 import { TILE_GAP } from '../../components/VisitPhotos';
 import { PressableScale, fireHaptic } from '../../components/ui';
@@ -74,6 +75,8 @@ import { fetchGuestReviews, likeCheckin, useFetch, type GuestReview, type GuestR
 import { visitsAt } from '../../lib/checkin';
 import { useMyCheckins } from '../../lib/checkins';
 import { atHandle } from '../../lib/handle';
+import { noteParts } from '../../lib/noteVideo';
+import { useFlag } from '../../lib/useFlag';
 import { useI18n } from '../../lib/i18n';
 import { colors, font, space } from '../../theme';
 import { s as page } from './styles';
@@ -101,6 +104,7 @@ export function GuestReviews({ slug, onPerson }: {
    *  then the name does not press. */
   onPerson?: (handle: string) => void;
 }) {
+  const videoOn = useFlag('checkin_video');
   const { t, lang } = useI18n();
   const fetcher = useCallback(() => fetchGuestReviews(slug), [slug]);
   const read = useFetch<Reviews | null>(fetcher, null);
@@ -164,6 +168,8 @@ export function GuestReviews({ slug, onPerson }: {
       </View>
       {shown.map((v) => {
         const liked = pressed[v.id] ?? v.liked;
+        // The words, and the video that was among them (`lib/noteVideo.ts`).
+        const parts = noteParts(v.note, videoOn);
         return (
           <View key={v.id} style={s.review} testID="guest-review">
             <View style={s.who}>
@@ -191,7 +197,8 @@ export function GuestReviews({ slug, onPerson }: {
                 countTestID="guest-review-likes"
               />
             </View>
-            {v.note ? <Text style={s.note} testID="guest-review-note">{v.note}</Text> : null}
+            {parts.words ? <Text style={s.note} testID="guest-review-note">{parts.words}</Text> : null}
+            {parts.video ? <NoteVideoChip video={parts.video} testID="guest-review-video" /> : null}
             {v.photos.length > 0 ? (
             <View style={s.photos} testID="guest-review-photos">
               {v.photos.map((ph, at) => {
