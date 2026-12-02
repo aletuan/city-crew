@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../../lib/data';
-import { HITS, hitsFor, NEAR_M, NEAR_MORE, nearby, SHELF, shelves } from './checkinPicks';
+import { cityAt, HITS, hitsFor, NEAR_M, NEAR_MORE, nearby, SHELF, shelves } from './checkinPicks';
 
 const place = (slug: string, name = slug): Place => ({ slug, name_en: name, name_vi: name, categories: ['cafes'] }) as unknown as Place;
 const at = (place_slug: string, day: number) => ({ place_slug, at: `2026-11-${String(day).padStart(2, '0')}T10:00:00Z` });
@@ -105,5 +105,34 @@ describe('nearby', () => {
     const lost = [{ ...place('no-lat'), lat: null, lng: 106.7 }, { ...place('no-lng'), lat: 10.78, lng: null }] as unknown as Place[];
     // However far is asked for: with no longitude a place is not "far", it is nowhere.
     expect(nearby(lost, here, Infinity, SHELF)).toEqual([]);
+  });
+});
+
+// The desk's centres and radii for three cities; Hội An is 24 km from Đà
+// Nẵng's centre, so a wide enough Đà Nẵng would hold it.
+describe('cityAt', () => {
+  const hcmc = { id: 'hcmc', center_lat: 10.7769, center_lng: 106.7009, radius_km: 25 };
+  const danang = { id: 'danang', center_lat: 16.0544, center_lng: 108.2022, radius_km: 25 };
+  const hoian = { id: 'hoian', center_lat: 15.8801, center_lng: 108.338, radius_km: 10 };
+
+  it('is the city the phone stands inside, and none outside them all', () => {
+    expect(cityAt([hcmc, danang], { lat: 16.06, lng: 108.21 })?.id).toBe('danang');
+    expect(cityAt([hcmc, danang], { lat: 10.78, lng: 106.7 })?.id).toBe('hcmc');
+    // Huế: 80 km from Đà Nẵng's centre.
+    expect(cityAt([hcmc, danang], { lat: 16.4637, lng: 107.5909 })).toBeNull();
+    expect(cityAt([], { lat: 10.78, lng: 106.7 })).toBeNull();
+  });
+
+  it('holds to the radius: just inside counts, just outside does not', () => {
+    // 0.22° of latitude is 24.5 km; 0.23° is 25.6 km.
+    expect(cityAt([hcmc], { lat: 10.7769 + 0.22, lng: 106.7009 })?.id).toBe('hcmc');
+    expect(cityAt([hcmc], { lat: 10.7769 + 0.23, lng: 106.7009 })).toBeNull();
+  });
+
+  it('is the nearer centre where two cities both reach the phone, whichever is listed first', () => {
+    // In Hội An's old town: 0 km from its centre, 24 from Đà Nẵng's.
+    const there = { lat: 15.8801, lng: 108.338 };
+    expect(cityAt([danang, hoian], there)?.id).toBe('hoian');
+    expect(cityAt([hoian, danang], there)?.id).toBe('hoian');
   });
 });

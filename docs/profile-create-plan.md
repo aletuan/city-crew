@@ -175,6 +175,21 @@ người và gỡ khỏi code ngày 1/12/2026 (chủ dự án), sau khi N5 lên 
   hiện, như trước. Bản app cũ đọc hàm mới sẽ vẽ thẻ không có nhãn.
   Cờ `profile_create` gỡ ở PR kế tiếp.
 
+### Thành phố mà sheet check-in trả lời (2/12/2026)
+
+Sheet lấy quán của **thành phố nơi máy đang đứng**, không phải thành phố
+đang chọn ở Khám phá: tâm gần nhất trong số các thành phố mà vị trí nằm
+trong bán kính (`cityAt`, `checkinPicks.ts`). Áp cho cả bốn danh sách —
+Gần bạn, tìm theo tên, Đã từng đến, Đã lưu — và cho tìm trên Google.
+Chưa có vị trí, hoặc đứng ngoài mọi thành phố, thì vẫn theo Khám phá.
+
+Lý do: đứng ở Hà Nội khi Khám phá còn để Sài Gòn, sheet báo "chưa có
+quán nào trong 2 km" và gõ tên quán cũng không ra — đọc như app thiếu
+quán. Catalog của thành phố kia được tải lần đầu khi cần
+(`useCatalogIn`); trong lúc chờ, mục Gần bạn vẫn hiện "đang tìm" chứ
+không báo trống. Vị trí vẫn không rời máy; thứ máy chủ thấy là một yêu
+cầu catalog của thành phố đó, như khi đổi thành phố bằng tay.
+
 ## 7. Còn mở
 
 1. ~~Bộ sưu tập rỗng có lên feed của Trang cá nhân không.~~ Không, cho

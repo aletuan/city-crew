@@ -54,7 +54,7 @@ import { PressableScale } from '../../components/ui';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { Sheet } from '../../components/ui/sheet';
 import { useCandidates } from '../../lib/candidates';
-import { usePlaces, useSearchTerms } from '../../lib/catalog';
+import { useCatalogIn, useSearchTerms } from '../../lib/catalog';
 import { useMyCheckins } from '../../lib/checkins';
 import { useCity } from '../../lib/city';
 import { DEFAULT_TZ } from '../../lib/clock';
@@ -66,13 +66,37 @@ import { useSavedSlugs } from '../../lib/save';
 import { colors, font, space } from '../../theme';
 import { GoogleAsk, GoogleNothing } from '../search/google';
 import { Eyebrow, ShelfRow } from '../search/rows';
-import { hitsFor, NEAR_M, NEAR_MORE, nearby, SHELF, shelves, type Near } from './checkinPicks';
+import { cityAt, hitsFor, NEAR_M, NEAR_MORE, nearby, SHELF, shelves, type Near } from './checkinPicks';
 import { useNearFix } from './useNearFix';
 
 const NEAR_KM = NEAR_M / 1000;
 /** The sheet's height at most, of the screen's: the rest is the page it
  *  came from, still in sight over it. */
 const TALLEST = 0.88;
+
+/**
+ * Where the sheet is, and so whose places it lists.
+ *
+ * The city it answers for is the one the phone stands in, and the one
+ * chosen on Explore only while the phone does not say, or says somewhere
+ * outside them all (`cityAt` has why). Every list in the sheet, and
+ * Google's answer, is this city's.
+ *
+ * Another city's catalog is fetched the first time the phone is found in
+ * it. Until it lands, `nearState` keeps saying the sheet is looking: "no
+ * place within 2 km" over a list that has not arrived is the wrong answer
+ * this is here to stop.
+ */
+function useWhere(visible: boolean) {
+  const { city: chosen, cities } = useCity();
+  // Where the phone is, while the sheet is up — `useNearFix`.
+  const fix = useNearFix(visible);
+  const here = useMemo(() => (fix.at ? cityAt(cities, fix.at) : null), [cities, fix.at]);
+  const city = here ?? chosen;
+  const catalog = useCatalogIn(city?.id ?? null).places;
+  const nearState = fix.state === 'found' && catalog.loaded === false ? 'finding' as const : fix.state;
+  return { fix, here, city, places: catalog.data, nearState };
+}
 
 export function CheckinPicker({ visible, onClose, onPick, onDismiss }: {
   visible: boolean;
@@ -86,18 +110,15 @@ export function CheckinPicker({ visible, onClose, onPick, onDismiss }: {
   const { height } = useWindowDimensions();
   // How far the keyboard stands over the screen's foot; 0 with none.
   const { lift } = useRide(insets.bottom);
-  const places = usePlaces().data;
   const terms = useSearchTerms();
   const visits = useMyCheckins().data;
   const saved = useSavedSlugs(visible);
-  const { city } = useCity();
+  const { fix, here, city, places, nearState } = useWhere(visible);
   const [query, setQuery] = useState('');
   // The box keeps up with the keys; the rows follow.
   const words = useDeferredValue(query);
   const typed = words.trim().length > 0;
   const hits = useMemo(() => (typed ? hitsFor(places, words, terms) : []), [typed, places, words, terms]);
-  // Where the phone is, while the sheet is up — `useNearFix`.
-  const fix = useNearFix(visible);
   const [further, setFurther] = useState(false);
   const near = useMemo(
     () => (fix.at ? nearby(places, fix.at, NEAR_M, further ? NEAR_MORE : SHELF) : []),
@@ -114,7 +135,7 @@ export function CheckinPicker({ visible, onClose, onPick, onDismiss }: {
   // One clock for the sheet's rows, read as it opens.
   const now = useMemo(() => new Date(), [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   // Google Maps, for a place not here — Search's own hook.
-  const google = useCandidates();
+  const google = useCandidates(here);
   const asked = google.results !== null || google.searching;
   // An answer to the last words under these would be the sheet saying
   // it had asked what it had not (`useGoogleChoice` has the same guard).
@@ -142,7 +163,7 @@ export function CheckinPicker({ visible, onClose, onPick, onDismiss }: {
   const rows = (list: Place[]) => list.map((p) => row(p));
   const nearRows = (list: Near[]) => list.map((n) => row(n.place, fmtDistance(n.km)));
   // The hint is for a sheet with nothing else on it.
-  const nobody = shelf.been.length + shelf.saved.length === 0 && fix.state !== 'ask' && fix.state !== 'finding' && fix.state !== 'found';
+  const nobody = shelf.been.length + shelf.saved.length === 0 && nearState !== 'ask' && nearState !== 'finding' && nearState !== 'found';
   return (
     <Sheet
       visible={visible}
@@ -192,7 +213,7 @@ export function CheckinPicker({ visible, onClose, onPick, onDismiss }: {
           </Text>
         ) : (
           <>
-            {fix.state === 'ask' ? (
+            {nearState === 'ask' ? (
               <AddSlot
                 title={t('Places near you', 'Quán gần bạn', '近くの場所', '你附近的地点', '你附近的地點')}
                 subtitle={t('Your location is used on this phone only', 'Vị trí chỉ được dùng ngay trên máy này', '位置情報はこの端末でのみ使います', '位置信息仅在本机使用', '位置資訊僅在本機使用')}
@@ -200,13 +221,13 @@ export function CheckinPicker({ visible, onClose, onPick, onDismiss }: {
                 testID="checkin-picker-allow"
               />
             ) : null}
-            {fix.state === 'finding' ? (
+            {nearState === 'finding' ? (
               <View style={s.finding} testID="checkin-picker-finding">
                 <ActivityIndicator color={colors.accent} />
                 <Text style={s.findingText}>{t('Finding where you are…', 'Đang tìm vị trí của bạn…', '現在地を確認しています…', '正在获取你的位置…', '正在取得你的位置…')}</Text>
               </View>
             ) : null}
-            {fix.state === 'found' ? (
+            {nearState === 'found' ? (
               <View testID="checkin-picker-near">
                 <Eyebrow label={t('Near you', 'Gần bạn', '現在地', '你附近', '你附近')} />
                 {near.length ? nearRows(near) : (

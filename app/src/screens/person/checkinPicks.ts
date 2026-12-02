@@ -51,6 +51,34 @@ export const NEAR_MORE = 15;
 
 export type Near = { place: Place; km: number };
 
+/**
+ * The city the phone is in: the one whose centre is nearest, of those it
+ * stands within the radius of; none, standing outside them all.
+ *
+ * The sheet answers for this city and not the one chosen on Explore
+ * (owner, 2 Dec 2026). It answered for the chosen one, and a reader who
+ * landed in Hà Nội with Explore still on Sài Gòn was told there was no
+ * place within 2 km and none by the name typed — which reads as the app
+ * not having the place, the one thing a check-in must not say wrongly.
+ * A check-in is about where you are; Explore's city is about where you
+ * are looking.
+ *
+ * Nearest centre, not first match: the desk's radii (20–25 km) do not
+ * overlap today, and the day two do — Hội An is 24 km from Đà Nẵng's
+ * centre — the nearer centre is the city a person would name.
+ */
+export function cityAt<C extends { center_lat: number; center_lng: number; radius_km: number }>(
+  cities: readonly C[], at: { lat: number; lng: number },
+): C | null {
+  let best: C | null = null;
+  let bestKm = Infinity;
+  for (const c of cities) {
+    const km = distanceKm(at.lat, at.lng, c.center_lat, c.center_lng);
+    if (km <= c.radius_km && km < bestKm) { best = c; bestKm = km; }
+  }
+  return best;
+}
+
 /** The places nearest `at`, nearest first, none further than `withinM`. */
 export function nearby(places: readonly Place[], at: { lat: number; lng: number }, withinM: number, rows: number): Near[] {
   const out: Near[] = [];
