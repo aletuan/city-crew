@@ -28,7 +28,7 @@ import { fetchCommentNews, fetchPreviews, fetchTaggable, fetchThread } from './c
 import type { CommentNews } from '../commentNews';
 import { windowStart } from '../activityWindow';
 import type { NoteVideo } from '../noteVideo';
-import { fetchVideoPreview, type VideoPreview } from './videoPreviews';
+import { askForCover, fetchVideoPreview, type VideoPreview } from './videoPreviews';
 import type { Taggable } from '../commentTags';
 import type { CommentRow, Preview, Subject } from '../comments';
 import { changes, onChange } from '../commentsChanged';
@@ -707,14 +707,24 @@ const NO_PREVIEW = null as VideoPreview | null;
  *
  * Refreshed on every mount, as every shared answer is, which is also how
  * a cover made a few seconds after its note was saved reaches a card
- * that first drew the chip.
+ * that first drew the chip. A video found with no cover is asked for
+ * (`askForCover`), whoever is reading.
  */
 export const useVideoPreview = (video: NoteVideo | null) => {
   const provider = video?.provider ?? null;
   const id = video?.id ?? null;
+  const url = video?.url ?? null;
   const fetcher = useCallback(
-    () => (provider && id ? fetchVideoPreview(provider, id) : Promise.resolve(NO_PREVIEW)),
-    [provider, id],
+    async () => {
+      if (!provider || !id) return NO_PREVIEW;
+      const found = await fetchVideoPreview(provider, id);
+      // No cover: the server is asked to make one (`askForCover` — once
+      // a video, and not waited for). The card's second look finds it.
+      // A video with an id has an address; the type cannot say so here.
+      if (!found) void askForCover(url as string);
+      return found;
+    },
+    [provider, id, url],
   );
   return useSharedFetch(provider && id ? cacheKey('videopreview', `${provider}-${id}`) : null, fetcher, NO_PREVIEW);
 };

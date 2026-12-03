@@ -67,7 +67,9 @@ const call = (init: { method?: string; token?: string | null; body?: unknown; ra
     body: (init.method ?? 'POST') === 'POST' ? init.raw ?? JSON.stringify(init.body ?? { url: PAGE }) : undefined,
   }));
 const asked = () => net.mock.calls.map((c) => String(c[0]));
-const writes = () => h.fake.log.filter((q) => q.op === 'insert' || q.op === 'storage');
+// What was stored of a picture; and, apart, the note of a try that found none.
+const writes = () => h.fake.log.filter((q) => (q.op === 'insert' || q.op === 'storage') && q.table !== 'video_preview_misses');
+const misses = () => h.fake.log.filter((q) => q.table === 'video_preview_misses' && q.op === 'insert');
 
 describe('video-preview', () => {
   it('answers the preflight, and refuses anything but POST, asking nobody', async () => {
@@ -149,14 +151,91 @@ describe('video-preview', () => {
     expect(writes()).toEqual([]);
   });
 
-  it('refuses a video no check-in of the caller links', async () => {
-    h.fake.replies(signedIn, NONE, { data: [], error: null });
+  it('refuses a video no check-in links, the caller’s or anybody’s', async () => {
+    h.fake.replies(signedIn, NONE, { data: [], error: null }, { data: [], error: null });
     expect((await call()).status).toBe(403);
     expect(net).not.toHaveBeenCalled();
     h.fake.reset();
-    h.fake.replies(signedIn, NONE, { data: null, error: { message: 'x' } });
+    h.fake.replies(signedIn, NONE, { data: null, error: { message: 'x' } }, { data: null, error: { message: 'x' } });
     expect((await call()).status).toBe(403);
     expect(net).not.toHaveBeenCalled();
+    // Both looks are in the database: the caller's own, then anyone's.
+    const [, , mine, anyones] = h.fake.log;
+    expect(mine.filters).toEqual([['user_id', 'u1'], ['note~~*', `%/@damdalat\\_/video/${ID}%`]]);
+    expect(anyones).toMatchObject({ table: 'checkins', op: 'select', limit: 1, filters: [['note~~*', `%/@damdalat\\_/video/${ID}%`]] });
+    expect(misses()).toEqual([]);
+  });
+
+  // A check-in older than covers, read by someone else (3 Dec 2026: one
+  // of three was in that state). The reader's ask makes the cover.
+  it('makes the cover for a reader, when somebody’s check-in links the video', async () => {
+    h.fake.replies(signedIn, NONE, { data: [], error: null }, LINKED, NONE, QUIET_DAY, OK, OK);
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    const before = Date.now();
+    const res = await call();
+    expect(await res.json()).toEqual({ ok: true, fresh: true });
+    // Asked first whether it was tried in the last day.
+    const lately = h.fake.log[4];
+    expect(lately).toMatchObject({ table: 'video_preview_misses', op: 'select' });
+    expect(lately.filters.slice(0, 2)).toEqual([['provider', 'tiktok'], ['video_id', ID]]);
+    const [what, since] = lately.filters[2] as [string, string];
+    expect(what).toBe('last_at>=');
+    expect(Date.parse(since)).toBeGreaterThanOrEqual(before - 86400000);
+    expect(Date.parse(since)).toBeLessThanOrEqual(Date.now() - 86400000);
+    expect(writes().map((w) => w.table)).toEqual(['video-thumbs', 'video_previews']);
+    expect(misses()).toEqual([]);
+  });
+
+  it('leaves a video that gave no picture lately alone, when it is a reader who asks', async () => {
+    h.fake.replies(signedIn, NONE, { data: [], error: null }, LINKED, { data: { last_at: '2026-12-03T10:00:00Z' }, error: null });
+    expect((await call()).status).toBe(429);
+    expect(net).not.toHaveBeenCalled();
+    expect(h.fake.log).toHaveLength(5);
+  });
+
+  // The author saving their note is how a failed cover was retried
+  // before, and still is: the rest is for readers.
+  it('tries again at once for the video’s own author, without looking for a miss', async () => {
+    whole();
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(200);
+    expect(h.fake.log.some((q) => q.table === 'video_preview_misses')).toBe(false);
+  });
+
+  it('writes down a try that found no picture, whatever went wrong after the service was asked', async () => {
+    const tries: [string, () => void, number][] = [
+      ['the service did not answer', () => { net.mockRejectedValueOnce(new Error('timed out')); }, 502],
+      ['the service refused', () => { net.mockResolvedValueOnce(microlink(null, { status: 429, said: 'fail' })); }, 502],
+      ['three bot walls', () => { net.mockImplementation(async () => microlink({ image: { url: 'https://www.akamai.com/x.svg' } })); }, 422],
+      ['not a picture', () => { net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture(10, 'text/html')); }, 422],
+      ['a picture that did not arrive', () => { net.mockResolvedValueOnce(found()).mockRejectedValueOnce(new Error('reset')); }, 502],
+      ['an empty picture', () => { net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture(0)); }, 422],
+    ];
+    for (const [what, arrange, status] of tries) {
+      h.fake.reset(); net.mockReset();
+      h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY, OK);
+      arrange();
+      const before = Date.now();
+      expect((await call()).status, what).toBe(status);
+      expect(misses(), what).toHaveLength(1);
+      const [note] = misses();
+      expect(note, what).toMatchObject({ upsert: true, payload: { provider: 'tiktok', video_id: ID } });
+      expect(Date.parse((note.payload as { last_at: string }).last_at), what).toBeGreaterThanOrEqual(before);
+      expect(writes(), what).toEqual([]);
+    }
+  });
+
+  it('writes no miss for what was never tried, or for a failure of our own', async () => {
+    // The day's ceiling: the service was not asked.
+    h.fake.replies(signedIn, NONE, LINKED, { count: 100, error: null });
+    expect((await call()).status).toBe(429);
+    expect(misses()).toEqual([]);
+    // Our storage refused a good picture: the video has one.
+    h.fake.reset();
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY, { data: null, error: { message: 'bucket' } });
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(502);
+    expect(misses()).toEqual([]);
   });
 
   it('stops at a hundred new previews in a day, and counts the day', async () => {

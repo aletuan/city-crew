@@ -109,6 +109,20 @@ What is built on it:
   video plays in. A card that finds no row draws the chip, and asks once more ten
   seconds later: the cover is made after the note is saved, and its author is
   looking at the card for those seconds.
+- **Whoever finds no cover asks for one** (3 Dec 2026, the same evening). A
+  cover was first asked for only as its note was saved, by its author. Of the
+  three check-ins with a video that day, one — a day older than covers, on a
+  place page its author was not looking at — was a chip to everybody, and
+  nothing a reader did could change it; a cover whose one try failed would
+  have been the same. So `useVideoPreview` asks (`askForCover`) when it finds
+  no row: once a video in one opening of the app, signed in only, not waited
+  for. `video-preview` makes it when *some* check-in's note links the video,
+  not only the caller's. A try that found no picture is written to
+  `video_preview_misses`, and for a day after it only the author's own save
+  has it tried again: otherwise every reader of a page would be three calls
+  of the service each. Rejected: a one-off backfill (it mends today's row and
+  not the next failed try), and a schedule that sweeps for missing covers (a
+  job and a secret for what a reader's request does as well).
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
   page, a visit that links a video and has no photographs of its own wears no
   picture of the place — the video is its picture, cover or chip. The place's

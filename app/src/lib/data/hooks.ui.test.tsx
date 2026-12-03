@@ -38,6 +38,7 @@ const q = vi.hoisted(() => ({
   fetchCollectionStats: vi.fn(),
   fetchListUse: vi.fn(),
   fetchVideoPreview: vi.fn(),
+  askForCover: vi.fn(),
 }));
 // The count, as a plain function rather than a `vi.fn`: a spy attaches
 // its own handler to every promise it returns, to record how it settled,
@@ -64,7 +65,7 @@ vi.mock('./people', () => ({
   fetchPlacesInCommon: q.fetchPlacesInCommon, fetchListsLikedInCommon: q.fetchListsLikedInCommon, fetchRoleOf: q.fetchRoleOf,
 }));
 vi.mock('./shares', () => ({ fetchMyListShares: q.fetchMyListShares }));
-vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview }));
+vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview, askForCover: q.askForCover }));
 vi.mock('./stats', () => ({
   fetchCollectionStats: q.fetchCollectionStats,
   fetchListUse: q.fetchListUse,
@@ -828,6 +829,17 @@ describe('useVideoPreview', () => {
     // The last answer on the first frame, and the question asked again behind it.
     expect(frames[0]).toBe('1 ngày thật ĐẬM lạt|false');
     await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(2));
+    // It has its cover: nobody is asked to make one.
+    expect(q.askForCover).not.toHaveBeenCalled();
+  });
+
+  // A check-in older than covers, or one whose cover failed when it was
+  // saved: whoever reads it asks, by the video's address.
+  it('asks for the cover of a video found without one', async () => {
+    q.fetchVideoPreview.mockResolvedValue(null);
+    render(<Card video={VIDEO} />);
+    await waitFor(() => expect(q.askForCover).toHaveBeenCalledExactlyOnceWith(VIDEO.url));
+    expect(frames.at(-1)).toBe('-|false');
   });
 
   it('asks nobody when there is no video', async () => {
@@ -835,5 +847,6 @@ describe('useVideoPreview', () => {
     await act(async () => {});
     expect(frames.at(-1)).toBe('-|false');
     expect(q.fetchVideoPreview).not.toHaveBeenCalled();
+    expect(q.askForCover).not.toHaveBeenCalled();
   });
 });
