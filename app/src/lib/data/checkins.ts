@@ -3,8 +3,10 @@
 
 import { supabase } from '../supabase';
 import type { I18nDoc } from '../localized';
-import { visitPhotosOf, type Audience, type Checkin, type CheckinPhoto, type PersonCheckin } from '../checkin';
+import { NOTE_MAX, visitPhotosOf, type Audience, type Checkin, type CheckinPhoto, type PersonCheckin } from '../checkin';
 import { DAILY_LIMIT, refusedByPolicy } from '../quota';
+import { settled } from '../noteVideo';
+import { resolveVideo } from './functions';
 import { fetchPlaceId } from './guide';
 
 type PhotoRow = { photo_uri: string; is_cover: boolean; is_hidden: boolean; sort_order: number };
@@ -110,6 +112,17 @@ export async function saveCheckin(id: string, said: { note: string | null; audie
   const patch = said.audience ? { note: said.note, audience: said.audience } : { note: said.note };
   const { error } = await supabase.from('checkins').update(patch).eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * A note as it is saved when it carries a TikTok link: the link written
+ * as the creator and the post alone, a short one followed on the server
+ * first (`lib/noteVideo.ts` › `settled`; `resolve-video`). Never throws,
+ * and never longer than a note may be: what could not be rewritten is
+ * the note as typed.
+ */
+export function settleNote(note: string | null): Promise<string | null> {
+  return settled(note, resolveVideo, NOTE_MAX);
 }
 
 /** Undo one visit. RLS keeps this to the caller's own rows. */

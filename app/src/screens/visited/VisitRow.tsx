@@ -47,11 +47,13 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { NoteVideoMark } from '../../components/NoteVideo';
 import { PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { audienceOf, type Checkin } from '../../lib/checkin';
 import { SEEN_GLYPH, seenName } from '../../lib/shares';
 import { useI18n } from '../../lib/i18n';
+import { noteParts } from '../../lib/noteVideo';
 import { useFlag } from '../../lib/useFlag';
 import { useSignedPhotos } from '../../components/useSignedPhotos';
 import { colors, font, space, type } from '../../theme';
@@ -84,6 +86,9 @@ export function VisitRow({ v, name, meta, divided, onOpen, onMenu, own }: {
   onMenu: () => void;
 }) {
   const { t } = useI18n();
+  // The note's two lines: both the words', or one each for the words and
+  // the mark of the video that was among them (`components/NoteVideo`).
+  const said = noteParts(v.note, useFlag('checkin_video'));
   const pending = v.place?.pending === true;
   const seen = pending ? t('Pending', 'Chờ duyệt', '審査待ち', '待审核', '待審核') : seenName(audienceOf(v), t);
   return (
@@ -114,7 +119,8 @@ export function VisitRow({ v, name, meta, divided, onOpen, onMenu, own }: {
             <Glyph name={pending ? 'hourglass-outline' : SEEN_GLYPH[audienceOf(v)]} size={ICON.meta} color={colors.textTertiary} />
           </View>
         </View>
-        {v.note ? <Text style={s.note} numberOfLines={2} testID="visit-note">{v.note}</Text> : null}
+        {said.words ? <Text style={s.note} numberOfLines={said.video ? 1 : 2} testID="visit-note">{said.words}</Text> : null}
+        {said.video ? <NoteVideoMark video={said.video} testID="visit-video" /> : null}
       </View>
       {onOpen ? (
         <Glyph name="chevron-forward" size={ICON.action} color={colors.textTertiary} style={s.rowEnd} />

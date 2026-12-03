@@ -11,7 +11,7 @@ vi.mock('../supabase', async () => {
 });
 
 import { DAILY_LIMIT } from '../quota';
-import { addCheckin, fetchGuestReviews, fetchHighlightCheckins, fetchMyCheckins, fetchPersonCheckins, likeCheckin, removeCheckin, saveCheckin } from './checkins';
+import { addCheckin, fetchGuestReviews, fetchHighlightCheckins, fetchMyCheckins, fetchPersonCheckins, likeCheckin, removeCheckin, saveCheckin, settleNote } from './checkins';
 
 const fake = () => h.fake!;
 beforeEach(() => fake().reset());
@@ -100,6 +100,25 @@ describe('addCheckin', () => {
     fake().reset();
     fake().replies({ data: { id: 'p' } }, { data: null, error: { code: '08006', message: 'connection lost' } });
     await expect(addCheckin({ ownerId: 'u1', placeSlug: 'cong', cityId: null })).rejects.toThrow('connection lost');
+  });
+});
+
+describe('settleNote', () => {
+  const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+
+  it('asks `resolve-video` where a short link leads, and writes that in its place', async () => {
+    fake().replies({ data: { url: `${FULL}?_r=1` } });
+    expect(await settleNote('https://vt.tiktok.com/ZSsCtFJTa/\nLove the moment')).toBe(`${FULL}\nLove the moment`);
+    expect(fake().log).toEqual([{ fn: 'resolve-video', op: 'invoke', payload: { url: 'https://vt.tiktok.com/ZSsCtFJTa/' }, filters: [] }]);
+  });
+
+  it('asks nobody for words, and keeps a note the full link would push past its bound', async () => {
+    expect(await settleNote('Love the moment')).toBe('Love the moment');
+    expect(fake().log).toEqual([]);
+    const tight = `https://vt.tiktok.com/ZSsCtFJTa/ ${'a'.repeat(247)}`;
+    expect(tight.length).toBe(280);
+    fake().replies({ data: { url: FULL } });
+    expect(await settleNote(tight)).toBe(tight);
   });
 });
 

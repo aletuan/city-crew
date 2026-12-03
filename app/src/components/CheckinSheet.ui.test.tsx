@@ -14,8 +14,9 @@ import { appFlags } from '../lib/flags';
 
 const data = vi.hoisted(() => ({
   saveCheckin: vi.fn(async (_id: string, _said: { note: string | null; audience?: string }) => {}),
+  settleNote: vi.fn(async (note: string | null): Promise<string | null> => note),
 }));
-vi.mock('../lib/data', () => ({ saveCheckin: data.saveCheckin }));
+vi.mock('../lib/data', () => ({ saveCheckin: data.saveCheckin, settleNote: data.settleNote }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
@@ -69,6 +70,8 @@ beforeEach(() => {
   Object.assign(pics, { args: [], changed: false });
   appFlags.set('checkin_photos', false);
   appFlags.set('checkin_public', false);
+  appFlags.set('checkin_video', false);
+  data.settleNote.mockImplementation(async (note) => note);
   pics.tiles = [];
 });
 afterEach(() => { cleanup(); });
@@ -414,6 +417,59 @@ describe('CheckinSheet', () => {
       expect(uploadsGoing()).toBe(1);
       land();
       resetVisitUploads();
+    });
+  });
+
+  // ── a TikTok link among the words (issue #1739; `checkin_video`) ──
+
+  describe('a TikTok link in the note', () => {
+    const SHORT = 'https://vt.tiktok.com/ZSsCtFJTa/';
+    const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+
+    it('is saved as typed while the flag is off, and nobody is asked', async () => {
+      show(FRESH);
+      type(`${SHORT} Love the moment`);
+      await press('checkin-sheet-save');
+      expect(data.settleNote).not.toHaveBeenCalled();
+      expect(data.saveCheckin).toHaveBeenCalledWith('k9', { note: `${SHORT} Love the moment` });
+    });
+
+    it('is settled first, and what is saved is the creator and the post — the button busy meanwhile', async () => {
+      appFlags.set('checkin_video', true);
+      let land: (note: string) => void = () => {};
+      data.settleNote.mockImplementation(() => new Promise((done) => { land = done; }));
+      show(FRESH);
+      type(`  ${SHORT} Love the moment `);
+      await press('checkin-sheet-save');
+      expect(data.settleNote).toHaveBeenCalledWith(`${SHORT} Love the moment`);
+      expect(data.saveCheckin).not.toHaveBeenCalled();
+      // A second press while the link is being followed starts nothing.
+      await press('checkin-sheet-save');
+      expect(data.settleNote).toHaveBeenCalledTimes(1);
+      await act(async () => { land(`${FULL} Love the moment`); await Promise.resolve(); await Promise.resolve(); });
+      expect(data.saveCheckin).toHaveBeenCalledTimes(1);
+      expect(data.saveCheckin).toHaveBeenCalledWith('k9', { note: `${FULL} Love the moment` });
+      expect(onClose).toHaveBeenCalledWith(true, false);
+    });
+
+    it('asks nobody about a note that is only words', async () => {
+      appFlags.set('checkin_video', true);
+      show(FRESH);
+      type('Love the moment');
+      await press('checkin-sheet-save');
+      expect(data.settleNote).not.toHaveBeenCalled();
+      expect(data.saveCheckin).toHaveBeenCalledWith('k9', { note: 'Love the moment' });
+    });
+
+    // A note this already rewrote, opened and closed: settled to itself,
+    // so nothing changed and nothing is written.
+    it('writes nothing for a settled note saved again unchanged', async () => {
+      appFlags.set('checkin_video', true);
+      show({ ...OLD, note: `${FULL} Love the moment` });
+      await press('checkin-sheet-save');
+      expect(data.settleNote).toHaveBeenCalledWith(`${FULL} Love the moment`);
+      expect(data.saveCheckin).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledWith(false);
     });
   });
 });

@@ -39,6 +39,7 @@ import type { Nav } from '../../nav';
 import { CheckinShelf, FEATURED_MIN, useHighlights } from './CheckinShelf';
 import { FACE_EDGE } from '../../components/ui/surfaces';
 import { cacheKey, packCache } from '../../lib/data/cache';
+import { appFlags } from '../../lib/flags';
 
 const card = (id: string, over: Record<string, unknown> = {}) => ({
   id, place_slug: `slug-${id}`, place: { name_en: `Place ${id}`, name_vi: '', i18n: null },
@@ -250,5 +251,42 @@ describe('CheckinShelf', () => {
     await settle();
     expect(data.fetchHighlightCheckins).toHaveBeenCalledTimes(2);
     expect(screen.getAllByTestId('checkin-shelf-card')).toHaveLength(3);
+  });
+
+  // ── a video in the note (issue #1739; `checkin_video`) ──
+
+  describe('a TikTok link in a note', () => {
+    const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+    afterEach(() => { appFlags.set('checkin_video', false); });
+
+    it('is the note as written, on its two lines, while the flag is off', async () => {
+      data.cards = [card('a', { note: `${FULL} Love the moment` }), card('b'), card('c')];
+      await show();
+      const note = screen.getByTestId('checkin-shelf-note');
+      expect(note.textContent).toBe(`${FULL} Love the moment`);
+      expect(getComputedStyle(note).webkitLineClamp).toBe('2');
+      expect(screen.queryByTestId('checkin-shelf-video')).toBeNull();
+    });
+
+    // The card is a fixed height: the note's two lines are shared, one
+    // for the words and one for the mark, and the mark is not a press of
+    // its own — the card under it opens the place.
+    it('shares the note’s two lines between the words and a mark', async () => {
+      appFlags.set('checkin_video', true);
+      data.cards = [card('a', { note: `${FULL} Love the moment` }), card('b', { note: FULL }), card('c', { note: 'Just words.' })];
+      await show();
+      const [both, only, words] = screen.getAllByTestId('checkin-shelf-card');
+      const note = within(both).getByTestId('checkin-shelf-note');
+      expect(note.textContent).toBe('Love the moment');
+      // One line: react-native-web draws that as no wrapping, not as a clamp.
+      expect(getComputedStyle(note).whiteSpace).toBe('nowrap');
+      expect(within(both).getByTestId('checkin-shelf-video').textContent).toBe('TikTok · @damdalat_');
+      expect(within(only).queryByTestId('checkin-shelf-note')).toBeNull();
+      expect(within(only).getByTestId('checkin-shelf-video')).toBeTruthy();
+      expect(getComputedStyle(within(words).getByTestId('checkin-shelf-note')).webkitLineClamp).toBe('2');
+      expect(within(words).queryByTestId('checkin-shelf-video')).toBeNull();
+      fireEvent.click(within(both).getByTestId('checkin-shelf-video'));
+      expect(navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'slug-a' });
+    });
   });
 });
