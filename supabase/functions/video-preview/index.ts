@@ -35,6 +35,10 @@
 //     image of three kinds, and only up to the bucket's megabyte — read
 //     as it arrives, so a body that lies about its length is dropped at
 //     the megabyte and not after.
+//   - **Taking a bot wall for the video.** TikTok sometimes answers the
+//     service with one, and its "picture" is then somebody's logo. Only
+//     a picture on TikTok's own image hosts is one; anything else is
+//     asked about again, three times in all, and then given up.
 //   - **Sending Microlink anything but the video.** It is asked about
 //     `/@creator/video/{id}` built again from the two parts: no share
 //     code, no `_r` / `_t`, nothing of who is asking.
@@ -62,6 +66,9 @@ const CDN = [".tiktokcdn.com", ".tiktokcdn-us.com", ".tiktokcdn-eu.com", ".ibyte
 const KINDS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MOST_BYTES = 1048576;
 const DAY_MOST = 100;
+// How many times the service is asked about one video before it is
+// taken to have no picture of it (see the loop).
+const ASKS = 3;
 // Seven seconds measured for the service; three times that before giving up.
 const SERVICE_WAIT_MS = 20000;
 const IMAGE_WAIT_MS = 8000;
@@ -130,25 +137,35 @@ Deno.serve(async (req) => {
   const { count } = await admin.from("video_previews").select("video_id", { count: "exact", head: true }).gte("created_at", dayAgo);
   if ((count ?? 0) >= DAY_MOST) return json({ error: "enough previews for one day" }, 429);
 
+  // Asked up to three times. TikTok answers some of the service's
+  // fetches with its bot wall, and what comes back then is that page's
+  // metadata: for one video on 3 Dec 2026 the "image" was a 123×50 SVG
+  // on www.akamai.com, and the same question asked again a minute later
+  // gave the video's own cover. So an answer whose picture is not on
+  // TikTok's image hosts is not taken as "no picture": it is asked again
+  // with `force`, which makes the service fetch afresh and not hand back
+  // what it has. A service that fails outright is not asked again — that
+  // is its answer, and each ask is one off the day's allowance.
   const key = Deno.env.get("MICROLINK_API_KEY") ?? "";
   let found: { title?: unknown; image?: { url?: unknown; width?: unknown; height?: unknown } | null } | null = null;
-  try {
-    const res = await fetch(`https://${key ? "pro" : "api"}.microlink.io/?url=${encodeURIComponent(page)}`, {
-      headers: key ? { "x-api-key": key } : {},
-      signal: AbortSignal.timeout(SERVICE_WAIT_MS),
-    });
-    const said = await res.json() as { status?: unknown; data?: typeof found };
-    found = res.ok && said.status === "success" ? said.data ?? null : null;
-  } catch (_) {
-    return json({ error: "the preview service did not answer" }, 502);
-  }
-  if (!found) return json({ error: "the preview service refused" }, 502);
-
   let from: URL | null = null;
-  try { from = typeof found.image?.url === "string" ? new URL(found.image.url) : null; } catch (_) { from = null; }
-  if (!from || from.protocol !== "https:" || !CDN.some((suffix) => from!.hostname.endsWith(suffix))) {
-    return json({ error: "no picture for this video" }, 422);
+  for (let ask = 0; ask < ASKS && !from; ask++) {
+    try {
+      const res = await fetch(`https://${key ? "pro" : "api"}.microlink.io/?url=${encodeURIComponent(page)}${ask ? "&force=true" : ""}`, {
+        headers: key ? { "x-api-key": key } : {},
+        signal: AbortSignal.timeout(SERVICE_WAIT_MS),
+      });
+      const said = await res.json() as { status?: unknown; data?: typeof found };
+      found = res.ok && said.status === "success" ? said.data ?? null : null;
+    } catch (_) {
+      return json({ error: "the preview service did not answer" }, 502);
+    }
+    if (!found) return json({ error: "the preview service refused" }, 502);
+    let at: URL | null = null;
+    try { at = typeof found.image?.url === "string" ? new URL(found.image.url) : null; } catch (_) { at = null; }
+    from = at && at.protocol === "https:" && CDN.some((suffix) => at!.hostname.endsWith(suffix)) ? at : null;
   }
+  if (!found || !from) return json({ error: "no picture for this video" }, 422);
 
   let bytes: Uint8Array | null = null;
   let kind = "";

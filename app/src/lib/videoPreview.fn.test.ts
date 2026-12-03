@@ -195,22 +195,53 @@ describe('video-preview', () => {
   });
 
   // The address comes from a third party: only TikTok's image hosts, https.
+  // Anything else is not taken as the video's picture — and is asked about
+  // again, since what TikTok hands the service is sometimes its bot wall.
   it.each([
     ['no picture at all', {}],
     ['a picture with no address', { image: { width: 1 } }],
     ['an address that is not one', { image: { url: 'not a url' } }],
     ['an address that is not text', { image: { url: 7 } }],
     ['another site', { image: { url: 'https://evil.test/x.jpg' } }],
+    ['the bot wall’s logo', { image: { url: 'https://www.akamai.com/site/im-demo/perceptual-standard.svg', type: 'svg', width: 123, height: 50 } }],
     ['a look-alike host', { image: { url: 'https://tiktokcdn-us.com.evil.test/x.jpg' } }],
     ['the suffix with no dot before it', { image: { url: 'https://eviltiktokcdn.com.evil.test/x.jpg' } }],
     ['an address on our own network', { image: { url: 'https://169.254.169.254/latest/meta-data' } }],
     ['plain http from the right host', { image: { url: 'http://p16-sign.tiktokcdn-us.com/x.jpg' } }],
-  ])('fetches nothing for %s', async (_what, data) => {
+  ])('fetches nothing for %s, however often it is given', async (_what, data) => {
     h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
-    net.mockResolvedValueOnce(microlink({ title: 't', image: null, ...data }));
+    net.mockImplementation(async () => microlink({ title: 't', image: null, ...data }));
     expect((await call()).status).toBe(422);
-    expect(net).toHaveBeenCalledTimes(1);
+    // The service, three times — the second and third past its cache —
+    // and never the address it gave.
+    const q = `https://api.microlink.io/?url=${encodeURIComponent(PAGE)}`;
+    expect(asked()).toEqual([q, `${q}&force=true`, `${q}&force=true`]);
     expect(writes()).toEqual([]);
+  });
+
+  // Seen on 3 Dec 2026: the wall first, the video a minute later.
+  it('asks again past the service’s cache when TikTok answered it with its bot wall, and takes the video’s own picture', async () => {
+    whole();
+    net.mockResolvedValueOnce(microlink({ title: 'Access Denied', image: { url: 'https://www.akamai.com/x.svg', width: 123, height: 50 } }))
+      .mockResolvedValueOnce(found({ title: 'Một chiều cuối năm | TikTok', image: { url: IMG, width: 540, height: 960 } }))
+      .mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(200);
+    const q = `https://api.microlink.io/?url=${encodeURIComponent(PAGE)}`;
+    expect(asked()).toEqual([q, `${q}&force=true`, IMG]);
+    // The second answer's words and sides, not the wall's.
+    expect(h.fake.log[5].payload).toMatchObject({ title: 'Một chiều cuối năm', width: 540, height: 960 });
+  });
+
+  it('does not ask a service that failed a second time', async () => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
+    net.mockResolvedValueOnce(microlink({ image: { url: 'https://www.akamai.com/x.svg' } })).mockRejectedValueOnce(new Error('timed out'));
+    expect((await call()).status).toBe(502);
+    expect(net).toHaveBeenCalledTimes(2);
+    h.fake.reset(); net.mockReset();
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
+    net.mockResolvedValueOnce(microlink(null, { status: 429, said: 'fail' }));
+    expect((await call()).status).toBe(502);
+    expect(net).toHaveBeenCalledTimes(1);
   });
 
   it.each(['p16-sign-va.tiktokcdn.com', 'p19-sign.tiktokcdn-eu.com', 'p16-sg.ibyteimg.com', 'x.byteimg.com', 'p16.muscdn.com'])(
