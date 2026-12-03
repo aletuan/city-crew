@@ -169,12 +169,25 @@ const LIFT_SCALE = 1.06;
 // 26 to the outlines' 22: a disc is all ink and reads smaller than a
 // line drawing of the same box, and 26 is where the two sat level by eye
 // at Instagram's own ratio (their face 26 beside 24 glyphs). The dot
-// keeps its place on the 22 box, which puts it on the face's shoulder.
+// kept its place on the 22 box, "on the face's shoulder" — until the
+// owner's phone showed what that was (3 Dec 2026): its centre 12.9 from
+// the face's, on a face of radius 13, so half the dot lay over the
+// photo, and once the ring was there it cut across that too. On a face
+// the dot now sits on the ring's outer edge at the upper right
+// (`FACE_DOT`); it takes 1.5 of the photo's corner, as a badge does.
+// Clear of the photo altogether was weighed and left: another 1.5 out,
+// it stands off the ring and reads as floating. One place for both
+// states, ringed or not, so the dot does not jump when the tab is taken.
 const FACE = 26;
 /** The selected face's ring and the gap inside it, each the outlines'
  *  stroke: Ionicons' outline at 22 is drawn 1.5 wide. */
 const RING = 1.5;
 const RING_OUT = RING * 2;
+/** The dot, and where it stands on a face: its centre on the ring's
+ *  outer edge at 45°, as an inset from the 22 box's top and right.
+ *  −4.8, against the −1 and −4 it has on a glyph. */
+const DOT = 9;
+const FACE_DOT = ICON.nav / 2 - ((FACE / 2 + RING_OUT) * Math.SQRT1_2 + DOT / 2);
 
 /** A tab's mark, idle or on the pill. The pill's copies live only in its
  *  window, so where the pill is, the mark wears the pill's ink. */
@@ -638,7 +651,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Botto
               <View style={s.dotBox}>
                 {(route.name === 'Profile' && news > 0)
                   || (route.name === 'Trips' && (invitesWaiting > 0 || today.length > 0))
-                  ? <View style={[s.reqDot, dotInk]} testID={`dot-${route.name.toLowerCase()}`} /> : null}
+                  ? <View style={[s.reqDot, route.name === 'Profile' && face ? s.onFace : null, dotInk]} testID={`dot-${route.name.toLowerCase()}`} /> : null}
               </View>
             </View>
           ))}
@@ -716,7 +729,8 @@ const s = StyleSheet.create({
   // Geometry only — the colours are `dotInk`, picked per theme in render.
   reqDot: {
     position: 'absolute', top: -1, right: -4,
-    width: 9, height: 9, borderRadius: 4.5,
+    width: DOT, height: DOT, borderRadius: DOT / 2,
     borderWidth: 1.5,
   },
+  onFace: { top: FACE_DOT, right: FACE_DOT },
 });
