@@ -96,7 +96,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, StyleSheet, Text } from 'react-native';
 import ActivityCard, { type ActivityMark } from '../../components/ActivityCard';
 import MoreText from '../../components/MoreText';
-import { NoteVideoChip } from '../../components/NoteVideo';
+import { NoteVideoCard } from '../../components/NoteVideo';
 import CheckinSheet from '../../components/CheckinSheet';
 import PersonSheet from '../../components/PersonSheet';
 import PhotoViewer from '../../components/PhotoViewer';
@@ -116,7 +116,7 @@ import { CACHE_CATALOG, cacheKey } from '../../lib/data/cache';
 import { atHandle } from '../../lib/handle';
 import { useI18n } from '../../lib/i18n';
 import { localized } from '../../lib/localized';
-import { noteParts } from '../../lib/noteVideo';
+import { noteParts, videoIn } from '../../lib/noteVideo';
 import { SEEN_GLYPH } from '../../lib/shares';
 import { useFlag, useFlagsReady } from '../../lib/useFlag';
 import { colors } from '../../theme';
@@ -221,7 +221,7 @@ export function useVisitCards({ me, person, onPlace }: {
     likeCheckin(v.id, !was).catch(() => setPressed((p) => ({ ...p, [v.id]: was })));
   };
 
-  const photosOn = useFlag('checkin_photos');
+  const { photosOn, videoOn } = useVisitFlags();
   const all = useMemo(() => read.data.flatMap((v) => v.photos ?? []), [read.data]);
   const linkOf = useSignedPhotos(all, photosOn);
   /** The photos of `v` that have a link to draw, in order. */
@@ -272,12 +272,7 @@ export function useVisitCards({ me, person, onPlace }: {
         lead={said || v.pending ? <>{said}{taken}{v.pending ? <Waiting /> : null}</> : undefined}
         placeRow
         title={name}
-        // A visit with photos of its own draws none of the place's while
-        // its links are on their way — the plain ground instead: the
-        // place's cover, then the reader's photo, read as the card
-        // changing its mind (owner, 25 Nov 2026). Once the link is in, a
-        // photo seen before comes off the phone by its id, not the network.
-        uri={photosOn && (v.photos?.length ?? 0) > 0 ? undefined : v.place.cover ?? undefined}
+        {...pictureOf(v, photosOn, videoOn)}
         photo={pics.length > 0 ? {
           pages: pics.map(({ ph, uri }) => ({ uri, cacheKey: ph.id })),
           onPress: (at) => setViewing({ v, at }),
@@ -363,6 +358,34 @@ type T = (en: string, vi: string, ja: string, zh: string, hant?: string) => stri
  *  friend the page, the friend sees nothing, and the app reads as broken
  *  (the same reasoning as the place card's pill, `PlaceCard`). Under the
  *  note, not instead of it: a note is still theirs to read. */
+/** The two switches a visit's card asks. */
+function useVisitFlags() {
+  return { photosOn: useFlag('checkin_photos'), videoOn: useFlag('checkin_video') };
+}
+
+/**
+ * The picture under a visit's place row, when it has no photographs of
+ * its own to draw there.
+ *
+ * `uri`: the place's cover — and not while the visit's own photographs
+ * are on their way, when the plain ground stands in: the place's cover,
+ * then the reader's photo, read as the card changing its mind (owner, 25
+ * Nov 2026). Once the link is in, a photo seen before comes off the phone
+ * by its id, not the network.
+ *
+ * `bare`: no picture at all, for a visit that links a video and has no
+ * photographs (owner, 3 Dec 2026). The video is its picture — cover or
+ * chip, among the words — and the place's cover under it was one
+ * thumbnail too many. The place's cover is for a visit with neither.
+ */
+function pictureOf(v: PersonCheckin, photosOn: boolean, videoOn: boolean): { uri?: string; bare: boolean } {
+  const own = (v.photos?.length ?? 0) > 0;
+  return {
+    uri: photosOn && own ? undefined : v.place.cover ?? undefined,
+    bare: videoOn && !own && videoIn(v.note).video !== null,
+  };
+}
+
 /** A note on a card: the words, and under them the video that was among
  *  them (`lib/noteVideo.ts`). A note that was only a link is the chip
  *  alone. */
@@ -371,7 +394,7 @@ function Said({ note }: { note: string }) {
   return (
     <>
       {parts.words ? <MoreText text={parts.words} style={s.said} testID="person-visit-note" /> : null}
-      {parts.video ? <NoteVideoChip video={parts.video} testID="person-visit-video" /> : null}
+      {parts.video ? <NoteVideoCard video={parts.video} testID="person-visit-video" /> : null}
     </>
   );
 }

@@ -37,6 +37,7 @@ const q = vi.hoisted(() => ({
   fetchRoleOf: vi.fn(),
   fetchCollectionStats: vi.fn(),
   fetchListUse: vi.fn(),
+  fetchVideoPreview: vi.fn(),
 }));
 // The count, as a plain function rather than a `vi.fn`: a spy attaches
 // its own handler to every promise it returns, to record how it settled,
@@ -63,6 +64,7 @@ vi.mock('./people', () => ({
   fetchPlacesInCommon: q.fetchPlacesInCommon, fetchListsLikedInCommon: q.fetchListsLikedInCommon, fetchRoleOf: q.fetchRoleOf,
 }));
 vi.mock('./shares', () => ({ fetchMyListShares: q.fetchMyListShares }));
+vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview }));
 vi.mock('./stats', () => ({
   fetchCollectionStats: q.fetchCollectionStats,
   fetchListUse: q.fetchListUse,
@@ -73,7 +75,7 @@ vi.mock('./stats', () => ({
 }));
 
 import {
-  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe,
+  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe, useVideoPreview,
 } from './hooks';
 
 /** A request the test answers when it chooses — or never. */
@@ -791,5 +793,47 @@ describe('how the public lists were used', () => {
     q.fetchListUse.mockRejectedValue(new Error('Could not find the function public.collection_use_counts'));
     render(<Use />);
     await waitFor(() => expect(got.frames.at(-1)).toBe('|true'));
+  });
+});
+
+// ── a video's cover ──
+//
+// Asked by the video, shared by every card that links it, remembered
+// between launches — and asked of nobody when there is no video.
+describe('useVideoPreview', () => {
+  const VIDEO = { provider: 'tiktok' as const, creator: 'damdalat_', id: '7710571301353606408', url: 'https://www.tiktok.com/@damdalat_/video/7710571301353606408' };
+  const COVER = { title: '1 ngày thật ĐẬM lạt', uri: 'https://storage.test/video-thumbs/tiktok/7710571301353606408.jpg', width: 960, height: 540 };
+  const frames: string[] = [];
+  function Card({ video }: { video: typeof VIDEO | null }) {
+    const f = useVideoPreview(video);
+    frames.push(`${f.data?.title ?? '-'}|${f.loading}`);
+    return null;
+  }
+  beforeEach(async () => {
+    forgetSharedFetches();
+    q.fetchVideoPreview.mockReset();
+    frames.length = 0;
+    await AsyncStorage.removeItem(cacheKey('videopreview', `tiktok-${VIDEO.id}`));
+  });
+
+  it('asks about the video once for two cards that link it, and draws it at once the next time', async () => {
+    q.fetchVideoPreview.mockResolvedValue(COVER);
+    const first = render(<><Card video={VIDEO} /><Card video={{ ...VIDEO, creator: 'someone_else' }} /></>);
+    await waitFor(() => expect(frames.at(-1)).toBe('1 ngày thật ĐẬM lạt|false'));
+    expect(q.fetchVideoPreview).toHaveBeenCalledExactlyOnceWith('tiktok', VIDEO.id);
+    first.unmount();
+
+    frames.length = 0;
+    render(<Card video={VIDEO} />);
+    // The last answer on the first frame, and the question asked again behind it.
+    expect(frames[0]).toBe('1 ngày thật ĐẬM lạt|false');
+    await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(2));
+  });
+
+  it('asks nobody when there is no video', async () => {
+    render(<Card video={null} />);
+    await act(async () => {});
+    expect(frames.at(-1)).toBe('-|false');
+    expect(q.fetchVideoPreview).not.toHaveBeenCalled();
   });
 });

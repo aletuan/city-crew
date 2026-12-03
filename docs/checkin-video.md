@@ -100,8 +100,17 @@ What is built on it:
 - **`video_previews`** is keyed by the video, not the check-in: one picture
   however many notes link it, nothing in it about who visited where, and so
   nothing to clean when a note is hidden or an account goes.
-- A card that finds no row draws the chip. So does every card today: drawing
-  the cover is the next pull request, after the owner has chosen its size.
+- **A card draws the cover** where there is a row (`NoteVideoCard`): the
+  picture 16:9 across the card, a play disc, the title and "TikTok ·
+  @creator" at its foot — the large form, chosen by the owner on 3 Dec over a
+  128×72 row. A card that finds no row draws the chip, and asks once more ten
+  seconds later: the cover is made after the note is saved, and its author is
+  looking at the card for those seconds.
+- **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
+  page, a visit that links a video and has no photographs of its own wears no
+  picture of the place — the video is its picture, cover or chip. The place's
+  cover is for a visit with neither. A visit's own photographs stay, video or
+  not. Explore's shelf is unchanged: its card *is* a picture.
 
 `MICROLINK_API_KEY` (a function secret) is optional: without it the free
 endpoint is asked — the rate-limit header read `5` from our address — and with

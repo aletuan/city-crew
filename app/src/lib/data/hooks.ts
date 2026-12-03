@@ -27,6 +27,8 @@ import { fetchMyListShares } from './shares';
 import { fetchCommentNews, fetchPreviews, fetchTaggable, fetchThread } from './comments';
 import type { CommentNews } from '../commentNews';
 import { windowStart } from '../activityWindow';
+import type { NoteVideo } from '../noteVideo';
+import { fetchVideoPreview, type VideoPreview } from './videoPreviews';
 import type { Taggable } from '../commentTags';
 import type { CommentRow, Preview, Subject } from '../comments';
 import { changes, onChange } from '../commentsChanged';
@@ -691,4 +693,28 @@ export const useLogNewsQuery = (readerId: string | null | undefined): Fetch<LogN
     return { applause, copies, since };
   }, [readerId]);
   return useFetch(fetcher, NO_LOG);
+};
+
+// ── a video's cover ──
+
+const NO_PREVIEW = null as VideoPreview | null;
+
+/**
+ * The cover and title of a video in a note (`./videoPreviews`), shared
+ * and remembered by the video: a video linked from three cards on a page
+ * is asked about once, and a card seen before draws its cover on the
+ * first frame. `null` — no video — asks nothing.
+ *
+ * Refreshed on every mount, as every shared answer is, which is also how
+ * a cover made a few seconds after its note was saved reaches a card
+ * that first drew the chip.
+ */
+export const useVideoPreview = (video: NoteVideo | null) => {
+  const provider = video?.provider ?? null;
+  const id = video?.id ?? null;
+  const fetcher = useCallback(
+    () => (provider && id ? fetchVideoPreview(provider, id) : Promise.resolve(NO_PREVIEW)),
+    [provider, id],
+  );
+  return useSharedFetch(provider && id ? cacheKey('videopreview', `${provider}-${id}`) : null, fetcher, NO_PREVIEW);
 };
