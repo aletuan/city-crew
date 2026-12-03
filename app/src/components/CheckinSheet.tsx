@@ -84,7 +84,8 @@ import { Alert, Animated, Modal, Pressable, StyleSheet, Text, TextInput, View } 
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cleanNote, NOTE_MAX, type Audience, type CheckinPhoto } from '../lib/checkin';
-import { saveCheckin } from '../lib/data';
+import { saveCheckin, settleNote } from '../lib/data';
+import { carriesLink } from '../lib/noteVideo';
 import { numericDate } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { SEEN_GLYPH } from '../lib/shares';
@@ -158,6 +159,7 @@ function Body({ visit, onClose, withAudience, backRef }: {
   const [audience, setAudience] = useState<Audience>(visit.audience);
   const [busy, setBusy] = useState(false);
   const photosOn = useFlag('checkin_photos');
+  const videoOn = useFlag('checkin_video');
   const photos = useVisitPhotos(visit.id, photosOn, !visit.fresh, visit.photos);
   const viewer = useSheetViewer(photos.tiles);
   const publicOn = useFlag('checkin_public') || visit.audience === 'public';
@@ -171,14 +173,23 @@ function Body({ visit, onClose, withAudience, backRef }: {
 
   const keep = async () => {
     if (busy) return;
-    const note = cleanNote(text);
+    // With `checkin_video` on, a TikTok link among the words is written
+    // as the creator and the post alone (`lib/noteVideo.ts` › `settled`).
+    // Before the comparison below, so a note opened and closed again is
+    // not "changed" by a link this already rewrote. A short link is a
+    // question to the server — five seconds at the outside, then the
+    // note is saved as typed — so the button is busy from here.
+    const typed = cleanNote(text);
+    const linked = videoOn && carriesLink(typed);
+    if (linked) setBusy(true);
+    const note = linked ? await settleNote(typed) : typed;
     // What there is to write. The words, when they changed. Who sees it,
     // when that is asked and either the answer changed or the visit is
     // fresh — closing a fresh sheet *is* the answer, the one that lets a
     // friend see the visit at all, so it is written even unchanged.
     const said = note !== visit.note;
     const answered = withAudience && (visit.fresh || audience !== visit.audience);
-    if (!said && !answered) { onClose(photos.changed()); return; }
+    if (!said && !answered) { setBusy(false); onClose(photos.changed()); return; }
     setBusy(true);
     try {
       await saveCheckin(visit.id, answered ? { note, audience } : { note });

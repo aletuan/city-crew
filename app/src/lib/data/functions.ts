@@ -30,3 +30,25 @@ export function invokeFetchPlace(body: Record<string, unknown>) {
 export function invokePlanAssist(body: Record<string, unknown>) {
   return supabase.functions.invoke('plan-assist', { body });
 }
+
+// How long a note's save waits to learn where a share link leads. The
+// function's own wait is five seconds (`resolve-video`); a person who
+// pressed Save is not kept longer than that for a link — the note is
+// saved as typed, and the link stays the words it was.
+export const RESOLVE_WAIT_MS = 5000;
+
+/**
+ * `resolve-video`: the full address a TikTok share link leads to, or
+ * null — refused, unreachable, not a video, or too slow. Never throws:
+ * a note is saved either way (`lib/noteVideo.ts` › `settled`).
+ */
+export async function resolveVideo(link: string): Promise<string | null> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<null>((done) => { late = setTimeout(() => done(null), RESOLVE_WAIT_MS); });
+  const asked = supabase.functions.invoke('resolve-video', { body: { url: link } })
+    .then(({ data, error }) => (!error && typeof data?.url === 'string' ? data.url as string : null))
+    .catch(() => null);
+  const led = await Promise.race([asked, slow]);
+  clearTimeout(late);
+  return led;
+}
