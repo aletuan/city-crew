@@ -101,9 +101,12 @@ What is built on it:
   however many notes link it, nothing in it about who visited where, and so
   nothing to clean when a note is hidden or an account goes.
 - **A card draws the cover** where there is a row (`NoteVideoCard`): the
-  picture 16:9 across the card, a play disc, the title and "TikTok ·
-  @creator" at its foot — the large form, chosen by the owner on 3 Dec over a
-  128×72 row. A card that finds no row draws the chip, and asks once more ten
+  picture 16:9 across the card and a play disc — the large form, chosen by
+  the owner on 3 Dec over a 128×72 row. No words on it: the title and
+  "TikTok · @creator" at its foot were taken off the same day, once seen on a
+  phone (the titles were the channel's name over its own handle). A screen
+  reader is still told all three, and the creator is named on the sheet the
+  video plays in. A card that finds no row draws the chip, and asks once more ten
   seconds later: the cover is made after the note is saved, and its author is
   looking at the card for those seconds.
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's

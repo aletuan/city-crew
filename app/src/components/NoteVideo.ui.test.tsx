@@ -114,19 +114,18 @@ describe('NoteVideoCard', () => {
     render(<NoteVideoCard video={video} testID="person-visit-video" />);
     const chip = screen.getByTestId('person-visit-video');
     expect(chip.textContent).toBe('TikTok · @damdalat_');
-    expect(screen.queryByTestId('person-visit-video-title')).toBeNull();
     expect(chip.querySelector('img')).toBeNull();
     expect(cover.asked[0]).toBe(video);
   });
 
-  it('is the cover where there is one: our copy of the picture, the title, the service and the creator', () => {
+  it('is the cover where there is one: our copy of the picture and no words on it, the title and the creator said aloud', () => {
     cover.state = { loaded: true, loading: false, data: COVER };
     render(<NoteVideoCard video={video} />);
     const card = screen.getByTestId('note-video');
     expect(card.getAttribute('role')).toBe('button');
     expect(card.getAttribute('aria-label')).toBe('1 ngày thật ĐẬM lạt. Video by @damdalat_ on TikTok');
-    expect(screen.getByTestId('note-video-title').textContent).toBe('1 ngày thật ĐẬM lạt');
-    expect(card.textContent).toBe('1 ngày thật ĐẬM lạtTikTok · @damdalat_');
+    // Owner, 3 Dec 2026: the picture and the disc, nothing written on it.
+    expect(card.textContent).toBe('');
     // The picture is the one in our bucket — nothing here is TikTok's.
     const drawn = [...card.querySelectorAll('img')].map((el) => el.getAttribute('src'));
     expect(drawn).toEqual([COVER.uri]);
@@ -136,8 +135,7 @@ describe('NoteVideoCard', () => {
   it('says the service and the creator alone for a cover with no title', () => {
     cover.state = { loaded: true, loading: false, data: { ...COVER, title: null } };
     render(<NoteVideoCard video={video} />);
-    expect(screen.queryByTestId('note-video-title')).toBeNull();
-    expect(screen.getByTestId('note-video').textContent).toBe('TikTok · @damdalat_');
+    expect(screen.getByTestId('note-video').textContent).toBe('');
     expect(screen.getByTestId('note-video').getAttribute('aria-label')).toBe('Video by @damdalat_ on TikTok');
   });
 
@@ -164,7 +162,7 @@ describe('NoteVideoCard', () => {
     expect(screen.getByTestId('video-sheet')).toBeTruthy();
     cover.state = { loaded: true, loading: false, data: COVER };
     page.rerender(<NoteVideoCard video={video} />);
-    expect(screen.getByTestId('note-video-title')).toBeTruthy();
+    expect(screen.getByTestId('note-video').querySelector('img')?.getAttribute('src')).toBe(COVER.uri);
     expect(screen.getByTestId('video-sheet')).toBeTruthy();
   });
 

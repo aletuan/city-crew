@@ -5,8 +5,7 @@
 // Three forms, for the two kinds of place a note is read.
 //
 // **The cover** — the video's own picture, 16:9 across the card, a play
-// disc on it, its title and creator at its foot — on a card that is read
-// in full, once there is a picture to draw (`video-preview` made a copy;
+// disc on it and nothing else — on a card that is read in full, once there is a picture to draw (`video-preview` made a copy;
 // `useVideoPreview` found its row). The owner chose a thumbnail on 2 Dec
 // and there was no source for one; on 3 Dec there was (Microlink, with
 // our own copy of what it finds), and he chose this large form over a
@@ -47,7 +46,6 @@ import { useI18n } from '../lib/i18n';
 import { serviceName, type NoteVideo } from '../lib/noteVideo';
 import { loadWebView, type WebViewComponent } from '../lib/webview';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPreview, type VideoPreview } from '../lib/data';
 import { colors, font, onPhoto } from '../theme';
 import { PressableScale } from './ui';
@@ -98,14 +96,23 @@ function Chip({ video, onPress, testID }: { video: NoteVideo; onPress: () => voi
 }
 
 /**
- * The video's own cover, 16:9 across the card, a play disc on it and
- * its title and creator at its foot (owner, 3 Dec 2026 — the large form,
- * chosen over a 128×72 row beside the words: the point of a cover is
- * that the video is seen). The picture is our copy (`video-preview`);
- * the whole of it is the press, and plays as the chip does.
+ * The video's own cover, 16:9 across the card, with a play disc on it
+ * (owner, 3 Dec 2026 — the large form, chosen over a 128×72 row beside
+ * the words: the point of a cover is that the video is seen). The
+ * picture is our copy (`video-preview`); the whole of it is the press,
+ * and plays as the chip does.
+ *
+ * No words on it. It was first drawn with the video's title and
+ * "TikTok · @creator" at its foot, over a scrim; seen on a phone the
+ * same day, the titles TikTok gives were the channel's name ("Kim Phát
+ * Reels", "Chendy") a line above the handle that said it again, and the
+ * owner took both off: the picture and the disc say "a video", and who
+ * made it is on the sheet it plays in (`VideoSheet`). A screen reader
+ * is still told the title, the creator and the service — it has no
+ * picture to go by.
  */
 function Cover({ video, preview, onPress, testID }: { video: NoteVideo; preview: VideoPreview; onPress: () => void; testID: string }) {
-  const { who, service, label } = useSaid(video);
+  const { label } = useSaid(video);
   return (
     <PressableScale
       onPress={onPress}
@@ -117,12 +124,7 @@ function Cover({ video, preview, onPress, testID }: { video: NoteVideo; preview:
       testID={testID}
     >
       <Image source={{ uri: preview.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} cachePolicy="memory-disk" />
-      <LinearGradient colors={FOOT} style={s.foot} pointerEvents="none" />
       <View style={s.playOn} pointerEvents="none"><Glyph name="play" size={ICON.nav} color={onPhoto.text} style={s.playOnGlyph} /></View>
-      <View style={s.caption} pointerEvents="none">
-        {preview.title ? <Text style={s.title} numberOfLines={1} testID={`${testID}-title`}>{preview.title}</Text> : null}
-        <Text style={s.by} numberOfLines={1}>{service} · {who}</Text>
-      </View>
     </PressableScale>
   );
 }
@@ -177,10 +179,6 @@ export function NoteVideoMark({ video, testID = 'note-video-mark' }: { video: No
   );
 }
 
-// Clear over the picture, dark under the words: the title is read on
-// whatever frame the video's cover happens to be.
-const FOOT = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)'] as const;
-
 const s = StyleSheet.create({
   // 16:9, the shape the service's picture came in (960×540 for the
   // issue's video), whatever one later comes in: the card keeps one
@@ -190,7 +188,6 @@ const s = StyleSheet.create({
     marginTop: 10, width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden',
     backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center',
   },
-  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
   // 56 across, a hairline of the photo's ink: the mark of "plays", not
   // a control of its own — the whole cover is the press.
   playOn: {
@@ -198,9 +195,6 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1.5, borderColor: onPhoto.text,
   },
   playOnGlyph: { marginLeft: 3 },
-  caption: { position: 'absolute', left: 12, right: 12, bottom: 10 },
-  title: { color: onPhoto.text, fontSize: 15, fontWeight: font.semibold, marginBottom: 1 },
-  by: { color: onPhoto.textSecondary, fontSize: 13 },
   // As drawn for the owner (2 Dec 2026) — a 26pt disc, a hairline, the
   // pill's full radius, 10 under the words — but on the button scale:
   // the drawing's 42 is the secondary step's 44, which is also the least
