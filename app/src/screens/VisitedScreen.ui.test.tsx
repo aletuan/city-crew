@@ -534,4 +534,36 @@ describe('VisitedScreen', () => {
     for (let n: HTMLElement | null = back; n && !hung; n = n.parentElement) hung = getComputedStyle(n).marginLeft === '-18px';
     expect(hung).toBe(true);
   });
+
+  // ── a video in the note (issue #1739; `checkin_video`) ──
+
+  describe('a TikTok link in a note', () => {
+    const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+    afterEach(() => { appFlags.set('checkin_video', false); });
+
+    it('is the note as written while the flag is off', () => {
+      data.visits.data = [visit('k2', 'cong', '2026-10-08T03:00:00Z', { note: `${FULL} Love the moment` })];
+      show();
+      expect(screen.getByTestId('visit-note').textContent).toBe(`${FULL} Love the moment`);
+      expect(getComputedStyle(screen.getByTestId('visit-note')).webkitLineClamp).toBe('2');
+      expect(screen.queryByTestId('visit-video')).toBeNull();
+    });
+
+    it('gives the words one line and the video a mark under them; the mark alone for a note that was only the link', () => {
+      appFlags.set('checkin_video', true);
+      data.visits.data = [
+        visit('k2', 'cong', '2026-10-08T03:00:00Z', { note: `${FULL} Love the moment` }),
+        visit('k1', 'giang', '2026-10-01T03:00:00Z', { note: FULL }),
+      ];
+      show();
+      const [both, only] = screen.getAllByTestId('visit-row');
+      const note = within(both).getByTestId('visit-note');
+      expect(note.textContent).toBe('Love the moment');
+      // One line: react-native-web draws that as no wrapping, not as a clamp.
+      expect(getComputedStyle(note).whiteSpace).toBe('nowrap');
+      expect(within(both).getByTestId('visit-video').textContent).toBe('TikTok · @damdalat_');
+      expect(within(only).queryByTestId('visit-note')).toBeNull();
+      expect(within(only).getByTestId('visit-video')).toBeTruthy();
+    });
+  });
 });

@@ -140,6 +140,28 @@ export const FLAG_DEFAULTS = {
    *     on conflict (key) do update set enabled = true;
    */
   checkin_public: false,
+  /**
+   * A TikTok link in a check-in's note drawn as a video: the link leaves
+   * the words, a chip under them names the creator, and a press opens
+   * the video (`lib/noteVideo.ts`; issue #1739; owner, 2 Dec 2026). With
+   * it on, saving a note also rewrites a share link to the creator and
+   * the post alone (`resolve-video`), so the note no longer names the
+   * TikTok account of whoever pasted it.
+   *
+   * **Off** as shipped, for two things still owed before everyone has
+   * it. The policy (`lib/legal.ts`) does not yet say that a link pasted
+   * into a note is sent through our server to TikTok to be followed, and
+   * it lists every third party by name. And the chip has not been seen
+   * on a phone. To try it on one's own — the row on, a launch:
+   *
+   *     insert into app_flags (key, enabled, note) values
+   *       ('checkin_video', true, 'TikTok links in check-in notes as videos.')
+   *     on conflict (key) do update set enabled = true;
+   *
+   * Off, a note is drawn and saved exactly as before; a note already
+   * rewritten shows its full link as words.
+   */
+  checkin_video: false,
 } as const;
 
 export type FlagKey = keyof typeof FLAG_DEFAULTS;

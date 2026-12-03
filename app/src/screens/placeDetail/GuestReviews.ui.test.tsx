@@ -5,6 +5,7 @@
 // presses — and nothing at all where there is nothing.
 
 import React from 'react';
+import { Linking } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../uitest/render';
 
@@ -35,6 +36,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 
 import { forgetSignedPhotos } from '../../components/useSignedPhotos';
 import { TILE_GAP } from '../../components/VisitPhotos';
+import { appFlags } from '../../lib/flags';
 import { GuestReviews } from './GuestReviews';
 
 const ph = (id: string, owner = 'lan') => ({ id, path: `${owner}/k1/${id}.jpg`, width: 1200, height: 900 });
@@ -306,6 +308,52 @@ describe('GuestReviews', () => {
       // And from then on they are the signal.
       await again(page, []);
       expect(data.fetchGuestReviews).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // ── a video in the note (issue #1739; `checkin_video`) ──
+
+  describe('a TikTok link in a note', () => {
+    const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+    const open = vi.spyOn(Linking, 'openURL');
+    beforeEach(() => { open.mockReset().mockResolvedValue(undefined); });
+    afterEach(() => { appFlags.set('checkin_video', false); });
+
+    it('is the note as written while the flag is off', async () => {
+      data.reviews = { count: 1, visits: [review({ note: `${FULL}\nLove the moment` })] };
+      await show();
+      expect(screen.getByTestId('guest-review-note').textContent).toBe(`${FULL}\nLove the moment`);
+      expect(screen.queryByTestId('guest-review-video')).toBeNull();
+    });
+
+    it('leaves the words, and is a chip under them that opens the video', async () => {
+      appFlags.set('checkin_video', true);
+      data.reviews = { count: 1, visits: [review({ note: `${FULL}?_r=1&_t=ZS-9\nLove the moment` })] };
+      await show();
+      const card = screen.getByTestId('guest-review');
+      expect(within(card).getByTestId('guest-review-note').textContent).toBe('Love the moment');
+      const chip = within(card).getByTestId('guest-review-video');
+      expect(chip.textContent).toBe('TikTok · @damdalat_');
+      // Under the words, over the photographs.
+      const order = [...card.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
+        .filter((id) => id === 'guest-review-note' || id === 'guest-review-video' || id === 'guest-review-photos');
+      expect(order).toEqual(['guest-review-note', 'guest-review-video', 'guest-review-photos']);
+      await act(async () => { fireEvent.click(chip); });
+      expect(open).toHaveBeenCalledWith(FULL);
+    });
+
+    it('is the chip alone for a note that was only the link, and words alone for a link TikTok has not followed', async () => {
+      appFlags.set('checkin_video', true);
+      data.reviews = { count: 2, visits: [
+        review({ id: 'k1', note: FULL, photos: [] }),
+        review({ id: 'k2', note: 'https://vt.tiktok.com/ZSsCtFJTa/', photos: [] }),
+      ] };
+      await show();
+      const [only, short] = screen.getAllByTestId('guest-review');
+      expect(within(only).queryByTestId('guest-review-note')).toBeNull();
+      expect(within(only).getByTestId('guest-review-video')).toBeTruthy();
+      expect(within(short).getByTestId('guest-review-note').textContent).toBe('https://vt.tiktok.com/ZSsCtFJTa/');
+      expect(within(short).queryByTestId('guest-review-video')).toBeNull();
     });
   });
 });

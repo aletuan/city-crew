@@ -96,6 +96,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, StyleSheet, Text } from 'react-native';
 import ActivityCard, { type ActivityMark } from '../../components/ActivityCard';
 import MoreText from '../../components/MoreText';
+import { NoteVideoChip } from '../../components/NoteVideo';
 import CheckinSheet from '../../components/CheckinSheet';
 import PersonSheet from '../../components/PersonSheet';
 import PhotoViewer from '../../components/PhotoViewer';
@@ -115,6 +116,7 @@ import { CACHE_CATALOG, cacheKey } from '../../lib/data/cache';
 import { atHandle } from '../../lib/handle';
 import { useI18n } from '../../lib/i18n';
 import { localized } from '../../lib/localized';
+import { noteParts } from '../../lib/noteVideo';
 import { SEEN_GLYPH } from '../../lib/shares';
 import { useFlag, useFlagsReady } from '../../lib/useFlag';
 import { colors } from '../../theme';
@@ -246,7 +248,7 @@ export function useVisitCards({ me, person, onPlace }: {
     // What leads the card: a note, yours or a friend's; on your newest
     // visit without one, the ask for one.
     const said = v.note
-      ? <MoreText text={v.note} style={s.said} testID="person-visit-note" />
+      ? <Said note={v.note} />
       : own && v.id === askOn ? <VisitNote note={null} onEdit={() => setNoteFor(v)} /> : null;
     const taken = own && v.note_hidden ? (
       <Text style={s.taken} testID="person-visit-note-hidden">
@@ -361,6 +363,19 @@ type T = (en: string, vi: string, ja: string, zh: string, hant?: string) => stri
  *  friend the page, the friend sees nothing, and the app reads as broken
  *  (the same reasoning as the place card's pill, `PlaceCard`). Under the
  *  note, not instead of it: a note is still theirs to read. */
+/** A note on a card: the words, and under them the video that was among
+ *  them (`lib/noteVideo.ts`). A note that was only a link is the chip
+ *  alone. */
+function Said({ note }: { note: string }) {
+  const parts = noteParts(note, useFlag('checkin_video'));
+  return (
+    <>
+      {parts.words ? <MoreText text={parts.words} style={s.said} testID="person-visit-note" /> : null}
+      {parts.video ? <NoteVideoChip video={parts.video} testID="person-visit-video" /> : null}
+    </>
+  );
+}
+
 function Waiting() {
   const { t } = useI18n();
   return (
