@@ -20,9 +20,22 @@
 // ── what must not be possible ──
 //
 //   - **Spending the service for a video nobody linked.** The caller
-//     must be signed in and must have a check-in of their own whose note
-//     holds this video's address. Asked in the database, not taken from
-//     the request.
+//     must be signed in, and some check-in's note must hold this
+//     video's address. Asked in the database, not taken from the
+//     request. Until 3 Dec 2026 it had to be a check-in of the caller's
+//     own, and a cover was asked for only as its note was saved: a
+//     check-in a day older than covers then stayed a chip to everyone,
+//     and so would any whose one try had failed (the bot wall, below).
+//     Now the reader who finds no cover asks (`askForCover`, in the
+//     app). What that opens is bounded by the lines that follow, and
+//     the answer tells a caller nothing they could not read on a card.
+//   - **Spending it over and over on a video it has no picture of.**
+//     A try that came back without a picture is written down
+//     (`video_preview_misses`), and for `MISS_REST_MS` afterwards only
+//     someone whose own check-in links the video can have it tried
+//     again — the author saving their note, as before. Every reader of
+//     a place's page would otherwise be three asks each, each time the
+//     app opens.
 //   - **Spending it twice.** A video that has a row is answered at once
 //     and Microlink is not asked.
 //   - **Spending it without end.** A day's new previews stop at
@@ -48,7 +61,8 @@
 //
 // Answers: 200 `{ ok: true, fresh }` when the row is there (new or not);
 // 4xx for a caller who may not ask or a link that is not a video; 422
-// when the service had no picture; 429 at the day's ceiling; 502 when
+// when the service had no picture; 429 at the day's ceiling, and for a
+// reader's ask about a video that was tried lately; 502 when
 // the service, the CDN or our own storage failed. The app reads none of
 // them: it asks the table.
 
@@ -72,6 +86,12 @@ const ASKS = 3;
 // Seven seconds measured for the service; three times that before giving up.
 const SERVICE_WAIT_MS = 20000;
 const IMAGE_WAIT_MS = 8000;
+// How long a video that gave no picture is left alone when it is a
+// reader who asks. A day: the free plan's allowance is counted by the
+// day (25 with a key), a failed video costs up to `ASKS` of it, and the
+// one failure seen so far (3 Dec 2026, the bot wall) was gone a minute
+// later — which the author's own save still retries at once.
+const MISS_REST_MS = 86400000;
 
 /** The service's title is "<the video's> (@creator) on TikTok", or the
  *  page's with "| TikTok" after it. The video's own words, or null. */
@@ -126,12 +146,28 @@ Deno.serve(async (req) => {
   const { data: have } = await admin.from("video_previews").select("video_id").eq("provider", "tiktok").eq("video_id", id).maybeSingle();
   if (have) return json({ ok: true, fresh: false });
 
-  // The caller linked it: a check-in of their own with this address in
-  // its note. A handle may hold `_`, which a pattern reads as "any one
-  // character"; escaped, so `a_b` does not also match `axb`.
-  const { data: linked } = await admin.from("checkins").select("id").eq("user_id", uid)
-    .ilike("note", `%/@${creator.replace(/[%_\\]/g, "\\$&")}/video/${id}%`).limit(1);
-  if (!linked?.length) return json({ error: "no check-in of yours links this video" }, 403);
+  // Somebody linked it: a check-in with this address in its note — the
+  // caller's own, or failing that anybody's. A handle may hold `_`,
+  // which a pattern reads as "any one character"; escaped, so `a_b`
+  // does not also match `axb`.
+  const noted = `%/@${creator.replace(/[%_\\]/g, "\\$&")}/video/${id}%`;
+  const { data: own } = await admin.from("checkins").select("id").eq("user_id", uid).ilike("note", noted).limit(1);
+  if (!own?.length) {
+    const { data: any } = await admin.from("checkins").select("id").ilike("note", noted).limit(1);
+    if (!any?.length) return json({ error: "no check-in links this video" }, 403);
+    // A reader's ask, then: not for a video that gave no picture lately.
+    const { data: miss } = await admin.from("video_preview_misses").select("last_at")
+      .eq("provider", "tiktok").eq("video_id", id).gte("last_at", new Date(Date.now() - MISS_REST_MS).toISOString()).maybeSingle();
+    if (miss) return json({ error: "tried lately, and there was no picture" }, 429);
+  }
+
+  /** The answer for a try that spent the service and got no picture:
+   *  written down first, so readers leave the video alone for a while.
+   *  A note that could not be written changes nothing in the answer. */
+  const missed = async (error: string, status: number) => {
+    await admin.from("video_preview_misses").upsert({ provider: "tiktok", video_id: id, last_at: new Date().toISOString() });
+    return json({ error }, status);
+  };
 
   const dayAgo = new Date(Date.now() - 86400000).toISOString();
   const { count } = await admin.from("video_previews").select("video_id", { count: "exact", head: true }).gte("created_at", dayAgo);
@@ -158,26 +194,26 @@ Deno.serve(async (req) => {
       const said = await res.json() as { status?: unknown; data?: typeof found };
       found = res.ok && said.status === "success" ? said.data ?? null : null;
     } catch (_) {
-      return json({ error: "the preview service did not answer" }, 502);
+      return missed("the preview service did not answer", 502);
     }
-    if (!found) return json({ error: "the preview service refused" }, 502);
+    if (!found) return missed("the preview service refused", 502);
     let at: URL | null = null;
     try { at = typeof found.image?.url === "string" ? new URL(found.image.url) : null; } catch (_) { at = null; }
     from = at && at.protocol === "https:" && CDN.some((suffix) => at!.hostname.endsWith(suffix)) ? at : null;
   }
-  if (!found || !from) return json({ error: "no picture for this video" }, 422);
+  if (!found || !from) return missed("no picture for this video", 422);
 
   let bytes: Uint8Array | null = null;
   let kind = "";
   try {
     const res = await fetch(from, { redirect: "error", signal: AbortSignal.timeout(IMAGE_WAIT_MS) });
     kind = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    if (!res.ok || !KINDS[kind]) { await res.body?.cancel(); return json({ error: "not a picture" }, 422); }
+    if (!res.ok || !KINDS[kind]) { await res.body?.cancel(); return missed("not a picture", 422); }
     bytes = await upTo(res, MOST_BYTES);
   } catch (_) {
-    return json({ error: "the picture did not arrive" }, 502);
+    return missed("the picture did not arrive", 502);
   }
-  if (!bytes?.byteLength) return json({ error: "not a picture" }, 422);
+  if (!bytes?.byteLength) return missed("not a picture", 422);
 
   const path = `tiktok/${id}.${KINDS[kind]}`;
   const { error: stored } = await admin.storage.from("video-thumbs").upload(path, bytes, {

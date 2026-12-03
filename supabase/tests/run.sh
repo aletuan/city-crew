@@ -958,3 +958,11 @@ for f in "$ROOT"/supabase/migrations/*_video_previews.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/video_previews_test.sql"
+
+# The videos the preview service had no picture for (3 Dec 2026): the
+# function's memory, closed to every client.
+echo "→ video preview misses"
+for f in "$ROOT"/supabase/migrations/*_video_preview_misses.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/video_preview_misses_test.sql"

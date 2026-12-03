@@ -56,7 +56,8 @@ import VideoSheet from './VideoSheet';
 // How long after a card first finds no cover it asks once more. The
 // cover is made after the note is saved and takes the server some seven
 // seconds (measured, 3 Dec 2026); the author is looking at their own
-// card for exactly those seconds. Once, not a poll: a video the service
+// card for exactly those seconds — as is a reader whose card just asked
+// for a cover nobody had made (`askForCover`). Once, not a poll: a video the service
 // has no picture for stays a chip, and a card is not a clock.
 export const COVER_RETRY_MS = 10000;
 

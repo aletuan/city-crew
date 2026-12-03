@@ -129,7 +129,8 @@ export function settleNote(note: string | null): Promise<string | null> {
  * Asks for the cover of the video in a note that has just been saved,
  * if it has one (`video-preview`; `docs/checkin-video.md`). After the
  * save and never before it: the function makes a preview only for a
- * video a check-in of the caller's already links. Not awaited by the
+ * video some check-in already links, and an author's own ask is the one
+ * that is tried again at once after a failure. Not awaited by the
  * sheet — the picture is some seconds away, and the card draws its chip
  * until it is there.
  */
