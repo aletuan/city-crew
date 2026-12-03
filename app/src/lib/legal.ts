@@ -172,7 +172,7 @@ export const PRIVACY: Doc = {
   id: 'privacy',
   file: 'privacy.html',
   title: { en: 'Privacy Policy', vi: 'Chính sách quyền riêng tư' },
-  effective: { en: 'Effective 1 December 2026', vi: 'Hiệu lực từ 1/12/2026' },
+  effective: { en: 'Effective 3 December 2026', vi: 'Hiệu lực từ 3/12/2026' },
   blocks: [
     { k: 'p',
       en: 'City Crew is a curated city guide. You can browse everything in it without an account. This policy describes what the app collects when you do sign in, what it deliberately does not collect, and how to erase everything.',
@@ -272,6 +272,14 @@ export const PRIVACY: Doc = {
         '[Open-Meteo](https://open-meteo.com/) — thời tiết trên màn Địa điểm. App hỏi về trung tâm thành phố bạn đang xem, không bao giờ hỏi về vị trí của bạn.',
         '[Expo](https://expo.dev) — phân phối các bản cập nhật cho chính app.',
       ] },
+    // A video in a check-in's note (`docs/checkin-video.md`). Two flows, and
+    // the order they are told in is the order they happen: the link at
+    // save, through our server; the player at a press, from the phone.
+    // "Loads nothing from TikTok" is `lib/noteVideo.ts`'s design, and a
+    // test of the chip holds it.
+    { k: 'p',
+      en: '**Videos on a check-in.** A check-in’s note can carry a TikTok link. When you save a note with one, the link goes through our server to TikTok, once, to learn which video it leads to; what is kept in your note is that video’s address, with nothing of who shared the link. Reading a check-in loads nothing from TikTok. Only when you press the video does your phone reach TikTok — its player, shown inside the app, or the TikTok app — and from then on TikTok sees what any website you open sees, under [TikTok’s privacy policy](https://www.tiktok.com/legal/privacy-policy).',
+      vi: '**Video trong check-in.** Ghi chú của một check-in có thể kèm link TikTok. Khi bạn lưu ghi chú có link, link đó đi qua máy chủ của chúng tôi tới TikTok, một lần, để biết nó dẫn tới video nào; thứ được giữ trong ghi chú là địa chỉ của video, không kèm gì về người đã chia sẻ link. Đọc một check-in không tải gì từ TikTok. Chỉ khi bạn bấm vào video, điện thoại mới kết nối tới TikTok — trình phát của TikTok, hiện ngay trong app, hoặc app TikTok — và từ lúc đó TikTok thấy những gì mọi trang web bạn mở đều thấy, theo [chính sách quyền riêng tư của TikTok](https://www.tiktok.com/legal/privacy-policy).' },
     { k: 'h2',
       en: 'Public content and moderation',
       vi: 'Nội dung công khai và kiểm duyệt' },

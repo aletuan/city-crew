@@ -164,3 +164,23 @@ Google Places và Geocoding qua Edge Function `fetch-place` cho tìm điểm b�
 xem mục 3 ở trên. MAPS và LOCATION trong `review-notes.md` đã viết lại ngày
 26/09; nếu khối Notes cũ đã được dán cho 1.0.4 thì Apple đã nhận câu sai, và
 lần nộp tới dán bản đã sửa.
+
+## Trình phát TikTok trong app (từ 12/2026)
+
+Một check-in có thể kèm link TikTok trong ghi chú (`docs/checkin-video.md`).
+Hai đường dữ liệu, cả hai đã khai trong privacy policy (mục "Những dịch vụ
+khác app kết nối tới"):
+
+1. **Lúc lưu ghi chú**: link đi qua `resolve-video` tới TikTok để biết nó dẫn
+   tới video nào. Không kèm tài khoản, tên hay vị trí của người viết.
+2. **Lúc người đọc bấm vào video**: trình phát của TikTok
+   (`tiktok.com/player/v1/{id}`) được tải trong một WebView. Đây là **trang
+   web của bên thứ ba hiện trong app**, không phải SDK: không có mã TikTok
+   nào được biên dịch vào binary, nên theo hướng dẫn của Apple nó không thêm
+   mục nào vào bảng App Privacy của mình — như một link mở trong trình duyệt.
+
+Điều kiện phải giữ: **không gì được tải từ TikTok trước khi người đọc bấm**
+(không thumbnail hot-link, không player tải sẵn trong danh sách). Ngày nào
+một card tự gọi TikTok khi được cuộn tới, policy và mục này phải sửa trước
+khi nộp. Và nếu thay WebView bằng SDK của TikTok, bảng App Privacy phải khai
+theo tài liệu của SDK đó.

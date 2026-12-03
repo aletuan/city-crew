@@ -51,15 +51,63 @@
 //   - reading the page's `__UNIVERSAL_DATA_FOR_REHYDRATION__` script for
 //     a title and a picture: an internal format, not a link preview.
 
+// ── one service today, written for more ──
+//
+// Everything a card or the player needs to know about a service is in
+// `SERVICES`: its name as a chip prints it, the page a video has there,
+// and the address of the service's own player for it. `NoteVideo.provider`
+// is a key of that table, and nothing outside this file spells "tiktok".
+// A second service (YouTube was the one discussed, 3 Dec 2026: its oEmbed
+// documents a title and a thumbnail) is a row here, a pattern below, and
+// its hosts in `resolve-video` if its share links need following — not a
+// change to the chip, the mark or the sheet that plays it.
+//
+// The player's address is TikTok's embed player, documented at
+// developers.tiktok.com/docs/en/embed-player: `/player/v1/{post id}`,
+// 325×578 at the least. `autoplay` because the press that opened the
+// sheet was the reader's press on play; `rel=0` because what follows a
+// video there is other people's videos, and the reader asked for one.
+const SERVICES = {
+  tiktok: {
+    name: 'TikTok',
+    page: (creator: string, id: string) => `https://www.tiktok.com/@${creator}/video/${id}`,
+    player: (id: string) => `https://www.tiktok.com/player/v1/${id}?autoplay=1&rel=0`,
+    // Where the player's own frame may go without leaving the sheet.
+    inside: 'https://www.tiktok.com/player/',
+  },
+} as const;
+
+export type VideoService = keyof typeof SERVICES;
+
 export type NoteVideo = {
-  provider: 'tiktok';
+  provider: VideoService;
   /** The creator's handle, without the @. */
   creator: string;
-  /** TikTok's id for the post: digits, too long for a number. */
+  /** The service's id for the post: digits, too long for a number. */
   id: string;
-  /** The one address a press opens: built from the two above. */
+  /** The one address a press opens outside the app: built from the two above. */
   url: string;
 };
+
+/** The service's name, as a chip prints it. */
+export function serviceName(video: NoteVideo): string {
+  return SERVICES[video.provider].name;
+}
+
+/** The service's own player for this video: what the sheet loads. */
+export function playerUrl(video: NoteVideo): string {
+  return SERVICES[video.provider].player(video.id);
+}
+
+/**
+ * Whether the player's frame may load this address in the sheet. The
+ * player itself, yes; anything else — a creator's page, a sound, the
+ * store — is the service's own site, and a reader who wants it is handed
+ * to the service's app, not walked around it inside ours.
+ */
+export function staysInPlayer(video: NoteVideo, address: string): boolean {
+  return address.startsWith(SERVICES[video.provider].inside);
+}
 
 // A handle is letters, digits, dots and underscores, 2–24 by TikTok's own
 // rule; the bound here is looser so a rule they relax does not turn a
@@ -72,7 +120,7 @@ const SHORT = /https?:\/\/(?:(?:vt|vm)\.tiktok\.com\/[A-Za-z0-9]{4,24}|(?:www\.)
 
 /** The address a press opens, from the parts and nothing else. */
 export function videoUrl(creator: string, id: string): string {
-  return `https://www.tiktok.com/@${creator}/video/${id}`;
+  return SERVICES.tiktok.page(creator, id);
 }
 
 // The note without the link: its line closed up where the link stood
