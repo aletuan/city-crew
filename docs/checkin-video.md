@@ -79,6 +79,40 @@ the mark and the sheet ask that table and spell no service themselves. A
 second service is a row there, a pattern for its links, and its hosts in
 `resolve-video` if its share links need following.
 
+### A cover and a title (3 Dec 2026)
+
+TikTok serves neither (the table above), so the owner's first choice, a
+thumbnail, waited for a source. Microlink is one: its free API, asked about
+the issue's video from an Edge Function, answered in about 7 s with a title
+(42 characters), a description, and an image — 960×540 JPEG, 19.7 KB, on
+TikTok's CDN, its address signed to expire some 47 hours later. (A screenshot
+of the player page came back too, 780×1386, 339 KB; not used.) A second video
+gave the same from TikTok — nothing — so this is not one video's luck.
+
+What is built on it:
+
+- **`video-preview`** (Edge Function), asked by the app after a note with a
+  video is saved, and not waited for. It asks Microlink, fetches the picture
+  from TikTok's image hosts only, and copies it into the public bucket
+  `video-thumbs` (`tiktok/{id}.jpg`), with a row in `video_previews` (title,
+  path, size). Only for a video a check-in of the caller's links; once a
+  video; a hundred new ones a day at most.
+- **`video_previews`** is keyed by the video, not the check-in: one picture
+  however many notes link it, nothing in it about who visited where, and so
+  nothing to clean when a note is hidden or an account goes.
+- A card that finds no row draws the chip. So does every card today: drawing
+  the cover is the next pull request, after the owner has chosen its size.
+
+`MICROLINK_API_KEY` (a function secret) is optional: without it the free
+endpoint is asked — the rate-limit header read `5` from our address — and with
+it, the paid one. Rejected for the picture: reading TikTok's hydration script;
+a WebView snapshot on the author's phone (a native module more, and no
+certainty a video frame can be captured); the check-in's own photograph behind
+a play mark (not a frame of the video, captioned as if it were).
+
+Not looked at by the session that built it: the picture itself. Its tools
+do not fetch TikTok, and the measurement reported shapes only.
+
 ## Owed
 
 1. **The sheet seen on a phone**, on the first build with the WebView: that

@@ -948,3 +948,13 @@ for f in "$ROOT"/supabase/migrations/*_checkin_pending_place.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/checkin_pending_place_test.sql"
+
+# The cover of a video linked from a check-in's note (issue #1739, 3 Dec
+# 2026): a table everybody reads and only the service role writes, and
+# the public bucket its files are in. Stands alone but for the storage
+# stub the "rls, exercised" block made.
+echo "→ video previews"
+for f in "$ROOT"/supabase/migrations/*_video_previews.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/video_previews_test.sql"

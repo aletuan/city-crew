@@ -18,6 +18,9 @@
 export type Reply = {
   data?: unknown;
   error?: { message: string; code?: string } | null;
+  /** What a `select(cols, { count: 'exact' })` answers beside its rows —
+   *  or instead of them, with `head: true` (`video-preview`'s day count). */
+  count?: number | null;
   /**
    * Reject instead of resolving.
    *

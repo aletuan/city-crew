@@ -15,8 +15,9 @@ import { appFlags } from '../lib/flags';
 const data = vi.hoisted(() => ({
   saveCheckin: vi.fn(async (_id: string, _said: { note: string | null; audience?: string }) => {}),
   settleNote: vi.fn(async (note: string | null): Promise<string | null> => note),
+  previewNote: vi.fn(async (_note: string | null) => {}),
 }));
-vi.mock('../lib/data', () => ({ saveCheckin: data.saveCheckin, settleNote: data.settleNote }));
+vi.mock('../lib/data', () => ({ saveCheckin: data.saveCheckin, settleNote: data.settleNote, previewNote: data.previewNote }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
@@ -432,6 +433,7 @@ describe('CheckinSheet', () => {
       await press('checkin-sheet-save');
       expect(data.settleNote).not.toHaveBeenCalled();
       expect(data.saveCheckin).toHaveBeenCalledWith('k9', { note: `${SHORT} Love the moment` });
+      expect(data.previewNote).not.toHaveBeenCalled();
     });
 
     it('is settled first, and what is saved is the creator and the post — the button busy meanwhile', async () => {
@@ -450,6 +452,20 @@ describe('CheckinSheet', () => {
       expect(data.saveCheckin).toHaveBeenCalledTimes(1);
       expect(data.saveCheckin).toHaveBeenCalledWith('k9', { note: `${FULL} Love the moment` });
       expect(onClose).toHaveBeenCalledWith(true, false);
+      // Its cover is asked for, of the note as saved, after the save.
+      expect(data.previewNote).toHaveBeenCalledTimes(1);
+      expect(data.previewNote).toHaveBeenCalledWith(`${FULL} Love the moment`);
+      expect(data.previewNote.mock.invocationCallOrder[0]).toBeGreaterThan(data.saveCheckin.mock.invocationCallOrder[0]);
+    });
+
+    it('asks for no cover when the save failed', async () => {
+      appFlags.set('checkin_video', true);
+      data.saveCheckin.mockRejectedValueOnce(new Error('offline'));
+      show(FRESH);
+      type(`${FULL} hi`);
+      await press('checkin-sheet-save');
+      expect(data.saveCheckin).toHaveBeenCalledTimes(1);
+      expect(data.previewNote).not.toHaveBeenCalled();
     });
 
     it('asks nobody about a note that is only words', async () => {
@@ -459,6 +475,7 @@ describe('CheckinSheet', () => {
       await press('checkin-sheet-save');
       expect(data.settleNote).not.toHaveBeenCalled();
       expect(data.saveCheckin).toHaveBeenCalledWith('k9', { note: 'Love the moment' });
+      expect(data.previewNote).not.toHaveBeenCalled();
     });
 
     // A note this already rewrote, opened and closed: settled to itself,
@@ -470,6 +487,8 @@ describe('CheckinSheet', () => {
       expect(data.settleNote).toHaveBeenCalledWith(`${FULL} Love the moment`);
       expect(data.saveCheckin).not.toHaveBeenCalled();
       expect(onClose).toHaveBeenCalledWith(false);
+      // The way a note from before there were covers gets one.
+      expect(data.previewNote).toHaveBeenCalledWith(`${FULL} Love the moment`);
     });
   });
 });
