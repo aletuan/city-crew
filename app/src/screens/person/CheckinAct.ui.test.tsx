@@ -14,6 +14,8 @@ import type { PersonCheckin } from '../../lib/checkin';
 import type { FriendProfile } from '../../lib/data';
 
 const data = vi.hoisted(() => ({
+  // A video's cover, as `useVideoPreview` answers it: none, or this.
+  cover: null as null | { title: string | null; uri: string; width: number | null; height: number | null },
   fetchPersonCheckins: vi.fn(async (_id: string): Promise<unknown[]> => []),
   likeCheckin: vi.fn(async (_id: string, _on: boolean) => {}),
   saveCheckin: vi.fn(async (_id: string, _said: unknown) => {}),
@@ -33,6 +35,7 @@ vi.mock('../../lib/data', async (orig) => ({
   submitReport: data.submitReport,
   removeCheckin: data.removeCheckin,
   fetchCheckinPhotos: data.fetchCheckinPhotos,
+  useVideoPreview: () => ({ loaded: true, loading: false, error: null, data: data.cover, loadedAt: null, fromCache: false, reload: () => {} }),
 }));
 const auth = vi.hoisted(() => ({ me: 'me' as string | null }));
 vi.mock('../../lib/auth', () => ({ useSession: () => ({ session: auth.me ? { user: { id: auth.me } } : null }) }));
@@ -804,6 +807,59 @@ describe('what the desk took down, on your own page', () => {
       expect(within(both).getByTestId('person-visit-video').textContent).toBe('TikTok · @damdalat_');
       expect(within(only).queryByTestId('person-visit-note')).toBeNull();
       expect(within(only).getByTestId('person-visit-video')).toBeTruthy();
+    });
+
+    it('draws the video’s cover where there is one, with its title', async () => {
+      flags.checkin_video = true;
+      data.cover = { title: '1 ngày thật ĐẬM lạt', uri: 'https://storage.test/video-thumbs/tiktok/7710571301353606408.jpg', width: 960, height: 540 };
+      await show('me', LAN, [visit('k1', { note: `${FULL}\nLove the moment` })]);
+      const video = within(cards()[0]).getByTestId('person-visit-video');
+      expect(within(video).getByTestId('person-visit-video-title').textContent).toBe('1 ngày thật ĐẬM lạt');
+      expect(video.querySelector('img')?.getAttribute('src')).toBe(data.cover.uri);
+      data.cover = null;
+    });
+
+    // One thumbnail too many (owner, 3 Dec 2026): the video is the
+    // visit's picture, and the place's cover is for a visit with neither
+    // a video nor photographs.
+    describe('the place’s cover under it', () => {
+      const place = { name_en: 'Place k1', name_vi: 'Quán k1', cover: 'https://covers/k1.jpg', categories: ['cafes'] };
+      const noPicture = (card: HTMLElement) => {
+        expect(within(card).queryByTestId('activity-cover')).toBeNull();
+        expect(within(card).queryByTestId('activity-tint')).toBeNull();
+        expect(card.querySelector('img[src="https://covers/k1.jpg"]')).toBeNull();
+      };
+
+      it('is not drawn for a visit that links a video — with words or without, cover made or not', async () => {
+        flags.checkin_video = true;
+        await show('me', LAN, [visit('k1', { note: `${FULL}\nLove the moment`, place }), visit('k2', { note: FULL, place })]);
+        cards().forEach(noPicture);
+        // The place is still one press away, on its row.
+        expect(within(cards()[0]).getByTestId('activity-open')).toBeTruthy();
+      });
+
+      // A visit's own photographs are its own, video or not.
+      it('leaves a visit’s own photographs where they are, beside its video', async () => {
+        flags.checkin_video = true;
+        flags.checkin_photos = true;
+        await show('me', LAN, [visit('k1', { note: FULL, place, photos: [{ id: 'p1', path: 'lan/k1/p1.jpg', width: 1200, height: 900 }] })]);
+        await act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
+        const [card] = cards();
+        expect(within(card).getByTestId('activity-photo')).toBeTruthy();
+        expect(within(card).getByTestId('person-visit-video')).toBeTruthy();
+        expect(card.querySelector('img[src="https://covers/k1.jpg"]')).toBeNull();
+        flags.checkin_photos = false;
+      });
+
+      it('is drawn as before for a visit with no video, and for every visit while the flag is off', async () => {
+        flags.checkin_video = true;
+        await show('me', LAN, [visit('k1', { note: 'Love the moment', place }), visit('k2', { note: 'https://vt.tiktok.com/ZSsCtFJTa/', place })]);
+        for (const card of cards()) expect(within(card).getByTestId('activity-cover').querySelector('img')?.getAttribute('src')).toBe('https://covers/k1.jpg');
+        cleanup();
+        flags.checkin_video = false;
+        await show('me', LAN, [visit('k1', { note: FULL, place })]);
+        expect(within(cards()[0]).getByTestId('activity-cover')).toBeTruthy();
+      });
     });
   });
 });

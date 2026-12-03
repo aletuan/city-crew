@@ -175,6 +175,22 @@ describe('a card in the place-first order', () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
+  // A visit whose words carry its picture already — a video's cover.
+  it('wears no picture under the row when it is bare — neither the cover nor the tint — and still opens the place', () => {
+    const onOpen = vi.fn();
+    render(<ActivityCard {...base} onOpen={onOpen} uri="https://img/c.jpg" placeRow bare />);
+    expect(screen.queryByTestId('activity-cover')).toBeNull();
+    expect(screen.queryByTestId('activity-tint')).toBeNull();
+    expect(document.querySelector('img[src="https://img/c.jpg"]')).toBeNull();
+    fireEvent.click(screen.getByTestId('activity-open'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('wears its own photos all the same, bare or not', () => {
+    render(<ActivityCard {...base} placeRow bare photo={{ pages: [{ uri: 'https://p/1.jpg', cacheKey: '1' }], onPress: vi.fn() }} />);
+    expect(screen.getByTestId('activity-photo')).toBeTruthy();
+  });
+
   it('wears a visit\'s own photos under the row, as their own press', () => {
     const onPress = vi.fn();
     render(<ActivityCard {...base} placeRow photo={{ pages: [{ uri: 'https://p/1.jpg', cacheKey: '1' }], onPress }} />);

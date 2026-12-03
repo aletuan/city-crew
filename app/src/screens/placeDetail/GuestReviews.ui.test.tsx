@@ -11,6 +11,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../
 
 const data = vi.hoisted(() => ({
   reviews: null as unknown,
+  // A video's cover, as `useVideoPreview` answers it: none, or this.
+  cover: null as null | { title: string | null; uri: string; width: number | null; height: number | null },
   fetchGuestReviews: vi.fn(),
   likeCheckin: vi.fn(async (_id: string, _on: boolean) => {}),
   signCheckinPhotos: vi.fn(async (paths: readonly string[]): Promise<Record<string, string>> =>
@@ -21,6 +23,7 @@ vi.mock('../../lib/data', async (orig) => ({
   fetchGuestReviews: async (slug: string) => { data.fetchGuestReviews(slug); return data.reviews; },
   likeCheckin: data.likeCheckin,
   signCheckinPhotos: data.signCheckinPhotos,
+  useVideoPreview: () => ({ loaded: true, loading: false, error: null, data: data.cover, loadedAt: null, fromCache: false, reload: () => {} }),
 }));
 // The reader's own visits, as the provider holds them.
 const mine = vi.hoisted(() => ({ loaded: true, data: [] as unknown[] }));
@@ -343,6 +346,19 @@ describe('GuestReviews', () => {
       expect(order).toEqual(['guest-review-note', 'guest-review-video', 'guest-review-photos']);
       await act(async () => { fireEvent.click(chip); await Promise.resolve(); });
       expect(open).toHaveBeenCalledWith(FULL);
+    });
+
+    it('is the video’s cover where there is one, under the words, and plays the same', async () => {
+      appFlags.set('checkin_video', true);
+      data.cover = { title: '1 ngày thật ĐẬM lạt', uri: 'https://storage.test/video-thumbs/tiktok/7710571301353606408.jpg', width: 960, height: 540 };
+      data.reviews = { count: 1, visits: [review({ note: `${FULL}\nLove the moment` })] };
+      await show();
+      const video = screen.getByTestId('guest-review-video');
+      expect(within(video).getByTestId('guest-review-video-title').textContent).toBe('1 ngày thật ĐẬM lạt');
+      expect(video.querySelector('img')?.getAttribute('src')).toBe(data.cover.uri);
+      await act(async () => { fireEvent.click(video); await Promise.resolve(); });
+      expect(open).toHaveBeenCalledWith(FULL);
+      data.cover = null;
     });
 
     it('is the chip alone for a note that was only the link, and words alone for a link TikTok has not followed', async () => {
