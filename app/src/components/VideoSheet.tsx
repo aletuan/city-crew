@@ -36,15 +36,29 @@
 //
 // When the player cannot play (a deleted video, no network), a line says
 // so over the black, and the button is the way on. TikTok's player
-// reports it in a message (`onPlayerError`); a page that never loaded is
-// the WebView's own `onError`.
+// reports it in a message (`onPlayerError`, passed on by `BRIDGE`); a
+// page that never loaded is the WebView's own `onError`. Autoplay the
+// browser refused is not that: the player is left showing its play
+// button.
+//
+// Sound. The player's `muted` defaults to 0 and is not set here, and on
+// the owner's phone (1.0.21 build 52, 3 Dec 2026) the video played from
+// the first frame — silent. A video that starts by itself starts muted:
+// the web's rule for autoplay, which the player follows even where the
+// WebView would allow sound (`mediaPlaybackRequiresUserAction` is off).
+// But the reader did press play — on the chip. So once the player says
+// it has begun, it is asked, once, to unmute (`UNMUTE`). Once: a reader
+// who then mutes it on the player's own button is not argued with.
+// Rejected: dropping `autoplay`, which gives sound for the price of a
+// second press on a second play button, a moment after the first.
+// NOT YET HEARD on a phone as this is written.
 //
 // NOT SEEN ON A PHONE as written (3 Dec 2026): this arrives with the
 // binary that first carries the WebView. The layout is the drawing the
 // owner approved on 2 Dec; the player's behaviour inside a WebView in
 // Vietnam is the first thing to check on that build.
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Linking, Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
@@ -55,11 +69,57 @@ import { PHOTO_GLYPH, PHOTO_SLOP, photoDisc, PressableScale } from './ui';
 import { Glyph } from './ui/glyph';
 import { SECONDARY_CONTROL_H } from './ui/layout';
 
-/** Whether a message from the frame is the player saying it cannot play. */
+// The player speaks to the page that embeds it: `parent.postMessage`, a
+// documented set of events. Here it is not embedded — it is the page —
+// so `parent` is its own window and nobody is listening: the WebView's
+// `onMessage` hears only `ReactNativeWebView.postMessage`. This is
+// injected before the page's own script and passes each of those events
+// on. As written on 3 Dec the sheet had the listener and not this, and
+// would never have heard the player say anything.
+const BRIDGE = `
+window.addEventListener('message', function (e) {
+  try {
+    var d = e.data;
+    if (d && window.ReactNativeWebView) window.ReactNativeWebView.postMessage(typeof d === 'string' ? d : JSON.stringify(d));
+  } catch (_) {}
+});
+true;`;
+
+// TikTok's code for "the browser would not let me start on my own".
+// The video is there and a press on its play button plays it: not a
+// failure, and the line that covers the player must not be shown for it.
+const AUTOPLAY_BLOCKED = 3002;
+
+// The player's own "turn the sound on", as its page documents it for a
+// host: a message with the player's mark and `type: 'unMute'`. Posted to
+// the window the player is listening on — its own, here.
+const UNMUTE = `window.postMessage({ 'x-tiktok-player': true, type: 'unMute' }, '*'); true;`;
+
+/**
+ * Whether a message from the page says the video has begun: the player
+ * is ready, or its state went to playing (1). Either is the moment to
+ * ask for the sound.
+ */
+function began(data: string): boolean {
+  try {
+    const said = JSON.parse(data) as { type?: unknown; value?: unknown } | null;
+    return said?.type === 'onPlayerReady' || (said?.type === 'onStateChange' && said.value === 1);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a message from the page is the player saying it cannot play
+ * this video: `onPlayerError`, with any code but the one above (1001 a
+ * video that is gone, 2001 their servers, 3001 playback). The older
+ * `onError` it also sends is the same event twice and carries no code,
+ * so it is not read.
+ */
 function failed(data: string): boolean {
   try {
-    const said = JSON.parse(data) as { type?: unknown } | null;
-    return said?.type === 'onPlayerError' || said?.type === 'onError';
+    const said = JSON.parse(data) as { type?: unknown; value?: { errorCode?: unknown } | null } | null;
+    return said?.type === 'onPlayerError' && said.value?.errorCode !== AUTOPLAY_BLOCKED;
   } catch {
     return false;
   }
@@ -75,9 +135,19 @@ export default function VideoSheet({ video, WebView, onClose }: {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [broken, setBroken] = useState(false);
+  const web = useRef<InstanceType<WebViewComponent>>(null);
+  // Whether the sound has been asked for on this opening of the sheet.
+  const asked = useRef(false);
+  const hear = (data: string) => {
+    if (failed(data)) setBroken(true);
+    if (!asked.current && began(data)) {
+      asked.current = true;
+      web.current?.injectJavaScript(UNMUTE);
+    }
+  };
   if (!video || !WebView) return null;
   const service = serviceName(video);
-  const close = () => { setBroken(false); onClose(); };
+  const close = () => { setBroken(false); asked.current = false; onClose(); };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]} testID="video-sheet">
@@ -98,15 +168,17 @@ export default function VideoSheet({ video, WebView, onClose }: {
         </View>
         <View style={s.stage}>
           <WebView
+            ref={web}
             source={{ uri: playerUrl(video) }}
             style={s.player}
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
             allowsFullscreenVideo
             incognito
+            injectedJavaScriptBeforeContentLoaded={BRIDGE}
             bounces={false}
             onShouldStartLoadWithRequest={(req) => req.isTopFrame === false || staysInPlayer(video, req.url)}
-            onMessage={(e) => { if (failed(e.nativeEvent.data)) setBroken(true); }}
+            onMessage={(e) => hear(e.nativeEvent.data)}
             onError={() => setBroken(true)}
             onHttpError={() => setBroken(true)}
             testID="video-sheet-player"

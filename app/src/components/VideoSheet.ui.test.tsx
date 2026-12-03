@@ -27,13 +27,19 @@ type Props = Record<string, unknown> & {
   onError: () => void; onHttpError: () => void;
 };
 let given: Props;
-const Web = ((props: Props) => { given = props; return <div data-testid="video-sheet-player" />; }) as unknown as WebViewComponent;
+const inject = vi.fn();
+const Web = (({ ref, ...props }: Props & { ref?: React.Ref<{ injectJavaScript: (js: string) => void }> }) => {
+  given = props as Props;
+  React.useImperativeHandle(ref, () => ({ injectJavaScript: inject }));
+  return <div data-testid="video-sheet-player" />;
+}) as unknown as WebViewComponent;
+const says = (m: unknown) => given.onMessage({ nativeEvent: { data: typeof m === 'string' ? m : JSON.stringify(m) } });
 const onClose = vi.fn();
 const open = vi.spyOn(Linking, 'openURL');
 const show = (v: typeof video | null = video, W: WebViewComponent | null = Web) =>
   render(<VideoSheet video={v} WebView={W} onClose={onClose} />);
 
-beforeEach(() => { i18n.lang = 'en'; onClose.mockClear(); open.mockReset().mockResolvedValue(undefined); });
+beforeEach(() => { i18n.lang = 'en'; onClose.mockClear(); inject.mockClear(); open.mockReset().mockResolvedValue(undefined); });
 afterEach(cleanup);
 
 describe('VideoSheet', () => {
@@ -85,8 +91,9 @@ describe('VideoSheet', () => {
   });
 
   it.each([
-    ['the player reports it cannot play', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ 'x-tiktok-player': true, type: 'onPlayerError', value: 1001 }) } })],
-    ['the player reports it the older way', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onError' }) } })],
+    ['the video is gone', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 1001, errorType: 'INVALID_VIDEO' } }) } })],
+    ['playback failed', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onPlayerError', value: { errorCode: 3001, errorType: 'PLAYBACK_ERROR' } }) } })],
+    ['the player reports an error with no code', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onPlayerError' }) } })],
     ['the page never loaded', () => given.onError()],
     ['TikTok answered with an error', () => given.onHttpError()],
   ])('says the video cannot be played here when %s, and keeps the way out', async (_what, fail) => {
@@ -95,6 +102,101 @@ describe('VideoSheet', () => {
     await act(async () => { fail(); });
     expect(screen.getByTestId('video-sheet-broken').textContent).toBe('This video can’t be played here.');
     expect(screen.getByTestId('video-sheet-out')).toBeTruthy();
+  });
+
+  // The browser would not start it unasked: the video is there, and the
+  // player is showing its play button. Covering it would hide the fix.
+  it('leaves the player showing when autoplay was refused', async () => {
+    show();
+    await act(async () => {
+      given.onMessage({ nativeEvent: { data: JSON.stringify({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 3002, errorType: 'AUTOPLAY_ERROR' } }) } });
+      // The older event the player sends beside it carries no code.
+      given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onError' }) } });
+    });
+    expect(screen.queryByTestId('video-sheet-broken')).toBeNull();
+  });
+
+  // ── sound ──
+  //
+  // A video that starts by itself starts muted (heard — not heard — on
+  // the owner's phone, 3 Dec 2026). The press on the chip was the
+  // reader's press on play, so the player is asked for its sound.
+  describe('the sound', () => {
+    const UNMUTE = expect.stringContaining("type: 'unMute'");
+
+    it('is asked for when the player says it is ready', async () => {
+      show();
+      expect(inject).not.toHaveBeenCalled();
+      await act(async () => { says({ 'x-tiktok-player': true, type: 'onPlayerReady' }); });
+      expect(inject).toHaveBeenCalledTimes(1);
+      expect(inject).toHaveBeenCalledWith(UNMUTE);
+      // In the player's own words, to the window it listens on.
+      expect(inject.mock.calls[0][0]).toContain("'x-tiktok-player': true");
+      expect(inject.mock.calls[0][0]).toContain('window.postMessage(');
+    });
+
+    it('is asked for when the video starts playing, if that is the first thing heard', async () => {
+      show();
+      await act(async () => { says({ type: 'onStateChange', value: 3 }); says({ type: 'onStateChange', value: 2 }); });
+      expect(inject).not.toHaveBeenCalled();
+      await act(async () => { says({ type: 'onStateChange', value: 1 }); });
+      expect(inject).toHaveBeenCalledTimes(1);
+    });
+
+    // A reader who mutes it on the player's own button is not argued with.
+    it('is asked for once', async () => {
+      show();
+      await act(async () => {
+        says({ type: 'onPlayerReady' });
+        says({ type: 'onStateChange', value: 1 });
+        says({ type: 'onMute', value: true });
+        says({ type: 'onStateChange', value: 2 });
+        says({ type: 'onStateChange', value: 1 });
+      });
+      expect(inject).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not asked for by anything else the page says', async () => {
+      show();
+      await act(async () => { says({ type: 'onCurrentTime', value: { currentTime: 1, duration: 9 } }); says({ type: 'onMute', value: true }); says('not json'); says('null'); });
+      expect(inject).not.toHaveBeenCalled();
+    });
+
+    it('is asked for again the next time the sheet is opened', async () => {
+      const page = show();
+      await act(async () => { says({ type: 'onPlayerReady' }); });
+      await act(async () => { fireEvent.click(screen.getByTestId('video-sheet-close')); });
+      page.rerender(<VideoSheet video={video} WebView={Web} onClose={onClose} />);
+      await act(async () => { says({ type: 'onPlayerReady' }); });
+      expect(inject).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // The player posts to its parent, and here it has none: without this
+  // the WebView hears nothing it says. Run as the page would run it.
+  it('passes what the player says to its parent on to the app', () => {
+    show();
+    const script = given.injectedJavaScriptBeforeContentLoaded as string;
+    const heard: string[] = [];
+    const listeners: ((e: { data: unknown }) => void)[] = [];
+    const page = {
+      addEventListener: (type: string, fn: (e: { data: unknown }) => void) => { if (type === 'message') listeners.push(fn); },
+      ReactNativeWebView: { postMessage: (m: string) => { heard.push(m); } } as { postMessage: (m: string) => void } | undefined,
+    };
+    new Function('window', script)(page);
+    expect(listeners).toHaveLength(1);
+    const say = (data: unknown) => listeners[0]({ data });
+    say({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 1001 } });
+    say('{"type":"onPlayerReady"}');
+    say(null);
+    expect(heard).toEqual(['{"x-tiktok-player":true,"type":"onPlayerError","value":{"errorCode":1001}}', '{"type":"onPlayerReady"}']);
+    // A page the app is no longer listening to, and a message that will
+    // not serialise: neither throws into TikTok's own script.
+    const loop: Record<string, unknown> = {}; loop.self = loop;
+    expect(() => say(loop)).not.toThrow();
+    page.ReactNativeWebView = undefined;
+    expect(() => say({ type: 'onPlayerReady' })).not.toThrow();
+    expect(heard).toHaveLength(2);
   });
 
   it('is not told so by the player’s other messages, or by a message that is not one', async () => {
