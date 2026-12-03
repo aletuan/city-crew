@@ -49,29 +49,57 @@ text (`app/src/lib/noteVideo.ts`) and asks nobody. No migration.
 A link that could not be followed — offline, a deleted video, a slideshow —
 stays in the note as words, as every link was before.
 
-## What is built, behind `checkin_video` (off)
+## What is built, behind `checkin_video`
 
 - The chip under the words on a place's page ("Khách nói gì") and on a
-  person's page; a press opens the video in TikTok, or the browser.
+  person's page.
 - A one-line mark, not a press, on Explore's shelf and in the list of your
   own visits, sharing the note's two lines with the words.
 - The rewrite on save, in the check-in's sheet.
+- **Playing in the app** (3 Dec 2026): a press on the chip opens
+  `VideoSheet` — the whole screen, TikTok's embed player
+  (`tiktok.com/player/v1/{id}`) in a WebView, the creator across the top and
+  "Open in TikTok" under it. Nothing is loaded from TikTok before that press.
+  The top frame is held to the player's address; the WebView keeps no cookies.
 
-## Owed before the flag is on for everyone
+### The binary
 
-1. A sentence in the policy (`app/src/lib/legal.ts`, and
-   `docs/store/app-privacy-labels.md`): a link pasted into a note goes
-   through our server to TikTok to be followed. The policy lists every third
-   party by name.
-2. The chip seen on a phone.
-3. The one check-in live with a short link in its note (the issue's
-   example) rewritten, or left as words.
+`react-native-webview` is a native module, so the sheet exists only on a
+binary built after 3 Dec 2026. The JavaScript reaches older binaries by EAS
+Update all the same: there `lib/webview.ts` answers null and the chip opens
+the video outside the app, as it did before. `expo-video` was added to the
+same binary and is used by nothing yet — it is there so that a video of the
+app's own (below) can ship its player by update, not by another build.
+
+### Any service, not TikTok
+
+`lib/noteVideo.ts` › `SERVICES` holds what a service is: its name, a video's
+page, its player's address, and where the player's frame may go. The chip,
+the mark and the sheet ask that table and spell no service themselves. A
+second service is a row there, a pattern for its links, and its hosts in
+`resolve-video` if its share links need following.
+
+## Owed
+
+1. **The sheet seen on a phone**, on the first build with the WebView: that
+   TikTok's player plays in a WebView in Vietnam, with sound, and that
+   `incognito` does not stop it. Nothing here could check that.
+2. TikTok's developer terms read for an embed inside a native app. The
+   player's own page states no restriction on where it is embedded, only a
+   per-domain usage limit.
 
 ## Later
 
-- **Playing in the app**: TikTok's player (`/player/v1/{id}`) in a
-  full-screen sheet. Needs `react-native-webview`, so a binary, and TikTok's
-  embed terms read for a native app first.
-- **A thumbnail**, if a documented source appears.
+- **YouTube** (and Shorts): the next service. Its oEmbed documents a title
+  and a thumbnail, so the thumbnail row the owner first chose may be possible
+  there. Not measured.
+- **A video of the app's own**, uploaded by the person who filmed it
+  (Cloudflare Stream was weighed against R2, 3 Dec 2026: $5 per 1,000 minutes
+  stored and $1 per 1,000 delivered, with transcoding, against a bucket that
+  serves the file as uploaded). A project of its own — upload, compression,
+  moderation under Guideline 1.2 — with a plan of its own first. It would sit
+  beside linked videos, not replace them.
+- **Never**: fetching a TikTok video and hosting the copy. A linked video is
+  mostly somebody else's; embedding leaves it with its creator.
 - **A "Video" pill on a place's cover**, for a video in the desk's own
   check-in only, if videos prove hard to find.

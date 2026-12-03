@@ -25,6 +25,9 @@ vi.mock('../../lib/data', async (orig) => ({
 // The reader's own visits, as the provider holds them.
 const mine = vi.hoisted(() => ({ loaded: true, data: [] as unknown[] }));
 vi.mock('../../lib/checkins', () => ({ useMyCheckins: () => mine }));
+// A binary from before the WebView: a video's chip opens it outside the
+// app (`lib/webview.ts`). The sheet it opens otherwise is `VideoSheet`'s test.
+vi.mock('../../lib/webview', () => ({ loadWebView: async () => null }));
 vi.mock('../../lib/i18n', () => ({ useI18n: () => ({ lang: 'en', t: (en: string) => en }) }));
 // A phone's window, for the viewer's pages: jsdom's is 0×0.
 const PHONE = vi.hoisted(() => ({ width: 393, height: 852, scale: 3, fontScale: 1 }));
@@ -338,7 +341,7 @@ describe('GuestReviews', () => {
       const order = [...card.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
         .filter((id) => id === 'guest-review-note' || id === 'guest-review-video' || id === 'guest-review-photos');
       expect(order).toEqual(['guest-review-note', 'guest-review-video', 'guest-review-photos']);
-      await act(async () => { fireEvent.click(chip); });
+      await act(async () => { fireEvent.click(chip); await Promise.resolve(); });
       expect(open).toHaveBeenCalledWith(FULL);
     });
 

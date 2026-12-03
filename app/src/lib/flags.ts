@@ -148,11 +148,14 @@ export const FLAG_DEFAULTS = {
    * the post alone (`resolve-video`), so the note no longer names the
    * TikTok account of whoever pasted it.
    *
-   * **Off** as shipped, for two things still owed before everyone has
-   * it. The policy (`lib/legal.ts`) does not yet say that a link pasted
-   * into a note is sent through our server to TikTok to be followed, and
-   * it lists every third party by name. And the chip has not been seen
-   * on a phone. To try it on one's own — the row on, a launch:
+   * A press on the chip plays the video in the app (`VideoSheet`) on a
+   * binary that has the WebView, and opens it outside on one that does
+   * not (`lib/webview.ts`).
+   *
+   * **Off** by default. The policy says what this does since 3 Dec 2026
+   * (`lib/legal.ts`, "Videos on a check-in"), so what is owed before
+   * the default changes is the sheet seen on a phone, on the first
+   * binary that carries the WebView. The row decides meanwhile:
    *
    *     insert into app_flags (key, enabled, note) values
    *       ('checkin_video', true, 'TikTok links in check-in notes as videos.')

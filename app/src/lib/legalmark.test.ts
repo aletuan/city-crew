@@ -147,7 +147,10 @@ describe('against the real documents', () => {
     // 68 became 70 when "Places near you" entered the policy's list of
     // what a position is used for (N3 of docs/profile-create-plan.md):
     // per language, the item's opening words, as its neighbours have.
-    expect(links).toBe(24);
-    expect(bolds).toBe(70);
+    // 24 links became 26 and 70 bolds 72 with "Videos on a check-in"
+    // (3 Dec 2026): per language, the link to TikTok's own policy and the
+    // paragraph's opening words.
+    expect(links).toBe(26);
+    expect(bolds).toBe(72);
   });
 });

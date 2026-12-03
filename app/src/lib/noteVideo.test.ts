@@ -3,12 +3,12 @@
 // issue #1739, as the owner's phone gave them on 2 Dec 2026.
 
 import { describe, expect, it, vi } from 'vitest';
-import { carriesLink, noteParts, settled, shortLinkIn, videoIn, videoUrl } from './noteVideo';
+import { carriesLink, noteParts, playerUrl, serviceName, settled, shortLinkIn, staysInPlayer, videoIn, videoUrl, type NoteVideo } from './noteVideo';
 
 const SHORT = 'https://vt.tiktok.com/ZSsCtFJTa/';
 const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
 const SHARED = `${FULL}?_r=1&_t=ZS-9BtZMIqaeiC`;
-const VIDEO = { provider: 'tiktok', creator: 'damdalat_', id: '7710571301353606408', url: FULL };
+const VIDEO: NoteVideo = { provider: 'tiktok', creator: 'damdalat_', id: '7710571301353606408', url: FULL };
 
 describe('videoIn', () => {
   it('reads the creator and the post out of a full link, wherever it stands', () => {
@@ -122,5 +122,25 @@ describe('settled', () => {
     expect(await settled('Love the moment', never, 280)).toBe('Love the moment');
     expect(await settled(null, never, 280)).toBeNull();
     expect(await settled('', never, 280)).toBe('');
+  });
+});
+
+// What the chip prints and the sheet loads: asked of the video, so
+// neither spells a service's name or its player's address.
+describe('a video’s service', () => {
+  it('has a name, and a player for the post', () => {
+    expect(serviceName(VIDEO)).toBe('TikTok');
+    // TikTok's documented embed player, by post id; playing at once, and
+    // nobody else's videos after it.
+    expect(playerUrl(VIDEO)).toBe('https://www.tiktok.com/player/v1/7710571301353606408?autoplay=1&rel=0');
+  });
+
+  it('keeps the player’s frame on the player, and off the rest of the service’s site', () => {
+    expect(staysInPlayer(VIDEO, playerUrl(VIDEO))).toBe(true);
+    expect(staysInPlayer(VIDEO, 'https://www.tiktok.com/player/v1/7000000000000000001')).toBe(true);
+    expect(staysInPlayer(VIDEO, 'https://www.tiktok.com/@damdalat_')).toBe(false);
+    expect(staysInPlayer(VIDEO, FULL)).toBe(false);
+    expect(staysInPlayer(VIDEO, 'https://www.tiktok.com.evil.test/player/v1/1')).toBe(false);
+    expect(staysInPlayer(VIDEO, 'https://apps.apple.com/app/tiktok/id835599320')).toBe(false);
   });
 });
