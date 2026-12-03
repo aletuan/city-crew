@@ -807,6 +807,36 @@ describe('the last tab wears your face', () => {
     expect(face.borderColor).toBe(viewStyleOf(screen.getByTestId('tab-face')).borderColor);
   });
 
+  // The dot was placed for a 22 glyph: on a face of 26 half of it lay
+  // over the photo (owner's phone, 3 Dec 2026). On a face it stands on
+  // the ring's outer edge at 45°, selected or not.
+  it('stands the dot on the ring’s edge when the tab is a face, and where it was on an outline', () => {
+    freshNews.fresh = 1;
+    const at = () => { const d = viewStyleOf(screen.getByTestId('dot-profile')); return [d.top, d.right]; };
+    // (26/2 + 3) × √½ + 4.5 = 15.81 from the centre; the 22 box's edge is 11.
+    const edge = 11 - (16 * Math.SQRT1_2 + 4.5);
+    expect(edge).toBeCloseTo(-4.81, 2);
+    auth.profile = { avatar_url: FACE };
+    for (const selected of [4, 0]) {
+      const { unmount } = mount(propsFor(selected).props);
+      expect(at()[0]).toBeCloseTo(edge, 5);
+      expect(at()[1]).toBeCloseTo(edge, 5);
+      unmount();
+    }
+    // No face to draw: the outline's dot, where every tab's is.
+    auth.profile = { avatar_url: '' };
+    mount(propsFor(4).props);
+    expect(at()).toEqual([-1, -4]);
+  });
+
+  it('leaves another tab’s dot where it was, face or no face', () => {
+    auth.profile = { avatar_url: FACE };
+    invitations.waiting = 1;
+    mount(propsFor(0).props);
+    const d = viewStyleOf(screen.getByTestId('dot-trips'));
+    expect([d.top, d.right]).toEqual([-1, -4]);
+  });
+
   it('rings nothing where there is no face: the outline is its own ink', () => {
     auth.profile = { avatar_url: '' };
     mount(propsFor(4).props);
