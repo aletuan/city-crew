@@ -150,6 +150,18 @@ const LIFT_SCALE = 1.06;
 // because its bar has no pill; Netflix, whose bar has one, does not. The
 // hairline stays in both states, so a dark face holds its edge on the
 // charcoal glass and a pale one on the paper.
+//
+// The ring is back (owner, 2 Dec 2026), from the bar as it stands now:
+// four tabs turn to the pill's ink when selected and the face, alone,
+// looked the same selected or not. What the first ring got wrong is
+// what this one is built not to: it was the face's own border, so it
+// touched the photo and ate into it; this one stands off the face by
+// its own width, the pill showing between, so hair of the ring's colour
+// cannot run into it. Same 1.5pt — the outlines' stroke beside it. The
+// face inside is still 26 and the ring takes no room in the row (it is
+// drawn out into the cell), so nothing moves between tabs. "A second
+// selected beside the pill" stands as an objection; the owner weighed
+// it against a tab that did not answer, and chose the answer.
 // Not dimmed when idle, as the outlines go to the idle ink: a greyed
 // face of your own reads as an account switched off. Not grown when
 // selected either: no other tab changes size.
@@ -159,18 +171,26 @@ const LIFT_SCALE = 1.06;
 // at Instagram's own ratio (their face 26 beside 24 glyphs). The dot
 // keeps its place on the 22 box, which puts it on the face's shoulder.
 const FACE = 26;
+/** The selected face's ring and the gap inside it, each the outlines'
+ *  stroke: Ionicons' outline at 22 is drawn 1.5 wide. */
+const RING = 1.5;
+const RING_OUT = RING * 2;
 
 /** A tab's mark, idle or on the pill. The pill's copies live only in its
  *  window, so where the pill is, the mark wears the pill's ink. */
 function TabMark({ name, onPill, light, face }: { name: string; onPill: boolean; light: boolean; face: string | null }) {
-  return name === 'Profile' && face ? (
+  const mark = name === 'Profile' && face ? (
     <View
       style={[s.face, { borderColor: light ? FACE_EDGE.light : FACE_EDGE.dark }]}
       testID={`tab-face${onPill ? '-on' : ''}`}
     >
       <Avatar url={face} size={FACE} />
     </View>
-  ) : (
+  ) : null;
+  if (mark && onPill) {
+    return <View style={[s.faceRing, { borderColor: pillInk[light ? 'light' : 'dark'] }]} testID="tab-face-ring">{mark}</View>;
+  }
+  return mark ?? (
     <Glyph
       name={ICONS[name]}
       size={GLYPH}
@@ -683,6 +703,13 @@ const s = StyleSheet.create({
   face: {
     width: FACE, height: FACE, borderRadius: FACE / 2, overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  // The selected face's ring: off the face by its own width, and out of
+  // the row's measure by the negative margin, so the face stands where
+  // it stood without it.
+  faceRing: {
+    width: FACE + RING_OUT * 2, height: FACE + RING_OUT * 2, borderRadius: FACE / 2 + RING_OUT,
+    margin: -RING_OUT, borderWidth: RING, alignItems: 'center', justifyContent: 'center',
   },
   // The glyph's box, so a dot sits where it sat on the glyph.
   dotBox: { width: GLYPH, height: GLYPH },
