@@ -1,0 +1,305 @@
+// The `video-preview` Edge Function, as deployed.
+//
+// It spends a paid service and makes our server fetch an address a third
+// party handed back. What is pinned here is who may make it do either,
+// how often, from where the picture may come and how large it may be —
+// and that what Microlink is told is the video and nothing of the asker.
+//
+// Loaded unchanged, as `resolveVideo.fn.test.ts` does. `fetch` is
+// Microlink first and TikTok's CDN second, answering per test; the
+// database and the bucket are `lib/testing`'s.
+
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { fakeSupabase } from './testing';
+
+const h = vi.hoisted(() => ({
+  fake: null as unknown as ReturnType<typeof fakeSupabase>,
+  handler: null as unknown as (req: Request) => Promise<Response>,
+}));
+
+vi.mock('npm:@supabase/supabase-js@2', async () => {
+  const { fakeSupabase } = await import('./testing');
+  h.fake = fakeSupabase();
+  return { createClient: () => h.fake.client };
+});
+
+const ENV: Record<string, string> = { SUPABASE_URL: 'https://project.test', SUPABASE_SERVICE_ROLE_KEY: 'service-role-key' };
+const net = vi.fn();
+
+beforeAll(async () => {
+  vi.stubGlobal('Deno', {
+    serve: (fn: (req: Request) => Promise<Response>) => { h.handler = fn; },
+    env: { get: (k: string) => ENV[k] },
+  });
+  vi.stubGlobal('fetch', net);
+  const fn = '../../../supabase/functions/video-preview/index.ts';
+  await import(/* @vite-ignore */ fn);
+});
+
+const ID = '7710571301353606408';
+const PAGE = `https://www.tiktok.com/@damdalat_/video/${ID}`;
+const IMG = 'https://p16-common-sign.tiktokcdn-us.com/tos-alisg-p-0037/abc~tplv-tiktokx-origin.image?x-expires=1796450400&x-signature=s';
+const signedIn = { data: { user: { id: 'u1' } }, error: null };
+const NONE = { data: null, error: null };
+const LINKED = { data: [{ id: 'k1' }], error: null };
+const QUIET_DAY = { count: 3, error: null };
+const OK = { data: null, error: null };
+
+/** The replies of a request that goes all the way, in the order asked. */
+const whole = () => h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY, OK, OK);
+const microlink = (data: unknown, init: { status?: number; said?: string } = {}) =>
+  new Response(JSON.stringify({ status: init.said ?? 'success', data }), { status: init.status ?? 200 });
+const found = (over: Record<string, unknown> = {}) =>
+  microlink({ title: '1 ngày thật ĐẬM lạt (@damdalat_) on TikTok', image: { url: IMG, width: 960, height: 540 }, ...over });
+const picture = (bytes = 19712, type = 'image/jpeg', status = 200) =>
+  new Response(new Uint8Array(bytes), { status, headers: { 'content-type': type } });
+
+beforeEach(() => {
+  h.fake.reset();
+  net.mockReset();
+  delete ENV.MICROLINK_API_KEY;
+});
+
+const call = (init: { method?: string; token?: string | null; body?: unknown; raw?: string } = {}) =>
+  h.handler(new Request('https://project.test/functions/v1/video-preview', {
+    method: init.method ?? 'POST',
+    headers: init.token === null ? {} : { Authorization: `Bearer ${init.token ?? 'jwt'}` },
+    body: (init.method ?? 'POST') === 'POST' ? init.raw ?? JSON.stringify(init.body ?? { url: PAGE }) : undefined,
+  }));
+const asked = () => net.mock.calls.map((c) => String(c[0]));
+const writes = () => h.fake.log.filter((q) => q.op === 'insert' || q.op === 'storage');
+
+describe('video-preview', () => {
+  it('answers the preflight, and refuses anything but POST, asking nobody', async () => {
+    expect((await call({ method: 'OPTIONS' })).status).toBe(200);
+    expect((await call({ method: 'GET' })).status).toBe(405);
+    expect(h.fake.log).toEqual([]);
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a caller who is not signed in', async () => {
+    h.fake.replies({ data: { user: null }, error: null });
+    expect((await call({ token: null })).status).toBe(401);
+    expect(h.fake.log).toHaveLength(1);
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a short link, which is not yet a video', 'https://vt.tiktok.com/ZSsCtFJTa/'],
+    ['a slideshow', `https://www.tiktok.com/@damdalat_/photo/${ID}`],
+    ['another site with the same path', `https://evil.test/@damdalat_/video/${ID}`],
+    ['plain http', `http://www.tiktok.com/@damdalat_/video/${ID}`],
+    ['words', 'not a link'],
+    ['a number', 7],
+  ])('asks nothing for %s', async (_what, url) => {
+    h.fake.replies(signedIn);
+    expect((await call({ body: { url } })).status).toBe(400);
+    expect(h.fake.log).toHaveLength(1);
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing for a body that is not JSON', async () => {
+    h.fake.replies(signedIn);
+    expect((await call({ raw: '{' })).status).toBe(400);
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  it('copies the picture and records it, for a video the caller linked', async () => {
+    whole();
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    const res = await call({ body: { url: `https://m.tiktok.com/@damdalat_/video/${ID}/?_r=1&_t=ZS-9` } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, fresh: true });
+
+    // Microlink is told the video — the two parts, nothing of the share —
+    // on the free endpoint, with no key to send.
+    expect(asked()).toEqual([`https://api.microlink.io/?url=${encodeURIComponent(PAGE)}`, IMG]);
+    expect(net.mock.calls[0][1].headers).toEqual({});
+    // The picture is fetched where it is, and not wherever it redirects.
+    expect(net.mock.calls[1][1]).toMatchObject({ redirect: 'error' });
+
+    const [, have, linked, day, upload, row] = h.fake.log;
+    expect(have).toMatchObject({ table: 'video_previews', op: 'select', filters: [['provider', 'tiktok'], ['video_id', ID]] });
+    // Asked of the database, for this caller: a check-in of theirs whose
+    // note holds the address. The handle's `_` is a literal one.
+    expect(linked).toMatchObject({ table: 'checkins', op: 'select', limit: 1, filters: [['user_id', 'u1'], ['note~~*', `%/@damdalat\\_/video/${ID}%`]] });
+    expect(day).toMatchObject({ table: 'video_previews', op: 'select' });
+    expect(upload).toMatchObject({ table: 'video-thumbs', fn: 'upload', payload: { path: `tiktok/${ID}.jpg`, opts: { contentType: 'image/jpeg', upsert: true } } });
+    expect(row).toMatchObject({ table: 'video_previews', op: 'insert', payload: {
+      provider: 'tiktok', video_id: ID, title: '1 ngày thật ĐẬM lạt', path: `tiktok/${ID}.jpg`, width: 960, height: 540, bytes: 19712,
+    } });
+  });
+
+  it('uses the paid endpoint and sends the key, when there is one', async () => {
+    ENV.MICROLINK_API_KEY = 'ml-key';
+    whole();
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(200);
+    expect(asked()[0]).toBe(`https://pro.microlink.io/?url=${encodeURIComponent(PAGE)}`);
+    expect(net.mock.calls[0][1].headers).toEqual({ 'x-api-key': 'ml-key' });
+  });
+
+  // ── spending the service ──
+
+  it('answers at once for a video that has its picture, asking nobody', async () => {
+    h.fake.replies(signedIn, { data: { video_id: ID }, error: null });
+    const res = await call();
+    expect(await res.json()).toEqual({ ok: true, fresh: false });
+    expect(net).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
+  });
+
+  it('refuses a video no check-in of the caller links', async () => {
+    h.fake.replies(signedIn, NONE, { data: [], error: null });
+    expect((await call()).status).toBe(403);
+    expect(net).not.toHaveBeenCalled();
+    h.fake.reset();
+    h.fake.replies(signedIn, NONE, { data: null, error: { message: 'x' } });
+    expect((await call()).status).toBe(403);
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  it('stops at a hundred new previews in a day, and counts the day', async () => {
+    h.fake.replies(signedIn, NONE, LINKED, { count: 100, error: null });
+    const before = Date.now();
+    expect((await call()).status).toBe(429);
+    expect(net).not.toHaveBeenCalled();
+    const since = new Date(h.fake.log[3].filters[0][1] as string).getTime();
+    expect(h.fake.log[3].filters[0][0]).toBe('created_at>=');
+    expect(before - since).toBeGreaterThanOrEqual(86400000 - 50);
+    expect(before - since).toBeLessThan(86400000 + 5000);
+    // One short of it, and a count the database could not give, go on.
+    h.fake.reset(); h.fake.replies(signedIn, NONE, LINKED, { count: 99, error: null }, OK, OK);
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(200);
+    h.fake.reset(); h.fake.replies(signedIn, NONE, LINKED, { count: null, error: null }, OK, OK);
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(200);
+  });
+
+  // ── what the service says ──
+
+  it.each([
+    ['did not answer', () => net.mockRejectedValueOnce(new Error('timed out')), 'the preview service did not answer'],
+    ['answered with nonsense', () => net.mockResolvedValueOnce(new Response('<html>')), 'the preview service did not answer'],
+    ['answered an error', () => net.mockResolvedValueOnce(microlink(null, { status: 429, said: 'fail' })), 'the preview service refused'],
+    ['said fail with a 200', () => net.mockResolvedValueOnce(microlink({}, { said: 'fail' })), 'the preview service refused'],
+    ['said success with nothing', () => net.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'success' }))), 'the preview service refused'],
+  ])('writes nothing when Microlink %s', async (_what, arrange, error) => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
+    arrange();
+    const res = await call();
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error });
+    expect(writes()).toEqual([]);
+  });
+
+  // The address comes from a third party: only TikTok's image hosts, https.
+  it.each([
+    ['no picture at all', {}],
+    ['a picture with no address', { image: { width: 1 } }],
+    ['an address that is not one', { image: { url: 'not a url' } }],
+    ['an address that is not text', { image: { url: 7 } }],
+    ['another site', { image: { url: 'https://evil.test/x.jpg' } }],
+    ['a look-alike host', { image: { url: 'https://tiktokcdn-us.com.evil.test/x.jpg' } }],
+    ['the suffix with no dot before it', { image: { url: 'https://eviltiktokcdn.com.evil.test/x.jpg' } }],
+    ['an address on our own network', { image: { url: 'https://169.254.169.254/latest/meta-data' } }],
+    ['plain http from the right host', { image: { url: 'http://p16-sign.tiktokcdn-us.com/x.jpg' } }],
+  ])('fetches nothing for %s', async (_what, data) => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
+    net.mockResolvedValueOnce(microlink({ title: 't', image: null, ...data }));
+    expect((await call()).status).toBe(422);
+    expect(net).toHaveBeenCalledTimes(1);
+    expect(writes()).toEqual([]);
+  });
+
+  it.each(['p16-sign-va.tiktokcdn.com', 'p19-sign.tiktokcdn-eu.com', 'p16-sg.ibyteimg.com', 'x.byteimg.com', 'p16.muscdn.com'])(
+    'takes a picture from %s', async (host) => {
+      whole();
+      net.mockResolvedValueOnce(found({ image: { url: `https://${host}/a.webp` } })).mockResolvedValueOnce(picture(500, 'image/webp; charset=binary'));
+      expect((await call()).status).toBe(200);
+      expect(asked()[1]).toBe(`https://${host}/a.webp`);
+      // The kind is what arrived, not what the address ends in; the sides
+      // the service did not give are not guessed.
+      expect(h.fake.log[4].payload).toMatchObject({ path: `tiktok/${ID}.webp`, opts: { contentType: 'image/webp' } });
+      expect(h.fake.log[5].payload).toMatchObject({ width: null, height: null, bytes: 500 });
+    });
+
+  // ── what arrives ──
+
+  it.each([
+    ['is not an image', () => picture(100, 'text/html')],
+    ['says no kind', () => new Response(new Uint8Array(10))],
+    ['is an error page', () => picture(100, 'image/jpeg', 403)],
+    ['is empty', () => picture(0)],
+    ['has no body', () => new Response(null, { headers: { 'content-type': 'image/png' } })],
+    // One byte past the megabyte, whatever its length header would say.
+    ['runs past a megabyte', () => picture(1048577)],
+  ])('stores nothing for a picture that %s', async (_what, body) => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(body());
+    expect((await call()).status).toBe(422);
+    expect(writes()).toEqual([]);
+  });
+
+  it('takes a picture of exactly a megabyte, in as many pieces as it comes', async () => {
+    whole();
+    const pieces = [new Uint8Array(1048000), new Uint8Array(576)];
+    const stream = new ReadableStream<Uint8Array>({ pull(c) { const p = pieces.shift(); if (p) c.enqueue(p); else c.close(); } });
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(new Response(stream, { headers: { 'content-type': 'image/png' } }));
+    expect((await call()).status).toBe(200);
+    expect(h.fake.log[5].payload).toMatchObject({ bytes: 1048576, path: `tiktok/${ID}.png` });
+  });
+
+  it('says so when the picture did not arrive', async () => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY);
+    net.mockResolvedValueOnce(found()).mockRejectedValueOnce(new Error('redirected'));
+    const res = await call();
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'the picture did not arrive' });
+    expect(writes()).toEqual([]);
+  });
+
+  // ── the title and the sides ──
+
+  it.each([
+    ['1 ngày thật ĐẬM lạt (@damdalat_) on TikTok', '1 ngày thật ĐẬM lạt'],
+    ['Sáng ở Đà Lạt | TikTok', 'Sáng ở Đà Lạt'],
+    ['  A title of its own  ', 'A title of its own'],
+    ['(@damdalat_) on TikTok', null],
+    ['', null],
+    [undefined, null],
+    [42, null],
+    ['x'.repeat(250), 'x'.repeat(200)],
+  ])('keeps the video’s own words of %j', async (title, kept) => {
+    whole();
+    net.mockResolvedValueOnce(found({ title, image: { url: IMG, width: 960.5, height: 5000 } })).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(200);
+    // A side that is not a whole number within reason is not recorded.
+    expect(h.fake.log[5].payload).toMatchObject({ title: kept, width: null, height: null });
+  });
+
+  // ── our own two writes ──
+
+  it('records nothing when the picture could not be stored', async () => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY, { data: null, error: { message: 'bucket' } });
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    const res = await call();
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'could not store the picture' });
+    expect(h.fake.log.filter((q) => q.op === 'insert')).toEqual([]);
+  });
+
+  it('is content when another request recorded the same video first, and not with any other failure', async () => {
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY, OK, { data: null, error: { code: '23505', message: 'duplicate' } });
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, fresh: false });
+
+    h.fake.reset();
+    h.fake.replies(signedIn, NONE, LINKED, QUIET_DAY, OK, { data: null, error: { code: '23514', message: 'check' } });
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    expect((await call()).status).toBe(502);
+  });
+});

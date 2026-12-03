@@ -179,6 +179,13 @@ khác app kết nối tới"):
    nào được biên dịch vào binary, nên theo hướng dẫn của Apple nó không thêm
    mục nào vào bảng App Privacy của mình — như một link mở trong trình duyệt.
 
+3. **Sau khi lưu ghi chú**: `video-preview` gửi địa chỉ video (dựng lại từ
+   tên tác giả và mã bài, không kèm mã chia sẻ hay gì về người viết) tới
+   Microlink để lấy ảnh bìa và tiêu đề, rồi copy ảnh về bucket `video-thumbs`
+   của mình. Đây là gọi từ máy chủ tới máy chủ: điện thoại của người dùng
+   không kết nối tới Microlink, và không dữ liệu nào về họ được gửi đi, nên
+   không thêm mục nào vào bảng App Privacy.
+
 Điều kiện phải giữ: **không gì được tải từ TikTok trước khi người đọc bấm**
 (không thumbnail hot-link, không player tải sẵn trong danh sách). Ngày nào
 một card tự gọi TikTok khi được cuộn tới, policy và mục này phải sửa trước
