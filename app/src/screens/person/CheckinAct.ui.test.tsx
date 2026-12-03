@@ -809,12 +809,13 @@ describe('what the desk took down, on your own page', () => {
       expect(within(only).getByTestId('person-visit-video')).toBeTruthy();
     });
 
-    it('draws the video’s cover where there is one, with its title', async () => {
+    it('draws the video’s cover where there is one, with no words on it', async () => {
       flags.checkin_video = true;
       data.cover = { title: '1 ngày thật ĐẬM lạt', uri: 'https://storage.test/video-thumbs/tiktok/7710571301353606408.jpg', width: 960, height: 540 };
       await show('me', LAN, [visit('k1', { note: `${FULL}\nLove the moment` })]);
       const video = within(cards()[0]).getByTestId('person-visit-video');
-      expect(within(video).getByTestId('person-visit-video-title').textContent).toBe('1 ngày thật ĐẬM lạt');
+      expect(video.textContent).toBe('');
+      expect(video.getAttribute('aria-label')).toContain('1 ngày thật ĐẬM lạt');
       expect(video.querySelector('img')?.getAttribute('src')).toBe(data.cover.uri);
       data.cover = null;
     });

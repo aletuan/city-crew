@@ -354,7 +354,8 @@ describe('GuestReviews', () => {
       data.reviews = { count: 1, visits: [review({ note: `${FULL}\nLove the moment` })] };
       await show();
       const video = screen.getByTestId('guest-review-video');
-      expect(within(video).getByTestId('guest-review-video-title').textContent).toBe('1 ngày thật ĐẬM lạt');
+      expect(video.textContent).toBe('');
+      expect(video.getAttribute('aria-label')).toContain('1 ngày thật ĐẬM lạt');
       expect(video.querySelector('img')?.getAttribute('src')).toBe(data.cover.uri);
       await act(async () => { fireEvent.click(video); await Promise.resolve(); });
       expect(open).toHaveBeenCalledWith(FULL);
