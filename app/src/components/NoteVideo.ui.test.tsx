@@ -30,7 +30,7 @@ vi.mock('../lib/data', () => ({
   useVideoPreview: (video: unknown) => { cover.asked.push(video); return { ...cover.state, error: null, loadedAt: null, fromCache: false, reload: cover.reload }; },
 }));
 
-import { COVER_RETRY_MS, NoteVideoCard, NoteVideoChip, NoteVideoMark } from './NoteVideo';
+import { NoteVideoCard, NoteVideoChip, NoteVideoMark } from './NoteVideo';
 
 const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
 const video = videoIn(`${FULL}?_r=1&_t=ZS-9BtZMIqaeiC`).video!;
@@ -166,43 +166,17 @@ describe('NoteVideoCard', () => {
     expect(screen.getByTestId('video-sheet')).toBeTruthy();
   });
 
-  // The cover is made some seconds after the note is saved, and its
-  // author is looking at the card for exactly those seconds.
-  describe('a cover that was not there', () => {
-    it('is asked about once more, ten seconds on — and not a third time', async () => {
-      vi.useFakeTimers();
-      const page = render(<NoteVideoCard video={video} />);
-      await act(async () => { vi.advanceTimersByTime(COVER_RETRY_MS - 1); });
-      expect(cover.reload).not.toHaveBeenCalled();
-      await act(async () => { vi.advanceTimersByTime(1); });
-      expect(cover.reload).toHaveBeenCalledTimes(1);
-      // The second answer is also "none": the card stays a chip, and quiet.
-      cover.state = { loaded: true, loading: true, data: null };
-      page.rerender(<NoteVideoCard video={video} />);
-      cover.state = { loaded: true, loading: false, data: null };
-      page.rerender(<NoteVideoCard video={video} />);
-      await act(async () => { vi.advanceTimersByTime(COVER_RETRY_MS * 3); });
-      expect(cover.reload).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ['the first answer is not in yet', { loaded: false, loading: true, data: null }],
-      ['the question is being asked', { loaded: true, loading: true, data: null }],
-      ['there is a cover', { loaded: true, loading: false, data: COVER }],
-    ])('is not asked about again while %s', async (_what, state) => {
-      vi.useFakeTimers();
-      cover.state = state;
-      render(<NoteVideoCard video={video} />);
-      await act(async () => { vi.advanceTimersByTime(COVER_RETRY_MS * 2); });
-      expect(cover.reload).not.toHaveBeenCalled();
-    });
-
-    it('is not asked about by a card that has gone', async () => {
-      vi.useFakeTimers();
-      const page = render(<NoteVideoCard video={video} />);
-      page.unmount();
-      await act(async () => { vi.advanceTimersByTime(COVER_RETRY_MS * 2); });
-      expect(cover.reload).not.toHaveBeenCalled();
-    });
+  // The hook brings the cover when the server has made it; the card
+  // keeps no clock of its own (a ten-second second look, until 4 Dec
+  // 2026, missed a cover that took fourteen).
+  it('turns from the chip into the cover when the hook has one, and asks for nothing itself', () => {
+    vi.useFakeTimers();
+    const page = render(<NoteVideoCard video={video} />);
+    expect(screen.getByTestId('note-video').textContent).toBe('TikTok · @damdalat_');
+    vi.advanceTimersByTime(60000);
+    expect(cover.reload).not.toHaveBeenCalled();
+    cover.state = { loaded: true, loading: false, data: COVER };
+    page.rerender(<NoteVideoCard video={video} />);
+    expect(screen.getByTestId('note-video').querySelector('img')?.getAttribute('src')).toBe(COVER.uri);
   });
 });

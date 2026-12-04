@@ -40,7 +40,7 @@
 // the id are in the note and the cover is our copy, in our bucket; the
 // first request TikTok sees from a reader is the one their press makes — the policy says so, and a test here holds it.
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../lib/i18n';
 import { serviceName, type NoteVideo } from '../lib/noteVideo';
@@ -52,14 +52,6 @@ import { PressableScale } from './ui';
 import { Glyph, ICON } from './ui/glyph';
 import { SECONDARY_CONTROL_H } from './ui/layout';
 import VideoSheet from './VideoSheet';
-
-// How long after a card first finds no cover it asks once more. The
-// cover is made after the note is saved and takes the server some seven
-// seconds (measured, 3 Dec 2026); the author is looking at their own
-// card for exactly those seconds — as is a reader whose card just asked
-// for a cover nobody had made (`askForCover`). Once, not a poll: a video the service
-// has no picture for stays a chip, and a card is not a clock.
-export const COVER_RETRY_MS = 10000;
 
 /** The sheet a video plays in, and the press that opens it — or, on a
  *  binary built before the WebView (`lib/webview.ts`), opens the video
@@ -137,15 +129,9 @@ function Cover({ video, preview, onPress, testID }: { video: NoteVideo; preview:
  */
 export function NoteVideoCard({ video, testID = 'note-video' }: { video: NoteVideo; testID?: string }) {
   const { play, sheet } = usePlayer(video);
-  const preview = useVideoPreview(video);
-  const { loaded, loading, data, reload } = preview;
-  // One more look, a little later, for a cover that was not there.
-  const again = useRef(false);
-  useEffect(() => {
-    if (!loaded || loading || data || again.current) return undefined;
-    const timer = setTimeout(() => { again.current = true; reload(); }, COVER_RETRY_MS);
-    return () => clearTimeout(timer);
-  }, [loaded, loading, data, reload]);
+  // The chip until there is a cover; the hook brings one the moment the
+  // server has made it (`onCoverAnswer`), so nothing here keeps time.
+  const { data } = useVideoPreview(video);
   return (
     <>
       {data

@@ -28,7 +28,7 @@ import { fetchCommentNews, fetchPreviews, fetchTaggable, fetchThread } from './c
 import type { CommentNews } from '../commentNews';
 import { windowStart } from '../activityWindow';
 import type { NoteVideo } from '../noteVideo';
-import { askForCover, fetchVideoPreview, type VideoPreview } from './videoPreviews';
+import { askForCover, fetchVideoPreview, onCoverAnswer, type VideoPreview } from './videoPreviews';
 import type { Taggable } from '../commentTags';
 import type { CommentRow, Preview, Subject } from '../comments';
 import { changes, onChange } from '../commentsChanged';
@@ -705,9 +705,10 @@ const NO_PREVIEW = null as VideoPreview | null;
  * is asked about once, and a card seen before draws its cover on the
  * first frame. `null` — no video — asks nothing.
  *
- * Refreshed on every mount, as every shared answer is, which is also how
- * a cover made a few seconds after its note was saved reaches a card
- * that first drew the chip. A video found with no cover is asked for
+ * Refreshed on every mount, as every shared answer is, and when the
+ * server answers an ask for this video's cover — which is how a cover
+ * made some seconds after its note was saved reaches a card that first
+ * drew the chip. A video found with no cover is asked for
  * (`askForCover`), whoever is reading.
  */
 export const useVideoPreview = (video: NoteVideo | null) => {
@@ -719,12 +720,18 @@ export const useVideoPreview = (video: NoteVideo | null) => {
       if (!provider || !id) return NO_PREVIEW;
       const found = await fetchVideoPreview(provider, id);
       // No cover: the server is asked to make one (`askForCover` — once
-      // a video, and not waited for). The card's second look finds it.
+      // a video, and not waited for). Its answer brings this back.
       // A video with an id has an address; the type cannot say so here.
       if (!found) void askForCover(url as string);
       return found;
     },
     [provider, id, url],
   );
-  return useSharedFetch(provider && id ? cacheKey('videopreview', `${provider}-${id}`) : null, fetcher, NO_PREVIEW);
+  const preview = useSharedFetch(provider && id ? cacheKey('videopreview', `${provider}-${id}`) : null, fetcher, NO_PREVIEW);
+  // Looked for again the moment the server has answered an ask about
+  // this video — the author's on saving, or a reader's (`onCoverAnswer`
+  // has why this is not a timer).
+  const { reload } = preview;
+  useEffect(() => (url ? onCoverAnswer(url, reload) : undefined), [url, reload]);
+  return preview;
 };

@@ -6,7 +6,8 @@ import type { I18nDoc } from '../localized';
 import { NOTE_MAX, visitPhotosOf, type Audience, type Checkin, type CheckinPhoto, type PersonCheckin } from '../checkin';
 import { DAILY_LIMIT, refusedByPolicy } from '../quota';
 import { settled, videoIn } from '../noteVideo';
-import { askVideoPreview, resolveVideo } from './functions';
+import { resolveVideo } from './functions';
+import { makeCover } from './videoPreviews';
 import { fetchPlaceId } from './guide';
 
 type PhotoRow = { photo_uri: string; is_cover: boolean; is_hidden: boolean; sort_order: number };
@@ -136,7 +137,7 @@ export function settleNote(note: string | null): Promise<string | null> {
  */
 export function previewNote(note: string | null): Promise<void> {
   const { video } = videoIn(note);
-  return video ? askVideoPreview(video.url) : Promise.resolve();
+  return video ? makeCover(video.url) : Promise.resolve();
 }
 
 /** Undo one visit. RLS keeps this to the caller's own rows. */

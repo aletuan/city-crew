@@ -38,6 +38,46 @@ export async function fetchVideoPreview(provider: VideoService, id: string): Pro
 // The videos a cover has been asked for since the app was opened.
 const askedFor = new Set<string>();
 
+// Who is drawing each video now, to be told when the server has answered
+// an ask about it (`useVideoPreview`).
+const drawing = new Map<string, Set<() => void>>();
+
+/**
+ * Hear when `video-preview` has answered about this video — whichever
+ * way it answered. Returns the way to stop hearing.
+ *
+ * A card that found no cover used to look once more ten seconds on. The
+ * server was measured at seven seconds, once; on 4 Dec 2026 it took
+ * 14.2 s for one video and 15.2 s for another the day before (its
+ * second and third asks of the service, after a bot wall), the look
+ * came back empty, and the cover — made four seconds later — was not
+ * drawn until the page was left and opened again. No number is right
+ * for a wait that runs from one second to fifteen. The answer itself
+ * is the moment, so the card is told of it.
+ */
+export function onCoverAnswer(url: string, heard: () => void): () => void {
+  const set = drawing.get(url) ?? new Set();
+  drawing.set(url, set);
+  set.add(heard);
+  return () => { set.delete(heard); if (!set.size) drawing.delete(url); };
+}
+
+async function ask(url: string): Promise<void> {
+  await askVideoPreview(url);
+  for (const heard of [...(drawing.get(url) ?? [])]) heard();
+}
+
+/**
+ * The author's ask, as their note is saved: always sent — it is the one
+ * the server tries again at once after a failure — and counted as this
+ * opening's ask for the video, so the card that then finds no cover
+ * does not send a second behind it.
+ */
+export async function makeCover(url: string): Promise<void> {
+  askedFor.add(url);
+  await ask(url);
+}
+
 /**
  * Asks the server to make the cover a card just found missing
  * (`video-preview`), once for a video in one opening of the app.
@@ -53,9 +93,8 @@ const askedFor = new Set<string>();
  *
  * Not for a guest: the function answers only someone signed in, and a
  * request that can only be refused is not sent. The session is read
- * from the phone, not from the network. Nothing waits for the answer —
- * the card looks again a little later (`COVER_RETRY_MS`) — and nothing
- * here throws.
+ * from the phone, not from the network. The card is told when the
+ * answer is in (`onCoverAnswer`), and nothing here throws.
  */
 export async function askForCover(url: string): Promise<void> {
   if (askedFor.has(url)) return;
@@ -67,10 +106,11 @@ export async function askForCover(url: string): Promise<void> {
     askedFor.delete(url);
     return;
   }
-  await askVideoPreview(url);
+  await ask(url);
 }
 
-/** For tests: forget which covers were asked for. */
+/** For tests: forget which covers were asked for, and who is drawing. */
 export function forgetAskedCovers(): void {
   askedFor.clear();
+  drawing.clear();
 }
