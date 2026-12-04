@@ -123,6 +123,14 @@ What is built on it:
   of the service each. Rejected: a one-off backfill (it mends today's row and
   not the next failed try), and a schedule that sweeps for missing covers (a
   job and a secret for what a reader's request does as well).
+- **The card is told when the server has answered; it keeps no clock**
+  (4 Dec 2026). A card that found no cover looked once more ten seconds on,
+  from one measurement of seven. The server then took 14.2 s for one video and
+  had taken 15.2 s for another (second and third asks of the service after a
+  bot wall): the look came back empty and the cover, made four seconds later,
+  was not drawn until the page was left and opened again — the owner saved
+  the note twice and still saw a chip. Now the ask's answer is the moment
+  (`onCoverAnswer`): the author's on saving, a reader's on finding none.
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
   page, a visit that links a video and has no photographs of its own wears no
   picture of the place — the video is its picture, cover or chip. The place's

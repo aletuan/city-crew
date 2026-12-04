@@ -39,6 +39,7 @@ const q = vi.hoisted(() => ({
   fetchListUse: vi.fn(),
   fetchVideoPreview: vi.fn(),
   askForCover: vi.fn(),
+  onCoverAnswer: vi.fn(),
 }));
 // The count, as a plain function rather than a `vi.fn`: a spy attaches
 // its own handler to every promise it returns, to record how it settled,
@@ -65,7 +66,7 @@ vi.mock('./people', () => ({
   fetchPlacesInCommon: q.fetchPlacesInCommon, fetchListsLikedInCommon: q.fetchListsLikedInCommon, fetchRoleOf: q.fetchRoleOf,
 }));
 vi.mock('./shares', () => ({ fetchMyListShares: q.fetchMyListShares }));
-vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview, askForCover: q.askForCover }));
+vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview, askForCover: q.askForCover, onCoverAnswer: q.onCoverAnswer }));
 vi.mock('./stats', () => ({
   fetchCollectionStats: q.fetchCollectionStats,
   fetchListUse: q.fetchListUse,
@@ -835,6 +836,29 @@ describe('useVideoPreview', () => {
 
   // A check-in older than covers, or one whose cover failed when it was
   // saved: whoever reads it asks, by the video's address.
+  // The answer to an ask is when the cover is there (or is not): the
+  // hook looks again then, and stops listening when its card has gone.
+  it('looks again when the server answers an ask about its video, and not after it has gone', async () => {
+    const off = vi.fn();
+    q.onCoverAnswer.mockReturnValue(off);
+    q.fetchVideoPreview.mockResolvedValueOnce(null).mockResolvedValue(COVER);
+    const page = render(<Card video={VIDEO} />);
+    await waitFor(() => expect(frames.at(-1)).toBe('-|false'));
+    expect(q.onCoverAnswer).toHaveBeenCalledWith(VIDEO.url, expect.any(Function));
+    const heard = q.onCoverAnswer.mock.calls.at(-1)![1] as () => void;
+    act(() => heard());
+    await waitFor(() => expect(frames.at(-1)).toBe(`${COVER.title}|false`));
+    expect(q.fetchVideoPreview).toHaveBeenCalledTimes(2);
+    expect(off).not.toHaveBeenCalled();
+    page.unmount();
+    expect(off).toHaveBeenCalled();
+  });
+
+  it('listens for no answer where there is no video', () => {
+    render(<Card video={null} />);
+    expect(q.onCoverAnswer).not.toHaveBeenCalled();
+  });
+
   it('asks for the cover of a video found without one', async () => {
     q.fetchVideoPreview.mockResolvedValue(null);
     render(<Card video={VIDEO} />);
