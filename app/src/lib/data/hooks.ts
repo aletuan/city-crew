@@ -7,7 +7,7 @@
 // own: a wrapper that grew a decision would be a decision no test can
 // reach.
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useCurrentCity } from '../city';
 import type { Applause, Copy } from '../friends';
 import { normalizeHandle } from '../handle';
@@ -28,7 +28,7 @@ import { fetchCommentNews, fetchPreviews, fetchTaggable, fetchThread } from './c
 import type { CommentNews } from '../commentNews';
 import { windowStart } from '../activityWindow';
 import type { NoteVideo } from '../noteVideo';
-import { askForCover, fetchVideoPreview, onCoverAnswer, type VideoPreview } from './videoPreviews';
+import { askForCover, coverBeingMade, fetchVideoPreview, onCoverAnswer, type VideoPreview } from './videoPreviews';
 import type { Taggable } from '../commentTags';
 import type { CommentRow, Preview, Subject } from '../comments';
 import { changes, onChange } from '../commentsChanged';
@@ -728,10 +728,24 @@ export const useVideoPreview = (video: NoteVideo | null) => {
     [provider, id, url],
   );
   const preview = useSharedFetch(provider && id ? cacheKey('videopreview', `${provider}-${id}`) : null, fetcher, NO_PREVIEW);
-  // Looked for again the moment the server has answered an ask about
-  // this video — the author's on saving, or a reader's (`onCoverAnswer`
-  // has why this is not a timer).
-  const { reload } = preview;
-  useEffect(() => (url ? onCoverAnswer(url, reload) : undefined), [url, reload]);
-  return preview;
+  const { reload, loading } = preview;
+  // Whether the server is being asked for this cover now — the author's
+  // ask on saving, or a reader's.
+  const subscribe = useCallback((onChange: () => void) => (url ? onCoverAnswer(url, onChange) : () => {}), [url]);
+  const asking = useSyncExternalStore(subscribe, () => (url ? coverBeingMade(url) : false));
+  // The answer is in: look for the row (`onCoverAnswer` has why the
+  // answer, and not a timer, is when). Between the answer and the row
+  // the cover is still on its way, and `making` goes on saying so — a
+  // card let go for that instant would draw the chip, then the cover.
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (!url) return undefined;
+    return onCoverAnswer(url, () => {
+      if (coverBeingMade(url)) return;
+      setSettling(true);
+      reload();
+    });
+  }, [url, reload]);
+  useEffect(() => { if (settling && !loading) setSettling(false); }, [settling, loading]);
+  return { ...preview, making: asking || settling };
 };

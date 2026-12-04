@@ -48,7 +48,7 @@ import { loadWebView, type WebViewComponent } from '../lib/webview';
 import { Image } from 'expo-image';
 import { useVideoPreview, type VideoPreview } from '../lib/data';
 import { colors, font, onPhoto } from '../theme';
-import { PressableScale } from './ui';
+import { PressableScale, Skeleton } from './ui';
 import { Glyph, ICON } from './ui/glyph';
 import { SECONDARY_CONTROL_H } from './ui/layout';
 import VideoSheet from './VideoSheet';
@@ -123,20 +123,55 @@ function Cover({ video, preview, onPress, testID }: { video: NoteVideo; preview:
 }
 
 /**
+ * The frame a cover is about to be in, while the server makes it: the
+ * cover's own shape, pulsing as every waiting surface here does, with
+ * the play disc on it — it plays as the chip does, the wait is for the
+ * picture only.
+ *
+ * Owner, 4 Dec 2026, having saved a note twice and seen a chip sit
+ * there for the fourteen seconds its cover took: nothing said anything
+ * was happening. Chosen over a spinner on the chip, which says so too
+ * but leaves the card to jump from 44 points to nine sixteenths of its
+ * width when the picture lands; here the picture arrives in a frame
+ * that was already its size. Where no cover comes of it the frame
+ * gives way to the chip — the one jump left, and the rare one.
+ */
+function Making({ video, onPress, testID }: { video: NoteVideo; onPress: () => void; testID: string }) {
+  const { label } = useSaid(video);
+  return (
+    <PressableScale
+      onPress={onPress}
+      scaleTo={0.985}
+      haptic="selection"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-busy
+      contentStyle={[s.cover, s.making]}
+      testID={testID}
+    >
+      <Skeleton style={s.pulse} />
+      <View style={[s.playOn, s.playMaking]} pointerEvents="none"><Glyph name="play" size={ICON.nav} color={onPhoto.text} style={s.playOnGlyph} /></View>
+    </PressableScale>
+  );
+}
+
+/**
  * The video on a card that is read in full: its cover where there is
- * one (`useVideoPreview`), the chip where there is not — not yet made,
- * or none to be had. Either is the one press that plays it.
+ * one (`useVideoPreview`), the cover's frame while one is being made,
+ * the chip where there is none to be had. Each is the one press that
+ * plays it.
  */
 export function NoteVideoCard({ video, testID = 'note-video' }: { video: NoteVideo; testID?: string }) {
   const { play, sheet } = usePlayer(video);
-  // The chip until there is a cover; the hook brings one the moment the
-  // server has made it (`onCoverAnswer`), so nothing here keeps time.
-  const { data } = useVideoPreview(video);
+  // The hook brings the cover the moment the server has made it
+  // (`onCoverAnswer`), so nothing here keeps time.
+  const { data, making } = useVideoPreview(video);
+  let drawn = <Chip video={video} onPress={play} testID={testID} />;
+  if (data) drawn = <Cover video={video} preview={data} onPress={play} testID={testID} />;
+  else if (making) drawn = <Making video={video} onPress={play} testID={testID} />;
   return (
     <>
-      {data
-        ? <Cover video={video} preview={data} onPress={play} testID={testID} />
-        : <Chip video={video} onPress={play} testID={testID} />}
+      {drawn}
       {sheet}
     </>
   );
@@ -182,6 +217,12 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1.5, borderColor: onPhoto.text,
   },
   playOnGlyph: { marginLeft: 3 },
+  // The frame with no picture in it yet: the page's own ground rather
+  // than the cover's ink, so a wait does not read as a black, broken
+  // picture; the disc without its hairline, which is drawn for a photo.
+  making: { backgroundColor: 'transparent' },
+  pulse: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 14 },
+  playMaking: { borderWidth: 0, backgroundColor: 'rgba(0,0,0,0.28)' },
   // As drawn for the owner (2 Dec 2026) — a 26pt disc, a hairline, the
   // pill's full radius, 10 under the words — but on the button scale:
   // the drawing's 42 is the secondary step's 44, which is also the least
