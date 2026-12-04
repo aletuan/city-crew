@@ -18,17 +18,25 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../lib/i18n';
 import { colors, font, radius } from '../theme';
 import { fireHaptic, PressableScale } from './ui';
-import { Glyph, ICON } from './ui/glyph';
 
-/** "You are here", at the end of the row for the city the phone chose. */
+/**
+ * "You are here", at the end of the row for the city the phone chose.
+ *
+ * Words alone. It had the filled arrow before them for its first hour
+ * (4 Dec 2026): on the phone that arrow sat a row under the same arrow
+ * on "Near me", in the same accent, and the chosen city leads the recent
+ * list, so the two are always that close — one mark said twice. The
+ * button keeps it, because there it is the state's second signal beside
+ * colour; here the words say it and the row has its tint.
+ *
+ * Weighed with the owner and left: a chip beside the name like "NEW"
+ * (two chips in a row on a young city you are standing in, and "Here"
+ * is curter than the sentence), and no mark at all (the reader is left
+ * to add a lit button to a tinted row to learn why this city).
+ */
 function Here() {
   const { t } = useI18n();
-  return (
-    <View style={s.here} testID="city-here">
-      <Glyph name="navigate" size={ICON.meta} color={colors.accent} />
-      <Text style={s.hereText}>{t('You are here', 'Bạn đang ở đây', '現在地', '你在这里', '你在這裡')}</Text>
-    </View>
-  );
+  return <Text style={s.hereText} testID="city-here">{t('You are here', 'Bạn đang ở đây', '現在地', '你在这里', '你在這裡')}</Text>;
 }
 
 export function CityRow({
@@ -108,7 +116,6 @@ const s = StyleSheet.create({
   title: { color: colors.text, fontSize: 16, fontWeight: font.medium },
   sub: { color: colors.textTertiary, fontSize: 13, lineHeight: 17 },
   on: { color: colors.accent },
-  here: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   hereText: { color: colors.accent, fontSize: 13 },
   // Tabular figures so the column of counts lines up digit for digit;
   // 274 above 43 with proportional numerals reads as a ragged edge.
