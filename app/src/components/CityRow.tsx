@@ -18,9 +18,21 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../lib/i18n';
 import { colors, font, radius } from '../theme';
 import { fireHaptic, PressableScale } from './ui';
+import { Glyph, ICON } from './ui/glyph';
+
+/** "You are here", at the end of the row for the city the phone chose. */
+function Here() {
+  const { t } = useI18n();
+  return (
+    <View style={s.here} testID="city-here">
+      <Glyph name="navigate" size={ICON.meta} color={colors.accent} />
+      <Text style={s.hereText}>{t('You are here', 'Bạn đang ở đây', '現在地', '你在这里', '你在這裡')}</Text>
+    </View>
+  );
+}
 
 export function CityRow({
-  title, sub, count, active, isNew = false, divided, onPress, testID, accessibilityLabel,
+  title, sub, count, active, isNew = false, here = false, divided, onPress, testID, accessibilityLabel,
 }: {
   title: string;
   sub?: string | null;
@@ -30,6 +42,11 @@ export function CityRow({
   active: boolean;
   /** The outlined "NEW" beside the name — a young city. */
   isNew?: boolean;
+  /** The city the app chose from where the phone is: "You are here" at
+   *  the row's end. It is what the sentence under "Use my location" said
+   *  ("On · you're in Hanoi") before that became a button beside the
+   *  search field (4 Dec 2026) — said on the row it is about. */
+  here?: boolean;
   /** A hairline above the row, for every row but a list's first. */
   divided: boolean;
   onPress: () => void;
@@ -70,6 +87,7 @@ export function CityRow({
           </View>
           {sub ? <Text style={s.sub} numberOfLines={2}>{sub}</Text> : null}
         </View>
+        {here && <Here />}
         {count != null && (
           <Text style={[s.count, active && s.on]}>{count}</Text>
         )}
@@ -90,6 +108,8 @@ const s = StyleSheet.create({
   title: { color: colors.text, fontSize: 16, fontWeight: font.medium },
   sub: { color: colors.textTertiary, fontSize: 13, lineHeight: 17 },
   on: { color: colors.accent },
+  here: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  hereText: { color: colors.accent, fontSize: 13 },
   // Tabular figures so the column of counts lines up digit for digit;
   // 274 above 43 with proportional numerals reads as a ragged edge.
   count: {
