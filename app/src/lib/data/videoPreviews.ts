@@ -43,8 +43,9 @@ const askedFor = new Set<string>();
 const drawing = new Map<string, Set<() => void>>();
 
 /**
- * Hear when `video-preview` has answered about this video — whichever
- * way it answered. Returns the way to stop hearing.
+ * Hear when an ask about this video goes out to `video-preview` and
+ * when it has answered — whichever way it answered; `coverBeingMade`
+ * says which of the two it was. Returns the way to stop hearing.
  *
  * A card that found no cover used to look once more ten seconds on. The
  * server was measured at seven seconds, once; on 4 Dec 2026 it took
@@ -62,9 +63,23 @@ export function onCoverAnswer(url: string, heard: () => void): () => void {
   return () => { set.delete(heard); if (!set.size) drawing.delete(url); };
 }
 
+// The videos an ask is out for now.
+const making = new Set<string>();
+
+/** Whether the server is being asked for this video's cover right now —
+ *  what the card draws its waiting frame from (`useVideoPreview`). */
+export const coverBeingMade = (url: string): boolean => making.has(url);
+
+const tell = (url: string) => { for (const heard of [...(drawing.get(url) ?? [])]) heard(); };
+
+// Whoever is drawing the video hears twice: as the ask goes out, so the
+// wait can be shown, and when its answer is in.
 async function ask(url: string): Promise<void> {
+  making.add(url);
+  tell(url);
   await askVideoPreview(url);
-  for (const heard of [...(drawing.get(url) ?? [])]) heard();
+  making.delete(url);
+  tell(url);
 }
 
 /**
@@ -113,4 +128,5 @@ export async function askForCover(url: string): Promise<void> {
 export function forgetAskedCovers(): void {
   askedFor.clear();
   drawing.clear();
+  making.clear();
 }

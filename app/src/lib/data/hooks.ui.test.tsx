@@ -40,6 +40,7 @@ const q = vi.hoisted(() => ({
   fetchVideoPreview: vi.fn(),
   askForCover: vi.fn(),
   onCoverAnswer: vi.fn(),
+  coverBeingMade: vi.fn(),
 }));
 // The count, as a plain function rather than a `vi.fn`: a spy attaches
 // its own handler to every promise it returns, to record how it settled,
@@ -66,7 +67,7 @@ vi.mock('./people', () => ({
   fetchPlacesInCommon: q.fetchPlacesInCommon, fetchListsLikedInCommon: q.fetchListsLikedInCommon, fetchRoleOf: q.fetchRoleOf,
 }));
 vi.mock('./shares', () => ({ fetchMyListShares: q.fetchMyListShares }));
-vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview, askForCover: q.askForCover, onCoverAnswer: q.onCoverAnswer }));
+vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview, askForCover: q.askForCover, onCoverAnswer: q.onCoverAnswer, coverBeingMade: q.coverBeingMade }));
 vi.mock('./stats', () => ({
   fetchCollectionStats: q.fetchCollectionStats,
   fetchListUse: q.fetchListUse,
@@ -813,7 +814,7 @@ describe('useVideoPreview', () => {
   }
   beforeEach(async () => {
     forgetSharedFetches();
-    q.fetchVideoPreview.mockReset();
+    q.fetchVideoPreview.mockReset(); q.askForCover.mockReset(); q.onCoverAnswer.mockReset(); q.coverBeingMade.mockReset();
     frames.length = 0;
     await AsyncStorage.removeItem(cacheKey('videopreview', `tiktok-${VIDEO.id}`));
   });
@@ -836,27 +837,80 @@ describe('useVideoPreview', () => {
 
   // A check-in older than covers, or one whose cover failed when it was
   // saved: whoever reads it asks, by the video's address.
+  // The asks, as `./videoPreviews` holds them: who listens, and whether
+  // one is out. `say(true)` is an ask going out, `say(false)` its answer.
+  const asks = { out: false, heard: new Set<() => void>() };
+  const say = (out: boolean) => act(() => { asks.out = out; for (const l of [...asks.heard]) l(); });
+  const wire = () => {
+    asks.out = false; asks.heard.clear();
+    q.coverBeingMade.mockImplementation(() => asks.out);
+    q.onCoverAnswer.mockImplementation((_url: string, l: () => void) => { asks.heard.add(l); return () => { asks.heard.delete(l); }; });
+  };
+  const made: boolean[] = [];
+  function Waiting({ video }: { video: typeof VIDEO | null }) {
+    const f = useVideoPreview(video);
+    made.push(f.making);
+    frames.push(`${f.data?.title ?? '-'}|${f.making}`);
+    return null;
+  }
+
   // The answer to an ask is when the cover is there (or is not): the
   // hook looks again then, and stops listening when its card has gone.
-  it('looks again when the server answers an ask about its video, and not after it has gone', async () => {
-    const off = vi.fn();
-    q.onCoverAnswer.mockReturnValue(off);
-    q.fetchVideoPreview.mockResolvedValueOnce(null).mockResolvedValue(COVER);
-    const page = render(<Card video={VIDEO} />);
-    await waitFor(() => expect(frames.at(-1)).toBe('-|false'));
+  it('says a cover is being made from the ask to the row, and looks for the row at the answer', async () => {
+    wire(); made.length = 0;
+    let land!: (v: typeof COVER | null) => void;
+    q.fetchVideoPreview.mockResolvedValueOnce(null).mockImplementationOnce(() => new Promise((r) => { land = r; }));
+    const page = render(<Waiting video={VIDEO} />);
+    await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(1));
+    expect(made.at(-1)).toBe(false);
     expect(q.onCoverAnswer).toHaveBeenCalledWith(VIDEO.url, expect.any(Function));
-    const heard = q.onCoverAnswer.mock.calls.at(-1)![1] as () => void;
-    act(() => heard());
-    await waitFor(() => expect(frames.at(-1)).toBe(`${COVER.title}|false`));
-    expect(q.fetchVideoPreview).toHaveBeenCalledTimes(2);
-    expect(off).not.toHaveBeenCalled();
+
+    say(true);
+    expect(made.at(-1)).toBe(true);
+    // Out is not answered: nothing is looked for yet.
+    expect(q.fetchVideoPreview).toHaveBeenCalledTimes(1);
+
+    say(false);
+    await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(2));
+    // Answered, the row not read yet: still on its way — never a frame
+    // that says "no cover, nothing coming" between the two.
+    expect(made.at(-1)).toBe(true);
+    const from = frames.length;
+    await act(async () => { land(COVER); });
+    await waitFor(() => expect(made.at(-1)).toBe(false));
+    expect(frames.slice(from)).not.toContain('-|false');
+    expect(frames.at(-1)).toBe(`${COVER.title}|false`);
+
     page.unmount();
-    expect(off).toHaveBeenCalled();
+    expect(asks.heard.size).toBe(0);
   });
 
-  it('listens for no answer where there is no video', () => {
-    render(<Card video={null} />);
+  it('stops saying so when the answer brought no cover', async () => {
+    wire(); made.length = 0;
+    q.fetchVideoPreview.mockResolvedValue(null);
+    render(<Waiting video={VIDEO} />);
+    await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(1));
+    say(true);
+    say(false);
+    await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(made.at(-1)).toBe(false));
+    expect(frames.at(-1)).toBe('-|false');
+  });
+
+  it('draws the wait from the first frame for a card that mounts while its cover is asked for', async () => {
+    wire(); made.length = 0; asks.out = true;
+    q.fetchVideoPreview.mockResolvedValue(null);
+    render(<Waiting video={VIDEO} />);
+    expect(made[0]).toBe(true);
+    await waitFor(() => expect(q.fetchVideoPreview).toHaveBeenCalledTimes(1));
+  });
+
+  it('listens for no answer, and waits for none, where there is no video', () => {
+    wire(); made.length = 0; asks.out = true;
+    render(<Waiting video={null} />);
     expect(q.onCoverAnswer).not.toHaveBeenCalled();
+    expect(q.coverBeingMade).not.toHaveBeenCalled();
+    expect(made).toEqual([false]);
   });
 
   it('asks for the cover of a video found without one', async () => {

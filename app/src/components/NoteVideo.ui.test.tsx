@@ -24,10 +24,11 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 const cover = vi.hoisted(() => ({
   state: { loaded: true, loading: false, data: null as null | { title: string | null; uri: string; width: number | null; height: number | null } },
   reload: vi.fn(),
+  making: false,
   asked: [] as unknown[],
 }));
 vi.mock('../lib/data', () => ({
-  useVideoPreview: (video: unknown) => { cover.asked.push(video); return { ...cover.state, error: null, loadedAt: null, fromCache: false, reload: cover.reload }; },
+  useVideoPreview: (video: unknown) => { cover.asked.push(video); return { ...cover.state, error: null, loadedAt: null, fromCache: false, reload: cover.reload, making: cover.making }; },
 }));
 
 import { NoteVideoCard, NoteVideoChip, NoteVideoMark } from './NoteVideo';
@@ -37,7 +38,7 @@ const video = videoIn(`${FULL}?_r=1&_t=ZS-9BtZMIqaeiC`).video!;
 const open = vi.spyOn(Linking, 'openURL');
 
 beforeEach(() => {
-  cover.state = { loaded: true, loading: false, data: null }; cover.reload.mockReset(); cover.asked.length = 0;
+  cover.state = { loaded: true, loading: false, data: null }; cover.reload.mockReset(); cover.making = false; cover.asked.length = 0;
   i18n.lang = 'en'; web.has = false; web.loaded = 0; open.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -178,5 +179,52 @@ describe('NoteVideoCard', () => {
     cover.state = { loaded: true, loading: false, data: COVER };
     page.rerender(<NoteVideoCard video={video} />);
     expect(screen.getByTestId('note-video').querySelector('img')?.getAttribute('src')).toBe(COVER.uri);
+  });
+
+  // Owner, 4 Dec 2026: fourteen seconds of a chip said nothing was
+  // happening. While the cover is made the card holds its frame.
+  describe('while its cover is being made', () => {
+    it('is the cover’s frame with no picture and no words, said to be busy — and still plays', async () => {
+      cover.making = true;
+      render(<NoteVideoCard video={video} />);
+      const frame = screen.getByTestId('note-video');
+      expect(frame.textContent).toBe('');
+      expect(frame.querySelector('img')).toBeNull();
+      expect(frame.getAttribute('aria-busy')).toBe('true');
+      expect(frame.getAttribute('aria-label')).toBe('Video by @damdalat_ on TikTok');
+      web.has = true;
+      fireEvent.click(frame);
+      expect(await screen.findByTestId('video-sheet')).toBeTruthy();
+    });
+
+    it('gives way to the picture when it lands, in the same place', () => {
+      cover.making = true;
+      const page = render(<NoteVideoCard video={video} />);
+      cover.making = false; cover.state = { loaded: true, loading: false, data: COVER };
+      page.rerender(<NoteVideoCard video={video} />);
+      const card = screen.getByTestId('note-video');
+      expect(card.querySelector('img')?.getAttribute('src')).toBe(COVER.uri);
+      expect(card.getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('gives way to the chip when no cover came of it', () => {
+      cover.making = true;
+      const page = render(<NoteVideoCard video={video} />);
+      cover.making = false;
+      page.rerender(<NoteVideoCard video={video} />);
+      expect(screen.getByTestId('note-video').textContent).toBe('TikTok · @damdalat_');
+    });
+
+    it('draws the picture it already has, whatever is being asked', () => {
+      cover.making = true; cover.state = { loaded: true, loading: false, data: COVER };
+      render(<NoteVideoCard video={video} />);
+      expect(screen.getByTestId('note-video').querySelector('img')).not.toBeNull();
+    });
+
+    it('is never drawn by the chip alone', () => {
+      cover.making = true;
+      render(<NoteVideoChip video={video} />);
+      expect(screen.getByTestId('note-video').textContent).toBe('TikTok · @damdalat_');
+    });
   });
 });

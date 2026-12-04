@@ -131,6 +131,13 @@ What is built on it:
   was not drawn until the page was left and opened again — the owner saved
   the note twice and still saw a chip. Now the ask's answer is the moment
   (`onCoverAnswer`): the author's on saving, a reader's on finding none.
+- **While a cover is made, the card holds its frame** (owner, 4 Dec 2026). The
+  cover's 16:9 shape, pulsing, with the play disc — it plays as the chip does.
+  The wait runs from one second to fifteen, and a chip for all of it said
+  nothing was happening. Chosen over a spinner on the chip, which leaves the
+  card to jump when the picture lands. Where no cover comes of it the frame
+  gives way to the chip. `useVideoPreview` says `making` from the ask going
+  out to the row being read.
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
   page, a visit that links a video and has no photographs of its own wears no
   picture of the place — the video is its picture, cover or chip. The place's

@@ -11,7 +11,7 @@ vi.mock('../supabase', async () => {
   return { supabase: h.fake.client };
 });
 
-import { askForCover, fetchVideoPreview, forgetAskedCovers, makeCover, onCoverAnswer } from './videoPreviews';
+import { askForCover, coverBeingMade, fetchVideoPreview, forgetAskedCovers, makeCover, onCoverAnswer } from './videoPreviews';
 
 const ID = '7710571301353606408';
 beforeEach(() => { h.fake.reset(); forgetAskedCovers(); });
@@ -84,30 +84,47 @@ describe('askForCover', () => {
     expect(asks()).toEqual([]);
   });
 
-  it('tells whoever is drawing the video when the answer is in — them, and nobody drawing another', async () => {
-    const mine = vi.fn(); const twin = vi.fn(); const other = vi.fn(); const gone = vi.fn();
+  // Twice: as the ask goes out (the wait can be drawn) and when its
+  // answer is in (the cover can be looked for).
+  it('tells whoever is drawing the video as the ask goes out and when it is answered — them, and nobody drawing another', async () => {
+    const seen: boolean[] = [];
+    const mine = vi.fn(() => { seen.push(coverBeingMade(URL)); });
+    const twin = vi.fn(); const other = vi.fn(); const gone = vi.fn();
     onCoverAnswer(URL, mine); onCoverAnswer(URL, twin); onCoverAnswer(`${URL}9`, other);
     onCoverAnswer(URL, gone)();
+    expect(coverBeingMade(URL)).toBe(false);
     h.fake.replies(signedIn, { data: { ok: true } });
     const asked = askForCover(URL);
-    expect(mine).not.toHaveBeenCalled();
+    // The session is read first: nothing is out yet.
+    expect(seen).toEqual([]);
     await asked;
-    expect([mine.mock.calls.length, twin.mock.calls.length, other.mock.calls.length, gone.mock.calls.length]).toEqual([1, 1, 0, 0]);
+    expect(seen).toEqual([true, false]);
+    expect(coverBeingMade(`${URL}9`)).toBe(false);
+    expect([twin.mock.calls.length, other.mock.calls.length, gone.mock.calls.length]).toEqual([2, 0, 0]);
   });
 
   it('tells them whatever the answer was, and nobody when nothing was asked', async () => {
-    const heard = vi.fn();
-    const off = onCoverAnswer(URL, heard);
+    const seen: boolean[] = [];
+    const off = onCoverAnswer(URL, () => { seen.push(coverBeingMade(URL)); });
     h.fake.replies(signedIn, { throws: new Error('offline') }, { data: { session: null }, error: null });
     await askForCover(URL);
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([true, false]);
     // Already asked this opening: silence.
     await askForCover(URL);
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(2);
     // The last listener gone, a later answer has nobody to tell.
     off();
     await makeCover(URL);
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(2);
+    expect(coverBeingMade(URL)).toBe(false);
+  });
+
+  it('is making nothing for a guest', async () => {
+    const heard = vi.fn();
+    onCoverAnswer(URL, heard);
+    h.fake.replies({ data: { session: null }, error: null });
+    await askForCover(URL);
+    expect(heard).not.toHaveBeenCalled();
   });
 });
 
@@ -122,7 +139,8 @@ describe('makeCover', () => {
     await makeCover(URL);
     await makeCover(URL);
     expect(h.fake.log.map((c) => c.op)).toEqual(['invoke', 'invoke']);
-    expect(heard).toHaveBeenCalledTimes(2);
+    // Out and answered, for each.
+    expect(heard).toHaveBeenCalledTimes(4);
   });
 
   it('is this opening’s ask for the video: the card that finds no cover sends no second', async () => {
