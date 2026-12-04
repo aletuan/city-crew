@@ -320,6 +320,10 @@ describe('"Use my location"', () => {
     const marks = screen.getAllByTestId('city-here');
     expect(marks).toHaveLength(1);
     expect(marks[0].textContent).toBe('You are here');
+    // Words alone: the arrow is the button's, a row above, and was one
+    // mark said twice.
+    expect(marks[0].querySelector('[data-glyph], svg, [role="img"]')).toBeNull();
+    expect(marks[0].children).toHaveLength(0);
     expect((marks[0].closest('[aria-selected="true"]') as HTMLElement).textContent).toContain('Hanoi');
     unmount();
     ctx.mode = 'manual';
