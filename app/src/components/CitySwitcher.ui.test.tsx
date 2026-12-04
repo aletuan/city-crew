@@ -210,7 +210,7 @@ describe('"Use my location"', () => {
   // called inside a callback — which is a fault, had it been one.
   it('runs the action behind it', async () => {
     render(<CitySwitcherModal visible onClose={() => {}} />);
-    fireEvent.click(screen.getByText('Use my location'));
+    fireEvent.click(screen.getByTestId('city-near-me'));
     await waitFor(() => expect(followMyLocation).toHaveBeenCalled());
   });
 
@@ -219,11 +219,11 @@ describe('"Use my location"', () => {
     followMyLocation.mockImplementation(() => new Promise<boolean>((r) => { release = r; }));
     render(<CitySwitcherModal visible onClose={() => {}} />);
 
-    fireEvent.click(screen.getByText('Use my location'));
-    expect(await screen.findByText('Locating…')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('city-near-me'));
+    expect(await screen.findByText('Finding…')).toBeTruthy();
 
     release(true);
-    await waitFor(() => expect(screen.queryByText('Locating…')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Finding…')).toBeNull());
   });
 
   // A second tap while the first is still out would ask the platform twice
@@ -232,10 +232,10 @@ describe('"Use my location"', () => {
     followMyLocation.mockImplementation(() => new Promise<boolean>(() => {}));
     render(<CitySwitcherModal visible onClose={() => {}} />);
 
-    const row = screen.getByText('Use my location');
+    const row = screen.getByTestId('city-near-me');
     fireEvent.click(row);
-    await screen.findByText('Locating…');
-    fireEvent.click(screen.getByText('Locating…'));
+    await screen.findByText('Finding…');
+    fireEvent.click(screen.getByText('Finding…'));
 
     expect(followMyLocation).toHaveBeenCalledOnce();
   });
@@ -243,7 +243,7 @@ describe('"Use my location"', () => {
   it('closes once a city was found', async () => {
     const onClose = vi.fn();
     render(<CitySwitcherModal visible onClose={onClose} />);
-    fireEvent.click(screen.getByText('Use my location'));
+    fireEvent.click(screen.getByTestId('city-near-me'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -256,7 +256,7 @@ describe('"Use my location"', () => {
     followMyLocation.mockImplementationOnce(async () => false);
     render(<CitySwitcherModal visible onClose={onClose} />);
 
-    fireEvent.click(screen.getByText('Use my location'));
+    fireEvent.click(screen.getByTestId('city-near-me'));
     expect(await screen.findByText(/check location access/i)).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
     expect(setCity).not.toHaveBeenCalled();
@@ -265,27 +265,66 @@ describe('"Use my location"', () => {
   it('treats an unexpected failure the same as an empty hand', async () => {
     followMyLocation.mockImplementationOnce(async () => { throw new Error('bridge died'); });
     render(<CitySwitcherModal visible onClose={() => {}} />);
-    fireEvent.click(screen.getByText('Use my location'));
+    fireEvent.click(screen.getByTestId('city-near-me'));
     expect(await screen.findByText(/check location access/i)).toBeTruthy();
   });
 
-  // "On" alone answered half the question — the subtitle names the city
-  // the auto choice resolved to.
-  it('names the city the app chose for you', () => {
+  // ── beside the search field (owner, 4 Dec 2026) ──
+  //
+  // The well's sentence is kept three ways: the button's own state, the
+  // city's row, and the whole sentence aloud.
+  const near = () => screen.getByTestId('city-near-me');
+  // The button's drawn face: `PressableScale` puts the test id on its
+  // wrapper and the style on the content inside it.
+  const face = () => [near(), ...near().querySelectorAll('*')].find((e) => getComputedStyle(e).height === '44px') as HTMLElement;
+
+  it('stands beside the search field, at its height, with a word on it', () => {
     render(<CitySwitcherModal visible onClose={() => {}} />);
-    expect(screen.getByText(/you're in Hanoi/i)).toBeTruthy();
+    const field = screen.getByTestId('city-search');
+    const row = (field.parentElement as HTMLElement).parentElement as HTMLElement;
+    expect(row.contains(near())).toBe(true);
+    expect(getComputedStyle(row).flexDirection).toBe('row');
+    expect(face()).toBeTruthy();
+    expect(getComputedStyle(field.parentElement as HTMLElement).height).toBe('44px');
+    expect(near().textContent).toBe('Near me');
   });
 
-  it('falls back to the plain sentence while no city has resolved', () => {
-    ctx.city = null;
-    render(<CitySwitcherModal visible onClose={() => {}} />);
-    expect(screen.getByText(/nearest city is selected for you/i)).toBeTruthy();
-  });
-
-  it('says so too when the choice was made by hand', () => {
+  it('shows that the city follows the phone in more than colour, and says the old sentence aloud', () => {
+    const { unmount } = render(<CitySwitcherModal visible onClose={() => {}} />);
+    expect(near().getAttribute('aria-pressed')).toBe('true');
+    expect(near().getAttribute('aria-label')).toBe('Use my location. On · you\'re in Hanoi');
+    const on = getComputedStyle(face()).backgroundColor;
+    unmount();
     ctx.mode = 'manual';
     render(<CitySwitcherModal visible onClose={() => {}} />);
-    expect(screen.getByText(/picking manually/i)).toBeTruthy();
+    expect(near().getAttribute('aria-pressed')).toBe('false');
+    expect(near().getAttribute('aria-label')).toBe('Use my location. Currently picking manually');
+    expect(getComputedStyle(face()).backgroundColor).not.toBe(on);
+  });
+
+  it('falls back to the plain sentence while no city has resolved, and says it is locating while it is', async () => {
+    ctx.city = null;
+    let release: (found: boolean) => void = () => {};
+    followMyLocation.mockImplementation(() => new Promise<boolean>((r) => { release = r; }));
+    render(<CitySwitcherModal visible onClose={() => {}} />);
+    expect(near().getAttribute('aria-label')).toBe('Use my location. On · nearest city is selected for you');
+    fireEvent.click(near());
+    await screen.findByText('Finding…');
+    expect(near().getAttribute('aria-label')).toBe('Use my location. Locating…');
+    release(false);
+    await waitFor(() => expect(near().textContent).toBe('Near me'));
+  });
+
+  it('marks the city it chose for you on that city’s row, and no row when you chose', () => {
+    const { unmount } = render(<CitySwitcherModal visible onClose={() => {}} />);
+    const marks = screen.getAllByTestId('city-here');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent).toBe('You are here');
+    expect((marks[0].closest('[aria-selected="true"]') as HTMLElement).textContent).toContain('Hanoi');
+    unmount();
+    ctx.mode = 'manual';
+    render(<CitySwitcherModal visible onClose={() => {}} />);
+    expect(screen.queryByTestId('city-here')).toBeNull();
   });
 });
 
@@ -384,6 +423,9 @@ describe('the city sheet and the keyboard', () => {
 describe('recent cities and the whole list', () => {
   const rows = (prefix: string) =>
     [...document.querySelectorAll(`[data-testid^="${prefix}"]`)].map((r) => r.textContent);
+  // Chosen by hand, so a row is its name and nothing else: "You are
+  // here" on the city the phone chose is held by its own test above.
+  beforeEach(() => { ctx.mode = 'manual'; });
 
   it('puts the cities shown lately on top, then the other cities A to Z', () => {
     ctx.recent = ['hanoi', 'danang'];
