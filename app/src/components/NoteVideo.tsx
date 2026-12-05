@@ -45,6 +45,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../lib/i18n';
 import { serviceName, type NoteVideo } from '../lib/noteVideo';
 import { loadWebView, type WebViewComponent } from '../lib/webview';
+import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { useVideoPreview, type VideoPreview } from '../lib/data';
 import { colors, font, onPhoto } from '../theme';
@@ -117,7 +118,11 @@ function Cover({ video, preview, onPress, testID }: { video: NoteVideo; preview:
       testID={testID}
     >
       <Image source={{ uri: preview.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} cachePolicy="memory-disk" />
-      <View style={s.playOn} pointerEvents="none"><Glyph name="play" size={ICON.nav} color={onPhoto.text} style={s.playOnGlyph} /></View>
+      <View style={s.playOn} pointerEvents="none">
+        <BlurView intensity={GLASS} tint="default" style={StyleSheet.absoluteFill} testID={`${testID}-glass`} />
+        <View style={s.playVeil} />
+        <Glyph name="play" size={ICON.action} color={onPhoto.text} style={s.playOnGlyph} />
+      </View>
     </PressableScale>
   );
 }
@@ -150,7 +155,7 @@ function Making({ video, onPress, testID }: { video: NoteVideo; onPress: () => v
       testID={testID}
     >
       <Skeleton style={s.pulse} />
-      <View style={[s.playOn, s.playMaking]} pointerEvents="none"><Glyph name="play" size={ICON.nav} color={onPhoto.text} style={s.playOnGlyph} /></View>
+      <View style={[s.playOn, s.playMaking]} pointerEvents="none"><Glyph name="play" size={ICON.action} color={onPhoto.text} style={s.playOnGlyph} /></View>
     </PressableScale>
   );
 }
@@ -201,6 +206,16 @@ export function NoteVideoMark({ video, testID = 'note-video-mark' }: { video: No
   );
 }
 
+// The play mark on a cover: 44 across — the size a single frosted disc
+// is in the players this was weighed against, and small enough on a
+// 16:9 cover (a quarter of its height on the narrowest phone) to be a
+// mark on the picture rather than a thing in front of it.
+const PLAY = 44;
+// How far the picture under the mark is blurred, on expo-blur's 0–100:
+// the frost has to read on a disc 44 across, where there is little
+// picture to blur. Chosen in a drawing, not on a phone.
+const GLASS = 40;
+
 const s = StyleSheet.create({
   // 16:9, the shape the service's picture came in (960×540 for the
   // issue's video), whatever one later comes in: the card keeps one
@@ -210,19 +225,36 @@ const s = StyleSheet.create({
     marginTop: 10, width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden',
     backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center',
   },
-  // 56 across, a hairline of the photo's ink: the mark of "plays", not
-  // a control of its own — the whole cover is the press.
+  // The mark of "plays", not a control of its own — the whole cover is
+  // the press. One layer of frosted glass, `PLAY` across, a solid
+  // triangle and no rim (owner, 5 Dec 2026). It was a 56pt disc of 45%
+  // black with a 1.5pt white rim and a 22pt triangle: three things
+  // stacked, and the rim the one that made it an old player's button.
+  // Weighed against the triangle alone, which sinks into a bright or
+  // busy picture and has only its shadow to stand on, and against a
+  // 30pt badge in a corner, which leaves the picture clear and says
+  // "video" too quietly beside the check-in photographs in the same feed.
   playOn: {
-    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1.5, borderColor: onPhoto.text,
+    width: PLAY, height: PLAY, borderRadius: PLAY / 2, overflow: 'hidden',
+    alignItems: 'center', justifyContent: 'center',
   },
-  playOnGlyph: { marginLeft: 3 },
+  // Under the triangle, over the glass: blurred sky is still white, and
+  // a white triangle on it is gone. 30% black is what kept the glass
+  // from greying in the drawing; on a picture that is pure white it
+  // leaves the triangle 2.1:1 (white on #B2B2B2, computed), under the
+  // 3:1 a mark should have — 42% would reach it and is most of the way
+  // back to the 45% disc this replaced. Taken for the frames a video
+  // has, which are not white, and because the cover is pressed whole
+  // and said aloud. Not seen on a phone at the time of writing.
+  playVeil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.3)' },
+  // A play triangle's weight is to its left; two points right centre it.
+  playOnGlyph: { marginLeft: 2 },
   // The frame with no picture in it yet: the page's own ground rather
   // than the cover's ink, so a wait does not read as a black, broken
-  // picture; the disc without its hairline, which is drawn for a photo.
+  // picture; the disc a plain tint, there being no picture to frost.
   making: { backgroundColor: 'transparent' },
   pulse: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 14 },
-  playMaking: { borderWidth: 0, backgroundColor: 'rgba(0,0,0,0.28)' },
+  playMaking: { backgroundColor: 'rgba(0,0,0,0.28)' },
   // As drawn for the owner (2 Dec 2026) — a 26pt disc, a hairline, the
   // pill's full radius, 10 under the words — but on the button scale:
   // the drawing's 42 is the secondary step's 44, which is also the least
