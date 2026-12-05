@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
   saved: [] as [string, string | null][],
   fail: false,
   asked: [] as (string[] | null)[],
+  landed: true,
+  more: {} as Record<string, unknown[]>,
+  prefetched: [] as [string[], string][],
   still: false,
   to: { x: 22, y: 100, w: 300, h: 150 } as { x: number; y: number; w: number; h: number } | null,
 }));
@@ -30,7 +33,10 @@ vi.mock('../lib/coverMorph', async (orig) => ({
 
 vi.mock('../lib/data', async (orig) => ({
   ...(await orig<typeof import('../lib/data')>()),
-  usePlacePhotos: (slugs: string[] | null) => { state.asked.push(slugs); return { data: {} }; },
+  usePlacePhotos: (slugs: string[] | null) => {
+    state.asked.push(slugs);
+    return { data: state.landed ? state.more : {}, loadedAt: slugs && state.landed ? 1 : null };
+  },
   setCollectionCover: async (slug: string, id: string | null) => {
     if (state.fail) throw new Error('x');
     state.saved.push([slug, id]);
@@ -44,9 +50,9 @@ vi.mock('react-native', async (orig) => {
 // expo-image draws a bare <img> here, without its style: this one says what
 // the page asked of it, which is what the hero's own logic decides.
 vi.mock('expo-image', () => ({
-  Image: ({ testID, style, source }: { testID?: string; style?: unknown; source: { uri: string } }) => (
+  Image: Object.assign(({ testID, style, source }: { testID?: string; style?: unknown; source: { uri: string } }) => (
     <div data-testid={testID ?? 'image'} data-uri={source.uri} data-hidden={String(StyleSheet.flatten(style as never)?.opacity === 0)} data-round={String((StyleSheet.flatten(style as never) as { borderBottomLeftRadius?: number } | undefined)?.borderBottomLeftRadius ?? 0)} />
-  ),
+  ), { prefetch: async (uris: string[], how: string) => { state.prefetched.push([uris, how]); return true; } }),
 }));
 
 import CollectionHero from './CollectionHero';
@@ -182,6 +188,9 @@ describe('CollectionHero on your own list', () => {
     state.saved = [];
     state.fail = false;
     state.asked = [];
+    state.landed = true;
+    state.more = {};
+    state.prefetched = [];
   });
 
   it('is only a picture on somebody else’s list: no camera, no door', () => {
@@ -204,11 +213,49 @@ describe('CollectionHero on your own list', () => {
     expect(sheetOpen()).toBe(true);
   });
 
-  it('asks for every place’s photographs only once the sheet is wanted', () => {
+  // Asked with the page, not with the sheet (owner, 5 Dec 2026): the sheet
+  // used to open on one tile a place and be made again when the rest came.
+  it('asks for every place’s photographs as soon as the list is yours, sheet or no sheet', () => {
     render(<CollectionHero list={mine()} members={[HEIM, SAM]} owned />);
-    expect(state.asked.every((a) => a === null)).toBe(true);
-    open();
     expect(state.asked.at(-1)).toEqual(['heim', 'sam']);
+    expect(sheetOpen()).toBe(false);
+  });
+
+  it('asks for none of them on somebody else’s list, and warms nothing', () => {
+    render(<CollectionHero list={mine()} members={[HEIM, SAM]} />);
+    expect(state.asked.every((a) => a === null)).toBe(true);
+    expect(state.prefetched).toEqual([]);
+  });
+
+  it('warms the first screen of the sheet, cover first, once the photographs are in', () => {
+    const MANY = shots('many', Array.from({ length: 12 }, (_, i) => `m${i}`));
+    const cover = { id: 'm5', photo_uri: 'https://x/m5.jpg', place: { slug: 'many' } };
+    state.landed = false;
+    const { rerender } = render(<CollectionHero list={mine(cover, [MANY])} members={[MANY]} owned />);
+    // Not while the tiles are still the page's own covers.
+    expect(state.prefetched).toEqual([]);
+    state.landed = true;
+    rerender(<CollectionHero list={mine(cover, [MANY])} members={[MANY]} owned />);
+    // Nine: three rows of three, in the grid's order — the cover the list has leads.
+    expect(state.prefetched).toEqual([[
+      ['m5', 'm0', 'm1', 'm2', 'm3', 'm4', 'm6', 'm7', 'm8'].map((id) => `https://x/${id}.jpg`), 'memory-disk',
+    ]]);
+    // And once: a render that builds the same set again asks for nothing.
+    rerender(<CollectionHero list={mine(cover, [MANY])} members={[MANY]} owned />);
+    expect(state.prefetched).toHaveLength(1);
+  });
+
+  // 62 downloads raced for nine tiles' worth of screen; a list of rows
+  // mounts four rows on opening and the rest as they come near.
+  it('mounts the first four rows of a long list on opening, not every photograph', () => {
+    const MANY = shots('many', Array.from({ length: 40 }, (_, i) => `m${i}`));
+    render(<CollectionHero list={mine(null, [MANY])} members={[MANY]} owned />);
+    open();
+    const tiles = screen.getAllByRole('button').filter((b) => /^(Auto|many, photo)/.test(b.getAttribute('aria-label') ?? ''));
+    // Auto and eleven photographs: twelve cells, three to a row.
+    expect(tiles.map((b) => b.getAttribute('aria-label'))).toEqual(
+      ['Auto', ...Array.from({ length: 11 }, (_, i) => `many, photo ${i + 1} of 40`)],
+    );
   });
 
   it('puts a tapped photograph on the cover at once, and says it is only a look', () => {
