@@ -126,6 +126,8 @@ describe('NoteVideoCard', () => {
     expect(card.getAttribute('role')).toBe('button');
     expect(card.getAttribute('aria-label')).toBe('1 ngày thật ĐẬM lạt. Video by @damdalat_ on TikTok');
     // Owner, 3 Dec 2026: the picture and the disc, nothing written on it.
+    // The disc is glass over the picture (owner, 5 Dec 2026).
+    expect(screen.getByTestId('note-video-glass')).toBeTruthy();
     expect(card.textContent).toBe('');
     // The picture is the one in our bucket — nothing here is TikTok's.
     const drawn = [...card.querySelectorAll('img')].map((el) => el.getAttribute('src'));
@@ -190,6 +192,8 @@ describe('NoteVideoCard', () => {
       const frame = screen.getByTestId('note-video');
       expect(frame.textContent).toBe('');
       expect(frame.querySelector('img')).toBeNull();
+      // No picture, so nothing to frost.
+      expect(screen.queryByTestId('note-video-glass')).toBeNull();
       expect(frame.getAttribute('aria-busy')).toBe('true');
       expect(frame.getAttribute('aria-label')).toBe('Video by @damdalat_ on TikTok');
       web.has = true;
