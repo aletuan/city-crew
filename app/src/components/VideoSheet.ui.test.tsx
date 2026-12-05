@@ -35,6 +35,13 @@ const Web = (({ ref, ...props }: Props & { ref?: React.Ref<{ injectJavaScript: (
   return <div data-testid="video-sheet-player" />;
 }) as unknown as WebViewComponent;
 const says = (m: unknown) => given.onMessage({ nativeEvent: { data: typeof m === 'string' ? m : JSON.stringify(m) } });
+// A page as the injected script meets it: where it is, and nothing it
+// can call unless a test gives it.
+const aPage = (referrer = '') => ({
+  location: { host: 'www.tiktok.com', pathname: '/player/v1/7710571301353606408', href: PLAYER },
+  document: { referrer },
+  URL,
+});
 const onClose = vi.fn();
 const open = vi.spyOn(Linking, 'openURL');
 const show = (v: typeof video | null = video, W: WebViewComponent | null = Web) =>
@@ -106,7 +113,7 @@ describe('VideoSheet', () => {
     show();
     expect(screen.queryByTestId('video-sheet-broken')).toBeNull();
     await act(async () => { fail(); });
-    expect(screen.getByTestId('video-sheet-broken').textContent).toBe(`This video can’t be played here.${why}`);
+    expect(screen.getByTestId('video-sheet-broken').textContent).toContain(`This video can’t be played here.${why}`);
     expect(screen.getByTestId('video-sheet-why').textContent).toBe(why);
     expect(screen.getByTestId('video-sheet-out')).toBeTruthy();
   });
@@ -187,10 +194,13 @@ describe('VideoSheet', () => {
     const heard: string[] = [];
     const listeners: ((e: { data: unknown }) => void)[] = [];
     const page = {
+      ...aPage(),
       addEventListener: (type: string, fn: (e: { data: unknown }) => void) => { if (type === 'message') listeners.push(fn); },
       ReactNativeWebView: { postMessage: (m: string) => { heard.push(m); } } as { postMessage: (m: string) => void } | undefined,
     };
     new Function('window', script)(page);
+    // The trail's first line, about the page itself; the player's follow.
+    heard.length = 0;
     expect(listeners).toHaveLength(1);
     const say = (data: unknown) => listeners[0]({ data });
     say({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 1001 } });
@@ -222,5 +232,126 @@ describe('VideoSheet', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('video-sheet-close')); });
     page.rerender(<VideoSheet video={video} WebView={Web} onClose={onClose} />);
     expect(screen.queryByTestId('video-sheet-broken')).toBeNull();
+  });
+
+  // ── the trail ──
+  //
+  // `player 2005` said TikTok's player gave up and not what it had been
+  // refused (5 Dec 2026). The page's own account goes under the cause.
+  describe('the trail under a video that would not play', () => {
+    type Page = ReturnType<typeof aPage> & Record<string, unknown>;
+    const run = (page: Page) => {
+      show();
+      const heard: unknown[] = [];
+      const errors: ((e: unknown) => void)[] = [];
+      Object.assign(page, {
+        addEventListener: (type: string, fn: (e: unknown) => void) => { if (type === 'error') errors.push(fn); },
+        ReactNativeWebView: { postMessage: (m: string) => { heard.push(JSON.parse(m)); } },
+      });
+      new Function('window', given.injectedJavaScriptBeforeContentLoaded as string)(page);
+      return { heard, errors };
+    };
+
+    it('says where the page is and that nothing embeds it', () => {
+      expect(run(aPage()).heard).toEqual([{ cc: 'page', at: 'www.tiktok.com/player/v1/7710571301353606408', ref: '' }]);
+      // A referrer is named by its host and path, never its query.
+      expect(run(aPage('https://citycrew.app/v?token=abc')).heard).toEqual([
+        { cc: 'page', at: 'www.tiktok.com/player/v1/7710571301353606408', ref: 'citycrew.app/v' },
+      ]);
+    });
+
+    it('reports a fetch that was refused or never answered, without its query, and passes the answer on untouched', async () => {
+      const refused = { ok: false, status: 429 }; const fine = { ok: true, status: 200 };
+      const fetch = vi.fn()
+        .mockResolvedValueOnce(refused).mockResolvedValueOnce(fine).mockRejectedValueOnce(new Error('offline'));
+      const page: Page = { ...aPage(), fetch };
+      const { heard } = run(page);
+      heard.length = 0;
+      const ask = page.fetch as (u: unknown) => Promise<unknown>;
+      await expect(ask('/player/api/v1/items?item_ids=1&msToken=secret')).resolves.toBe(refused);
+      await expect(ask({ url: 'https://v16.tiktokcdn.com/video/x.mp4?sig=1' })).resolves.toBe(fine);
+      await expect(ask('https://v16.tiktokcdn.com/video/y.mp4')).rejects.toThrow('offline');
+      expect(heard).toEqual([
+        { cc: 'net', s: 429, u: 'www.tiktok.com/player/api/v1/items' },
+        { cc: 'net', s: 0, u: 'v16.tiktokcdn.com/video/y.mp4' },
+      ]);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('reports an XHR that was refused or never answered, and opens it as the page asked', () => {
+      const opened: unknown[][] = [];
+      class Xhr {
+        status = 0; ended: (() => void)[] = [];
+        addEventListener(_t: string, fn: () => void) { this.ended.push(fn); }
+        open(...args: unknown[]) { opened.push(args); return 'opened'; }
+        end(status: number) { this.status = status; for (const fn of this.ended) fn.call(this); }
+      }
+      const { heard } = run({ ...aPage(), XMLHttpRequest: Xhr });
+      heard.length = 0;
+      const one = new Xhr(); expect(one.open('GET', '/api/a?x=1', true)).toBe('opened'); one.end(403);
+      const two = new Xhr(); two.open('GET', '/api/b'); two.end(200);
+      const three = new Xhr(); three.open('GET', '/api/c'); three.end(0);
+      expect(opened[0]).toEqual(['GET', '/api/a?x=1', true]);
+      expect(heard).toEqual([
+        { cc: 'net', s: 403, u: 'www.tiktok.com/api/a' },
+        { cc: 'net', s: 0, u: 'www.tiktok.com/api/c' },
+      ]);
+    });
+
+    it('reports a script error by its first words, and survives one with none', () => {
+      const { heard, errors } = run(aPage());
+      heard.length = 0;
+      errors[0]({ message: 'x'.repeat(80) });
+      errors[0](null);
+      expect(heard).toEqual([{ cc: 'js', m: 'x'.repeat(60) }, { cc: 'js', m: '' }]);
+    });
+
+    it('says "?" for an address it cannot read, and is silent with no app to tell', () => {
+      const fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+      const page: Page = { ...aPage(), fetch, URL: function () { throw new Error('no'); } as unknown as typeof URL };
+      const { heard } = run(page);
+      heard.length = 0;
+      return (page.fetch as (u: unknown) => Promise<unknown>)('x').then(() => {
+        expect(heard).toEqual([{ cc: 'net', s: 500, u: '?' }]);
+        page.ReactNativeWebView = undefined;
+        return (page.fetch as (u: unknown) => Promise<unknown>)('x');
+      }).then(() => expect(heard).toHaveLength(1));
+    });
+
+    it('is drawn under the cause: the page, what was refused, the player’s events — the last twelve, none of the clock', async () => {
+      show();
+      await act(async () => {
+        says({ cc: 'page', at: 'www.tiktok.com/player/v1/1', ref: '' });
+        says({ type: 'onCurrentTime', value: { currentTime: 1 } });
+        says({ cc: 'net', s: 429, u: 'www.tiktok.com/player/api/v1/items' });
+        says({ cc: 'js', m: 'boom' });
+        says({ type: 'onPlayerReady' });
+        says('not json');
+        says({ type: 'onPlayerError', value: { errorCode: 2005, errorType: 'TOO_MANY_REQUESTS' } });
+      });
+      const lines = screen.getByTestId('video-sheet-trail').textContent!.split('\n');
+      expect(lines.map((l) => l.replace(/^\+\d+\.\ds /, ''))).toEqual([
+        'page www.tiktok.com/player/v1/1 ref:-',
+        'net 429 www.tiktok.com/player/api/v1/items',
+        'js boom',
+        'onPlayerReady',
+        'onPlayerError {"errorCode":2005,"errorType":"TOO_MANY_REQUESTS"}',
+      ]);
+      expect(lines.every((l) => /^\+\d+\.\ds /.test(l) && l.length <= 72)).toBe(true);
+    });
+
+    it('keeps the last twelve lines, and starts again on the next opening', async () => {
+      show();
+      await act(async () => {
+        for (let i = 0; i < 15; i += 1) says({ cc: 'net', s: 400 + i, u: 'a' });
+        says({ type: 'onPlayerError', value: { errorCode: 2001 } });
+      });
+      const lines = screen.getByTestId('video-sheet-trail').textContent!.split('\n');
+      expect(lines).toHaveLength(12);
+      expect(lines[0]).toContain('net 404');
+      await act(async () => { fireEvent.click(screen.getByTestId('video-sheet-close')); });
+      await act(async () => { given.onHttpError({ nativeEvent: { statusCode: 500 } }); });
+      expect(screen.queryByTestId('video-sheet-trail')).toBeNull();
+    });
   });
 });
