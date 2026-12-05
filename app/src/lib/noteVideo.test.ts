@@ -8,7 +8,7 @@ import { carriesLink, noteParts, playerUrl, serviceName, settled, shortLinkIn, s
 const SHORT = 'https://vt.tiktok.com/ZSsCtFJTa/';
 const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
 const SHARED = `${FULL}?_r=1&_t=ZS-9BtZMIqaeiC`;
-const VIDEO: NoteVideo = { provider: 'tiktok', creator: 'damdalat_', id: '7710571301353606408', url: FULL };
+const VIDEO: NoteVideo = { provider: 'tiktok', creator: 'damdalat_', id: '7710571301353606408', kind: 'video', url: FULL };
 
 describe('videoIn', () => {
   it('reads the creator and the post out of a full link, wherever it stands', () => {
@@ -26,7 +26,7 @@ describe('videoIn', () => {
   it('opens the creator and the post, and nothing else the link carried', () => {
     expect(videoIn(SHARED).video?.url).toBe(FULL);
     expect(videoIn('http://m.tiktok.com/@a.b_c/video/123456789012/ ok')).toEqual({
-      words: 'ok', video: { provider: 'tiktok', creator: 'a.b_c', id: '123456789012', url: videoUrl('a.b_c', '123456789012') },
+      words: 'ok', video: { provider: 'tiktok', creator: 'a.b_c', id: '123456789012', kind: 'video', url: videoUrl('a.b_c', '123456789012') },
     });
     expect(videoIn(`${FULL}#x`).words).toBe('');
   });
@@ -43,14 +43,29 @@ describe('videoIn', () => {
 
   it.each([
     ['a short link, which only TikTok can follow', SHORT],
-    ['a slideshow', 'https://www.tiktok.com/@damdalat_/photo/7710571301353606408'],
     ['a profile', 'https://www.tiktok.com/@damdalat_'],
     ['another host with the same path', 'https://tiktok.com.evil.test/@a/video/7710571301353606408'],
     ['a look-alike host', 'https://nottiktok.com/@a/video/7710571301353606408'],
     ['an id too short to be one', 'https://www.tiktok.com/@a/video/123'],
+    ['a post of a kind there is no player for', 'https://www.tiktok.com/@a/live/7710571301353606408'],
     ['plain words', 'Love the moment'],
   ])('is not a video: %s', (_what, note) => {
     expect(videoIn(note)).toEqual({ words: note, video: null });
+  });
+
+  // Pictures set to music, shared by the same links and played by the
+  // same player. Words until 6 Dec 2026, when the owner pasted one.
+  it('reads a slideshow as it reads a video, and keeps which it is in the address it opens', () => {
+    const PHOTO = 'https://www.tiktok.com/@damdalat_/photo/7710571301353606408';
+    expect(videoIn(`Quay về với thiên nhiên.\n\n${PHOTO}?_r=1`)).toEqual({
+      words: 'Quay về với thiên nhiên.',
+      video: { provider: 'tiktok', creator: 'damdalat_', id: '7710571301353606408', kind: 'photo', url: PHOTO },
+    });
+    // The pattern takes either case; the address is written in one.
+    expect(videoIn(PHOTO.replace('/photo/', '/PHOTO/')).video).toMatchObject({ kind: 'photo', url: PHOTO });
+    expect(videoIn(FULL.replace('/video/', '/Video/')).video).toMatchObject({ kind: 'video', url: FULL });
+    // The player is the post's, whatever it is.
+    expect(playerUrl(videoIn(PHOTO).video!)).toBe(playerUrl(VIDEO));
   });
 
   it('answers a note nobody wrote', () => {
@@ -103,8 +118,14 @@ describe('settled', () => {
   it('leaves the note as typed when the link led nowhere, or somewhere that is not a video', async () => {
     const note = `${SHORT} hi`;
     expect(await settled(note, async () => null, 280)).toBe(note);
-    expect(await settled(note, async () => 'https://www.tiktok.com/@a/photo/7710571301353606408', 280)).toBe(note);
+    expect(await settled(note, async () => 'https://www.tiktok.com/@a/live/7710571301353606408', 280)).toBe(note);
     expect(await settled(note, async () => 'https://evil.test/@a/video/7710571301353606408', 280)).toBe(note);
+  });
+
+  it('settles a slideshow as a slideshow, from a short link and from a full one', async () => {
+    const PHOTO = 'https://www.tiktok.com/@damdalat_/photo/7710571301353606408';
+    expect(await settled(`${SHORT}\n\nhi`, async () => `${PHOTO}?_r=1&_t=x`, 280)).toBe(`${PHOTO}\n\nhi`);
+    expect(await settled(`${PHOTO}?_r=1&_t=x hi`, async () => { throw new Error('asked'); }, 280)).toBe(`${PHOTO} hi`);
   });
 
   // A full link is longer than the short one it replaces.

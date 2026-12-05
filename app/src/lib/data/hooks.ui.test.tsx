@@ -804,7 +804,7 @@ describe('how the public lists were used', () => {
 // Asked by the video, shared by every card that links it, remembered
 // between launches — and asked of nobody when there is no video.
 describe('useVideoPreview', () => {
-  const VIDEO = { provider: 'tiktok' as const, creator: 'damdalat_', id: '7710571301353606408', url: 'https://www.tiktok.com/@damdalat_/video/7710571301353606408' };
+  const VIDEO = { provider: 'tiktok' as const, creator: 'damdalat_', id: '7710571301353606408', kind: 'video' as const, url: 'https://www.tiktok.com/@damdalat_/video/7710571301353606408' };
   const COVER = { title: '1 ngày thật ĐẬM lạt', uri: 'https://storage.test/video-thumbs/tiktok/7710571301353606408.jpg', width: 960, height: 540 };
   const frames: string[] = [];
   function Card({ video }: { video: typeof VIDEO | null }) {

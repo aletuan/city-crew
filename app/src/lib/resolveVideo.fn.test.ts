@@ -126,12 +126,21 @@ describe('resolve-video', () => {
   });
 
   it.each([
-    ['a slideshow', to('https://www.tiktok.com/@damdalat_/photo/7710571301353606408')],
+    ['a profile', to('https://www.tiktok.com/@damdalat_')],
+    ['a live', to('https://www.tiktok.com/@damdalat_/live/7710571301353606408')],
     ['a link that redirects nowhere', to(null, 200)],
     ['a redirect with no address', to(null)],
   ])('is not a video: %s', async (_what, answer) => {
     tiktok.mockResolvedValueOnce(answer).mockResolvedValue(to(null, 200));
     expect((await call({ body: { url: SHORT } })).status).toBe(422);
+  });
+
+  // The owner's link of 6 Dec 2026 led to one, and was answered 422.
+  it('answers a slideshow with its own address, and nothing of who shared it', async () => {
+    tiktok.mockResolvedValueOnce(to('https://www.tiktok.com/@damdalat_/photo/7710571301353606408?_r=1&_t=ZS-9BtZMIqaeiC'));
+    const res = await call({ body: { url: SHORT } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ url: 'https://www.tiktok.com/@damdalat_/photo/7710571301353606408' });
   });
 
   it('gives up after three hops', async () => {

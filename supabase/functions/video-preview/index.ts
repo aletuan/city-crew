@@ -71,7 +71,9 @@ import { http } from "../_shared/http.ts";
 
 const { CORS, json } = http();
 
-const VIDEO = /^\/@([A-Za-z0-9._]{1,40})\/video\/(\d{8,25})\/?$/;
+// A video, or a slideshow (`/photo/`, 6 Dec 2026): the post's own word
+// is kept, in the page asked about and in the note looked for.
+const VIDEO = /^\/@([A-Za-z0-9._]{1,40})\/(video|photo)\/(\d{8,25})\/?$/;
 const PAGE_HOSTS = new Set(["www.tiktok.com", "tiktok.com", "m.tiktok.com"]);
 // TikTok's image hosts, by suffix: the issue's picture came from
 // `p16-common-sign.tiktokcdn-us.com`, and the regional ones differ only
@@ -140,8 +142,8 @@ Deno.serve(async (req) => {
   try { asked = typeof body?.url === "string" ? new URL(body.url) : null; } catch (_) { asked = null; }
   const video = asked && asked.protocol === "https:" && PAGE_HOSTS.has(asked.hostname) ? VIDEO.exec(asked.pathname) : null;
   if (!video) return json({ error: "not a video" }, 400);
-  const [, creator, id] = video;
-  const page = `https://www.tiktok.com/@${creator}/video/${id}`;
+  const [, creator, post, id] = video;
+  const page = `https://www.tiktok.com/@${creator}/${post}/${id}`;
 
   const { data: have } = await admin.from("video_previews").select("video_id").eq("provider", "tiktok").eq("video_id", id).maybeSingle();
   if (have) return json({ ok: true, fresh: false });
@@ -150,7 +152,7 @@ Deno.serve(async (req) => {
   // caller's own, or failing that anybody's. A handle may hold `_`,
   // which a pattern reads as "any one character"; escaped, so `a_b`
   // does not also match `axb`.
-  const noted = `%/@${creator.replace(/[%_\\]/g, "\\$&")}/video/${id}%`;
+  const noted = `%/@${creator.replace(/[%_\\]/g, "\\$&")}/${post}/${id}%`;
   const { data: own } = await admin.from("checkins").select("id").eq("user_id", uid).ilike("note", noted).limit(1);
   if (!own?.length) {
     const { data: any } = await admin.from("checkins").select("id").ilike("note", noted).limit(1);
