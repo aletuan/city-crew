@@ -138,6 +138,12 @@ What is built on it:
   card to jump when the picture lands. Where no cover comes of it the frame
   gives way to the chip. `useVideoPreview` says `making` from the ask going
   out to the row being read.
+- **The play mark is one disc of frosted glass** (owner, 5 Dec 2026): 44
+  across, the picture blurred under it, a solid 18pt triangle, no rim. It was
+  a 56pt disc of 45% black with a white rim. Weighed against the triangle
+  alone (sinks into a bright picture) and a badge in a corner (too quiet
+  beside photographs in the same feed). On a pure white picture the triangle
+  is 2.1:1, computed; not seen on a phone when written.
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
   page, a visit that links a video and has no photographs of its own wears no
   picture of the place — the video is its picture, cover or chip. The place's
