@@ -147,6 +147,17 @@ What is built on it:
   charcoal on a phone; the triangle's shadow carries the contrast instead. The
   blur and the veil are tuned from the owner's screenshots, not a drawing —
   the drawing in a browser was what got the first one wrong.
+- **The player is embedded, on a page of ours** (5 Dec 2026). Opened as the
+  page itself it stopped playing for every video: the sheet's trail showed
+  `player/api/v1/items` answering 429 four times and the player giving up with
+  2005 TOO_MANY_REQUESTS, on Wi-Fi and 5G, with no referrer. TikTok counts its
+  limits "per embedding domain", and in Safari the bare address is not a
+  player but "Watch this video on TikTok". The WebView is now given a line of
+  HTML at the app's own site (`aletuan.github.io/city-crew/`, nothing fetched
+  from it) with the player in an iframe. TikTok is told that site, as by any
+  embedder. Whether the 429 goes with it was not known when written: the
+  trail under a video that will not play says (`VideoSheet` › `TRAIL`), and
+  the cause is always on the screen there, never sent.
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
   page, a visit that links a video and has no photographs of its own wears no
   picture of the place — the video is its picture, cover or chip. The place's
