@@ -110,18 +110,19 @@ function began(data: string): boolean {
 }
 
 /**
- * Whether a message from the page is the player saying it cannot play
- * this video: `onPlayerError`, with any code but the one above (1001 a
- * video that is gone, 2001 their servers, 3001 playback). The older
- * `onError` it also sends is the same event twice and carries no code,
- * so it is not read.
+ * The code of the player saying it cannot play this video, or null for
+ * any other message: `onPlayerError`, with any code but the one above
+ * (1001 a video that is gone, 2001 their servers, 3001 playback). The
+ * older `onError` it also sends is the same event twice and carries no
+ * code, so it is not read.
  */
-function failed(data: string): boolean {
+function failed(data: string): string | null {
   try {
     const said = JSON.parse(data) as { type?: unknown; value?: { errorCode?: unknown } | null } | null;
-    return said?.type === 'onPlayerError' && said.value?.errorCode !== AUTOPLAY_BLOCKED;
+    if (said?.type !== 'onPlayerError' || said.value?.errorCode === AUTOPLAY_BLOCKED) return null;
+    return `player ${String(said.value?.errorCode ?? '?')}`;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -134,12 +135,22 @@ export default function VideoSheet({ video, WebView, onClose }: {
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const [broken, setBroken] = useState(false);
+  // Why the video is not playing, where it is not: null while it is.
+  // Three things end here and the sheet used to say the same sentence
+  // for all of them, with nothing to tell them apart — on 5 Dec 2026
+  // every video stopped playing, on Wi-Fi and on 5G, and there was no
+  // way to say whether the page had not loaded, TikTok had refused it,
+  // or its player had given up. So the cause is written under the
+  // sentence, small: "http 403", "load -1009", "player 2001". On the
+  // screen and nowhere else — nothing is sent (`legal.ts`), a
+  // screenshot is the report.
+  const [why, setWhy] = useState<string | null>(null);
   const web = useRef<InstanceType<WebViewComponent>>(null);
   // Whether the sound has been asked for on this opening of the sheet.
   const asked = useRef(false);
   const hear = (data: string) => {
-    if (failed(data)) setBroken(true);
+    const code = failed(data);
+    if (code) setWhy(code);
     if (!asked.current && began(data)) {
       asked.current = true;
       web.current?.injectJavaScript(UNMUTE);
@@ -147,7 +158,7 @@ export default function VideoSheet({ video, WebView, onClose }: {
   };
   if (!video || !WebView) return null;
   const service = serviceName(video);
-  const close = () => { setBroken(false); asked.current = false; onClose(); };
+  const close = () => { setWhy(null); asked.current = false; onClose(); };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]} testID="video-sheet">
@@ -179,15 +190,16 @@ export default function VideoSheet({ video, WebView, onClose }: {
             bounces={false}
             onShouldStartLoadWithRequest={(req) => req.isTopFrame === false || staysInPlayer(video, req.url)}
             onMessage={(e) => hear(e.nativeEvent.data)}
-            onError={() => setBroken(true)}
-            onHttpError={() => setBroken(true)}
+            onError={(e) => setWhy(`load ${String(e?.nativeEvent?.code ?? '?')}`)}
+            onHttpError={(e) => setWhy(`http ${String(e?.nativeEvent?.statusCode ?? '?')}`)}
             testID="video-sheet-player"
           />
-          {broken ? (
+          {why ? (
             <View style={s.broken} pointerEvents="none" testID="video-sheet-broken">
               <Text style={s.brokenText}>
                 {t('This video can’t be played here.', 'Không phát được video này ở đây.', 'この動画はここでは再生できません。', '此视频无法在这里播放。', '此影片無法在這裡播放。')}
               </Text>
+              <Text style={s.brokenWhy} testID="video-sheet-why">{service} · {why}</Text>
             </View>
           ) : null}
         </View>
@@ -218,6 +230,8 @@ const s = StyleSheet.create({
   player: { flex: 1, backgroundColor: '#000' },
   broken: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: space.page },
   brokenText: { color: onPhoto.textSecondary, fontSize: 15, textAlign: 'center' },
+  // The cause, for whoever is asked what happened: read off a screenshot.
+  brokenWhy: { marginTop: 8, color: onPhoto.textSecondary, fontSize: 12, opacity: 0.7, textAlign: 'center' },
   // A secondary action on the scale's second step, in the scrim's ink.
   out: {
     height: SECONDARY_CONTROL_H, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
