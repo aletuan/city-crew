@@ -14,6 +14,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '../uitest/render';
+import { dotsOf } from '../uitest/dots';
 import type { Place, PlacePhoto } from '../lib/types';
 
 const state = vi.hoisted(() => ({ credit: false }));
@@ -117,7 +118,7 @@ describe('StopHero', () => {
     ]);
     /** The page in hand, zero-based, as the count says it. */
     const inHand = () => {
-      const [n, of] = screen.getByTestId('hero-count').textContent!.split(' / ').map(Number);
+      const [n, of] = dotsOf(screen.getByTestId('hero-count')).split(' / ').map(Number);
       expect(of).toBe(3);
       return n - 1;
     };

@@ -10,6 +10,7 @@ import { StyleSheet, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, propsWhere, render, screen, waitFor, within } from '../../uitest/render';
+import { dotsOf } from '../../uitest/dots';
 import type { PersonCheckin } from '../../lib/checkin';
 import type { FriendProfile } from '../../lib/data';
 
@@ -535,14 +536,14 @@ describe('a visit’s own photos', () => {
     expect(within(first).getAllByTestId('activity-photo').map((el) => el.getAttribute('aria-label')))
       .toEqual(['Photo 1 of 3', 'Photo 2 of 3', 'Photo 3 of 3']);
     // The place hero's count, in its corner (`PageCount`).
-    expect(within(first).getByTestId('activity-photos-count').textContent).toBe('1 / 3');
+    expect(dotsOf(within(first).getByTestId('activity-photos-count'))).toBe('1 / 3');
     // The first two drawn; the third waits for a swipe onto the second.
     expect(first.querySelector('img[src="https://signed/lan/k1/p1.jpg"]')).not.toBeNull();
     expect(first.querySelector('img[src="https://signed/lan/k1/p2.jpg"]')).not.toBeNull();
     expect(first.querySelector('img[src="https://signed/lan/k1/p3.jpg"]')).toBeNull();
     expect(within(first).getByTestId('activity-photo-later')).toBeTruthy();
     act(() => { (propsWhere((p) => 'onPage' in p).onPage as (i: number) => void)(1); });
-    expect(within(first).getByTestId('activity-photos-count').textContent).toBe('2 / 3');
+    expect(dotsOf(within(first).getByTestId('activity-photos-count'))).toBe('2 / 3');
     expect(first.querySelector('img[src="https://signed/lan/k1/p3.jpg"]')).not.toBeNull();
     // In the cover's place, not as well as it.
     expect(first.querySelector('img[src="https://x/k1.jpg"]')).toBeNull();

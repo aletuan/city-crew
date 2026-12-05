@@ -13,7 +13,8 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '../uitest/render';
+import { cleanup, act, render, screen } from '../uitest/render';
+import { dotsOf } from '../uitest/dots';
 
 const state = vi.hoisted(() => ({ credit: false }));
 vi.mock('../lib/useFlag', () => ({ useFlag: () => state.credit }));
@@ -88,17 +89,16 @@ describe('PhotoCarousel', () => {
     swipe(-300); expect(onPage).toHaveBeenLastCalledWith(0);
   });
 
-  it('counts the pages in the corner it is told, following the page it is given', () => {
-    const { rerender } = draw({ countRight: 22, countBottom: 15 });
+  it('dots the pages as far under its top as it is told, following the page it is given', () => {
+    const { rerender } = draw({ countTop: 77 });
     const pill = screen.getByTestId('car-count') as HTMLElement;
-    expect(pill.textContent).toBe('1 / 3');
-    expect(pill.style.right).toBe('22px');
-    expect(pill.style.bottom).toBe('15px');
+    expect(dotsOf(pill)).toBe('1 / 3');
+    expect(pill.style.top).toBe('77px');
     rerender(
       <PhotoCarousel pages={shots} page={2} onPage={() => {}} aspectRatio={2} attributionOf={(sh) => sh.by}
         renderPage={(sh, i, style) => <Text key={sh.uri} style={style} testID={`page-${i}`}>{sh.uri}</Text>} testID="car" />,
     );
-    expect(screen.getByTestId('car-count').textContent).toBe('3 / 3');
+    expect(dotsOf(screen.getByTestId('car-count'))).toBe('3 / 3');
   });
 
   it('credits the page on screen, only while the switch is on', () => {
@@ -132,9 +132,10 @@ describe('PhotoCarousel', () => {
   it('reads the last page when the page it is given has run off the end', () => {
     state.credit = true;
     expect(() => draw({ page: 7 })).not.toThrow();
-    expect(screen.getByText('3 / 3')).toBeTruthy();
+    expect(dotsOf(screen.getByTestId('car-count'))).toBe('3 / 3');
+    cleanup();
     draw({ page: 7, pages: shots.slice(0, 2) });
-    expect(screen.getByText('2 / 2')).toBeTruthy();
+    expect(dotsOf(screen.getByTestId('car-count'))).toBe('2 / 2');
     expect(screen.getByText('Minh')).toBeTruthy();
   });
 
@@ -144,7 +145,11 @@ describe('PhotoCarousel', () => {
   it('is square when it is told no shape, and its count has no id when it has none', () => {
     draw({ aspectRatio: undefined, testID: undefined, width: 300 });
     expect(propsWhere((p) => p.testID === 'page-0').style).toEqual({ width: 300, aspectRatio: 1 });
-    expect(screen.getByText('1 / 3').parentElement!.getAttribute('data-testid')).toBeNull();
+    // The dots are there, the first lit, and neither they nor their row has an id.
+    const row = document.querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(dotsOf(row)).toBe('1 / 3');
+    expect(row.getAttribute('data-testid')).toBeNull();
+    expect(row.querySelectorAll('[data-testid]')).toHaveLength(0);
   });
 
   it('draws nothing at all for no pages', () => {

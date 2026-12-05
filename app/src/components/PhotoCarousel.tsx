@@ -27,10 +27,10 @@
 //
 // ── where the marks and the credit sit ──
 //
-// The marks are `PageCount`'s "2 / 4", in the corner it documents; the inset is
-// the caller's, since a card's picture sits inside a padded page and the
-// hero's runs to the screen's edge. The credit is bottom left by default
-// — the marks have the right corner — and the hero moves it to the middle
+// The marks are `PageCount`'s dots, at the top and centred as it
+// documents; how far down is the caller's, since a card's picture starts
+// at its own edge and the hero's runs under the clock and the bar. The
+// credit is bottom left by default and the hero moves it to the middle
 // for a reason it gives. Overlays a screen lays over the picture (the
 // hero's scrims, its floating buttons) go between the pages
 // and the marks, so the marks stay on top of the scrim they were sized
@@ -49,7 +49,7 @@ export type PageSize = { width: number; height: number } | { width: number; aspe
 
 export default function PhotoCarousel<T>({
   pages, page, onPage, renderPage, attributionOf, width, height, aspectRatio,
-  countRight, countBottom, attrStyle, scrollKey, children, style, testID,
+  countTop, attrStyle, scrollKey, children, style, testID,
 }: {
   pages: readonly T[];
   /** The page on screen, zero-based, held by the caller. */
@@ -65,8 +65,8 @@ export default function PhotoCarousel<T>({
   /** One of the two decides the height; `height` wins when both are given. */
   height?: number;
   aspectRatio?: number;
-  countRight?: number;
-  countBottom?: number;
+  /** How far under the top edge the page dots stand (`PageCount`). */
+  countTop?: number;
   /** The credit's whole style, when the default corner is not the one —
    *  it replaces the default rather than merging over it, so a caller
    *  that centres the line does not inherit `left: 12`. */
@@ -114,14 +114,15 @@ export default function PhotoCarousel<T>({
       </ScrollView>
       {children}
       <PhotoCredit name={attributionOf(pages[at])} style={attrStyle ?? s.attr} />
-      <PageCount count={pages.length} page={at} right={countRight} bottom={countBottom} testID={testID ? `${testID}-count` : undefined} />
+      <PageCount count={pages.length} page={at} top={countTop} testID={testID ? `${testID}-count` : undefined} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   // Required wherever the photo is shown; read from the page on screen.
-  // Bottom left: the page marks have the right-hand corner on every card.
+  // Bottom left, where it has been since the page marks had the right-hand
+  // corner; they are dots at the top now (`PageCount`) and it has not moved.
   attr: {
     position: 'absolute', left: 12, bottom: 12, maxWidth: '50%',
     fontSize: 9, color: onPhoto.text, opacity: 0.55,

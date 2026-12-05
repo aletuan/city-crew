@@ -2,7 +2,6 @@
 // its parts: as they were in one file.
 
 import { StyleSheet } from 'react-native';
-import { PAGE_COUNT_H } from '../../components/PageCount';
 import { colors, display, font, radius, space, type } from '../../theme';
 
 /** The check-in sheet's history: five rows in view, the rest scroll.
@@ -108,12 +107,13 @@ export const s = StyleSheet.create({
   // the seat the page marks left, until the kinds took the left corner — three
   // glyphs there are about 125pt, and a centred credit at 30% of a 320pt
   // window starts 112pt in, so the two would have touched on the smallest
-  // phone and on a 390pt one too. The count is `PAGE_COUNT_H` tall at
-  // bottom 15; this sits 6pt over it. The flag that draws it is off
+  // phone and on a 390pt one too. The count was 28 tall at bottom 15
+  // and this sat 6pt over it; the count is dots at the top since 5 Dec
+  // 2026 (`PageCount`) and the seat is where it was. The flag that draws it is off
   // today, by the owner's decision; the seat is kept so switching it on
   // moves nothing.
   attr: {
-    position: 'absolute', right: MARK_INSET, bottom: 15 + PAGE_COUNT_H + 6, maxWidth: '50%', textAlign: 'right',
+    position: 'absolute', right: MARK_INSET, bottom: 15 + 28 + 6, maxWidth: '50%', textAlign: 'right',
     fontSize: 9, color: '#fff', opacity: 0.55,
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3,
   },
