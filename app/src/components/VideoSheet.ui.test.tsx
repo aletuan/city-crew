@@ -24,7 +24,8 @@ const video = videoIn(FULL).video!;
 type Props = Record<string, unknown> & {
   onShouldStartLoadWithRequest: (req: { url: string; isTopFrame?: boolean }) => boolean;
   onMessage: (e: { nativeEvent: { data: string } }) => void;
-  onError: () => void; onHttpError: () => void;
+  onError: (e?: { nativeEvent?: { code?: number } }) => void;
+  onHttpError: (e?: { nativeEvent?: { statusCode?: number } }) => void;
 };
 let given: Props;
 const inject = vi.fn();
@@ -90,17 +91,23 @@ describe('VideoSheet', () => {
     expect(may({ url: 'https://sf16-website.tiktokcdn.com/frame.html', isTopFrame: false })).toBe(true);
   });
 
+  // The cause is written under the sentence (5 Dec 2026: every video
+  // stopped playing and the sheet could not say which of three things
+  // it was). Read off a screenshot; nothing is sent.
   it.each([
-    ['the video is gone', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 1001, errorType: 'INVALID_VIDEO' } }) } })],
-    ['playback failed', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onPlayerError', value: { errorCode: 3001, errorType: 'PLAYBACK_ERROR' } }) } })],
-    ['the player reports an error with no code', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onPlayerError' }) } })],
-    ['the page never loaded', () => given.onError()],
-    ['TikTok answered with an error', () => given.onHttpError()],
-  ])('says the video cannot be played here when %s, and keeps the way out', async (_what, fail) => {
+    ['the video is gone', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 1001, errorType: 'INVALID_VIDEO' } }) } }), 'TikTok · player 1001'],
+    ['playback failed', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onPlayerError', value: { errorCode: 3001, errorType: 'PLAYBACK_ERROR' } }) } }), 'TikTok · player 3001'],
+    ['the player reports an error with no code', () => given.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'onPlayerError' }) } }), 'TikTok · player ?'],
+    ['the page never loaded', () => given.onError({ nativeEvent: { code: -1009 } }), 'TikTok · load -1009'],
+    ['the page never loaded, and the WebView does not say why', () => given.onError(), 'TikTok · load ?'],
+    ['TikTok answered with an error', () => given.onHttpError({ nativeEvent: { statusCode: 403 } }), 'TikTok · http 403'],
+    ['TikTok answered with an error the WebView gives no status for', () => given.onHttpError(), 'TikTok · http ?'],
+  ])('says the video cannot be played here when %s, with the cause under it, and keeps the way out', async (_what, fail, why) => {
     show();
     expect(screen.queryByTestId('video-sheet-broken')).toBeNull();
     await act(async () => { fail(); });
-    expect(screen.getByTestId('video-sheet-broken').textContent).toBe('This video can’t be played here.');
+    expect(screen.getByTestId('video-sheet-broken').textContent).toBe(`This video can’t be played here.${why}`);
+    expect(screen.getByTestId('video-sheet-why').textContent).toBe(why);
     expect(screen.getByTestId('video-sheet-out')).toBeTruthy();
   });
 
