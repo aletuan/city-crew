@@ -86,9 +86,23 @@ describe('video-preview', () => {
     expect(net).not.toHaveBeenCalled();
   });
 
+  // A slideshow is a post like a video: asked about at its own address,
+  // looked for in the notes by its own address, kept under its id.
+  it('makes the cover of a slideshow, by its own address', async () => {
+    whole();
+    net.mockResolvedValueOnce(found()).mockResolvedValueOnce(picture());
+    const photo = `https://www.tiktok.com/@damdalat_/photo/${ID}`;
+    const res = await call({ body: { url: `${photo}?_r=1` } });
+    expect(await res.json()).toEqual({ ok: true, fresh: true });
+    expect(asked()[0]).toBe(`https://api.microlink.io/?url=${encodeURIComponent(photo)}`);
+    const linked = h.fake.log[2];
+    expect(linked.filters).toEqual([['user_id', 'u1'], ['note~~*', `%/@damdalat\\_/photo/${ID}%`]]);
+    expect(writes().map((w) => w.table)).toEqual(['video-thumbs', 'video_previews']);
+  });
+
   it.each([
     ['a short link, which is not yet a video', 'https://vt.tiktok.com/ZSsCtFJTa/'],
-    ['a slideshow', `https://www.tiktok.com/@damdalat_/photo/${ID}`],
+    ['a live', `https://www.tiktok.com/@damdalat_/live/${ID}`],
     ['another site with the same path', `https://evil.test/@damdalat_/video/${ID}`],
     ['plain http', `http://www.tiktok.com/@damdalat_/video/${ID}`],
     ['words', 'not a link'],

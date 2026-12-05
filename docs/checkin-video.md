@@ -158,6 +158,20 @@ What is built on it:
   embedder. Whether the 429 goes with it was not known when written: the
   trail under a video that will not play says (`VideoSheet` › `TRAIL`), and
   the cause is always on the screen there, never sent.
+- **A slideshow is a post like a video** (owner, 6 Dec 2026).
+  `/@creator/photo/{id}` — pictures set to music — was left as words by the
+  first cut ("only video"). The owner pasted one: `resolve-video` answered 422
+  and the note kept its share link. TikTok's player takes either (its page
+  lists its parameters for "video, image"), so the note keeps the post's own
+  address, `/photo/` or `/video/`, and the three places that read it
+  (`noteVideo.ts`, `resolve-video`, `video-preview`) take both. The card and
+  its play mark are the same. Not seen on a phone when written: that the
+  player plays one in the sheet, and that the preview service has a picture.
+- **A link that leads to no post stays in the note as typed** (owner, 6 Dec
+  2026). A profile, a sound, a live: still 422, still words. Offered and
+  turned down: refusing to save such a link. It is the author's own line, and
+  a note that silently lost part of what was typed is worse than a link that
+  is only words.
 - **No cover of the place under a video** (owner, 3 Dec 2026): on a person's
   page, a visit that links a video and has no photographs of its own wears no
   picture of the place — the video is its picture, cover or chip. The place's
