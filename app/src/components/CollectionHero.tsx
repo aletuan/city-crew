@@ -88,7 +88,7 @@ export default function CollectionHero({ list, members, from, owned, onChanged, 
   const sheet = over ? over.open : own;
   const setSheet = over ? over.onOpen : setOwn;
   const [busy, setBusy] = useState(false);
-  const trial = useCoverTrial(list, members, !!owned && sheet);
+  const trial = useCoverTrial(list, members, !!owned, !!owned && sheet);
   const { picked, trying, uri } = trial;
   const close = () => { setSheet(false); trial.reset(); };
   const save = async () => {

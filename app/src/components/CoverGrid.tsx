@@ -11,7 +11,7 @@
 // and how the chosen one says so is here.
 
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Glyph, ICON } from './ui/glyph';
 import { PressableScale } from './ui';
@@ -119,7 +119,111 @@ function Tick() {
  * Rejected: a preview of the current cover above the grid, changing with
  * each tap. The clearest of the three, and a row of height on a form the
  * keyboard already takes half of.
+ *
+ * ── a list of rows, not a wrapped view (owner, 5 Dec 2026) ──
+ *
+ * It was one wrapped `View` inside the sheet's `ScrollView`, so every
+ * tile was mounted on opening and every photograph asked for at once. The
+ * owner filmed it on a list of 5 places and 62 photographs: nine tiles in
+ * view, 62 downloads racing, and the nine filled in whatever order the
+ * race finished — the third row before the first. The files are the
+ * catalog's own, 165 KB at the median (13,353 in the bucket), so that
+ * opening was some 10 MB for a third of a megabyte's worth of screen; the
+ * largest list has 608.
+ *
+ * A `FlatList` mounts the rows near the window and no others:
+ *
+ * - `FIRST_ROWS` on opening. The sheet shows three rows on a 844pt phone
+ *   (60% of the screen, less its title and Save), and the fourth is the
+ *   one the first pull brings in.
+ * - `windowSize` 5: two sheets' worth above and below, about six rows
+ *   either way. The default, 21, is ten sheets each way — 90 tiles, which
+ *   on the filmed list is all of them and no change at all.
+ * - `getItemLayout`, because every row is one tile tall and the list need
+ *   not measure what arithmetic already knows.
+ *
+ * Not measured on a phone: how a hard flick reads with six rows ahead.
+ * The tile keeps its glass ground while a photograph comes, so a row
+ * that is late is tiles without pictures rather than holes.
  */
+/** Rows mounted when the sheet opens — see "a list of rows" above. */
+const FIRST_ROWS = 4;
+/** Auto's place in the list: a cell like any other, with no photograph of its own. */
+const AUTO = 'auto' as const;
+
+/** The tiles in the order the grid draws them: the cover the list has, then the rest. */
+export function offeredOf(choices: readonly CoverChoice[], opened: string | null): readonly CoverChoice[] {
+  const lead = choices.find((c) => c.ph.id === opened);
+  return lead ? [lead, ...choices.filter((c) => c !== lead)] : choices;
+}
+
+function AutoTile({ uri, on, size, onPick }: { uri: string | undefined; on: boolean; size: number; onPick: () => void }) {
+  const { t } = useI18n();
+  return (
+    <PressableScale
+      onPress={onPick}
+      accessibilityRole="button"
+      accessibilityLabel={t('Auto', 'Tự động', '自動', '自动', '自動')}
+      accessibilityState={{ selected: on }}
+      // `aria-selected` beside it, because react-native-web drops
+      // `accessibilityState` — the same pairing `Chip` and `Tile`
+      // carry, and the note there is the one to read.
+      aria-selected={on}
+      contentStyle={[s.thumb, { width: size, height: size }, s.auto, on && s.thumbOn]}
+    >
+      {/* The chip wears the picture Auto would use, so "what is
+          the cover right now" has a visible answer even before
+          anything is picked. A first place with no photograph
+          leaves the glass chip — nothing to preview. */}
+      {uri ? (
+        <>
+          <Image source={{ uri }} style={s.thumbImg} contentFit="cover" transition={120} />
+          <View style={s.autoScrim}>
+            <Text style={s.autoOnPhoto}>{t('Auto', 'Tự động', '自動', '自动', '自動')}</Text>
+          </View>
+        </>
+      ) : (
+        <>
+          <Glyph name="sparkles-outline" size={ICON.nav} color={colors.textSecondary} />
+          <Text style={s.autoText}>{t('Auto', 'Tự động', '自動', '自动', '自動')}</Text>
+        </>
+      )}
+      {on && <Tick />}
+    </PressableScale>
+  );
+}
+
+function PhotoTile({ choice: { ph, place, n, of }, on, size, onPick }: {
+  choice: CoverChoice; on: boolean; size: number; onPick: () => void;
+}) {
+  const { t, lang } = useI18n();
+  return (
+    <PressableScale
+      onPress={onPick}
+      accessibilityRole="button"
+      // Named, and numbered where a place has more than one:
+      // four tiles all called "Heim" is a list a listener
+      // cannot move through.
+      accessibilityLabel={of > 1
+        ? t(
+          `${localized(place, 'name', lang)}, photo ${n} of ${of}`,
+          `${localized(place, 'name', lang)}, ảnh ${n} trên ${of}`,
+          `${localized(place, 'name', lang)}、写真${n}/${of}`,
+          `${localized(place, 'name', lang)}，第 ${n} 张照片，共 ${of} 张`, `${localized(place, 'name', lang)}，第 ${n} 張照片，共 ${of} 張`,
+        )
+        : localized(place, 'name', lang)}
+      accessibilityState={{ selected: on }}
+      aria-selected={on}
+      contentStyle={[s.thumb, { width: size, height: size }, on && s.thumbOn]}
+    >
+      <Image source={{ uri: ph.photo_uri }} style={s.thumbImg} contentFit="cover" transition={120} />
+      {on && <Tick />}
+    </PressableScale>
+  );
+}
+
+const RowGap = () => <View style={s.rowGap} />;
+
 export function CoverGrid({ choices, opened, picked, autoUri, onPick }: {
   choices: readonly CoverChoice[];
   /** The cover the form opened with: a photograph's id, or null for Auto. */
@@ -130,7 +234,6 @@ export function CoverGrid({ choices, opened, picked, autoUri, onPick }: {
   autoUri: string | undefined;
   onPick: (id: string | null) => void;
 }) {
-  const { t, lang } = useI18n();
   const { width } = useWindowDimensions();
   // Sized off the window rather than guessed: the page gives up
   // `space.page` at each edge and `COVER_GAP` between each pair of
@@ -148,78 +251,40 @@ export function CoverGrid({ choices, opened, picked, autoUri, onPick }: {
   const tile = Math.floor(
     (width - space.page * 2 - COVER_GAP * (COVER_COLS - 1)) / COVER_COLS,
   );
-  const lead = choices.find((c) => c.ph.id === opened);
-  const offered = lead ? [lead, ...choices.filter((c) => c !== lead)] : choices;
+  const offered = offeredOf(choices, opened);
+  const led = offered[0]?.ph.id === opened;
+  const cells: readonly (typeof AUTO | CoverChoice)[] = led ? offered : [AUTO, ...offered];
   return (
-    <View style={s.coverBlock}>
-      <View style={s.coverGrid}>
-        {!lead && (
-          <PressableScale
-            onPress={() => onPick(null)}
-            accessibilityRole="button"
-            accessibilityLabel={t('Auto', 'Tự động', '自動', '自动', '自動')}
-            accessibilityState={{ selected: picked == null }}
-            // `aria-selected` beside it, because react-native-web drops
-            // `accessibilityState` — the same pairing `Chip` and `Tile`
-            // carry, and the note there is the one to read.
-            aria-selected={picked == null}
-            contentStyle={[s.thumb, { width: tile, height: tile }, s.auto, picked == null && s.thumbOn]}
-          >
-            {/* The chip wears the picture Auto would use, so "what is
-                the cover right now" has a visible answer even before
-                anything is picked. A first place with no photograph
-                leaves the glass chip — nothing to preview. */}
-            {autoUri ? (
-              <>
-                <Image source={{ uri: autoUri }} style={s.thumbImg} contentFit="cover" transition={120} />
-                <View style={s.autoScrim}>
-                  <Text style={s.autoOnPhoto}>{t('Auto', 'Tự động', '自動', '自动', '自動')}</Text>
-                </View>
-              </>
-            ) : (
-              <>
-                <Glyph name="sparkles-outline" size={ICON.nav} color={colors.textSecondary} />
-                <Text style={s.autoText}>{t('Auto', 'Tự động', '自動', '自动', '自動')}</Text>
-              </>
-            )}
-            {picked == null && <Tick />}
-          </PressableScale>
-        )}
-        {offered.map(({ ph, place, n, of }) => (
-          <PressableScale
-            key={ph.id}
-            onPress={() => onPick(ph.id)}
-            accessibilityRole="button"
-            // Named, and numbered where a place has more than one:
-            // four tiles all called "Heim" is a list a listener
-            // cannot move through.
-            accessibilityLabel={of > 1
-              ? t(
-                `${localized(place, 'name', lang)}, photo ${n} of ${of}`,
-                `${localized(place, 'name', lang)}, ảnh ${n} trên ${of}`,
-                `${localized(place, 'name', lang)}、写真${n}/${of}`,
-                `${localized(place, 'name', lang)}，第 ${n} 张照片，共 ${of} 张`, `${localized(place, 'name', lang)}，第 ${n} 張照片，共 ${of} 張`,
-              )
-              : localized(place, 'name', lang)}
-            accessibilityState={{ selected: picked === ph.id }}
-            aria-selected={picked === ph.id}
-            contentStyle={[s.thumb, { width: tile, height: tile }, picked === ph.id && s.thumbOn]}
-          >
-            <Image source={{ uri: ph.photo_uri }} style={s.thumbImg} contentFit="cover" transition={120} />
-            {picked === ph.id && <Tick />}
-          </PressableScale>
-        ))}
-      </View>
-    </View>
+    <FlatList
+      style={s.coverGrid}
+      data={cells}
+      keyExtractor={(c) => (c === AUTO ? AUTO : c.ph.id)}
+      numColumns={COVER_COLS}
+      columnWrapperStyle={s.row}
+      ItemSeparatorComponent={RowGap}
+      initialNumToRender={FIRST_ROWS}
+      windowSize={5}
+      // A row is a tile tall and a gap from the next; `index` counts rows.
+      getItemLayout={(_, index) => ({ length: tile, offset: (tile + COVER_GAP) * index, index })}
+      showsVerticalScrollIndicator={false}
+      // The tick moves with `picked`, which no cell's own data says.
+      extraData={picked}
+      renderItem={({ item }) => (item === AUTO
+        ? <AutoTile uri={autoUri} on={picked == null} size={tile} onPick={() => onPick(null)} />
+        : <PhotoTile choice={item} on={picked === item.ph.id} size={tile} onPick={() => onPick(item.ph.id)} />)}
+    />
   );
 }
 
 const s = StyleSheet.create({
-  coverBlock: {},
-  // The tiles size themselves off the window — see `tile` — so the grid
-  // only has to wrap them and space them. `gap` does both axes, which is
-  // what keeps the rows as far apart as the columns.
-  coverGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: COVER_GAP },
+  // As tall as its rows and no taller, so a short list is a short sheet;
+  // the sheet's own ceiling is what makes a long one scroll.
+  coverGrid: { flexGrow: 0 },
+  // The tiles size themselves off the window — see `tile` — so a row
+  // only has to space them, and `rowGap` keeps the rows as far apart as
+  // the columns.
+  row: { gap: COVER_GAP },
+  rowGap: { height: COVER_GAP },
   // 2pt of always-there border so the chosen ring changes colour, not
   // layout — a tile that grows on selection makes the whole grid shuffle.
   // The glass under the picture, not merely behind it: a tile whose
