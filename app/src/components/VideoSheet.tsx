@@ -85,6 +85,63 @@ window.addEventListener('message', function (e) {
 });
 true;`;
 
+// What the page saw, for the trail under a video that would not play
+// (5 Dec 2026: every video answered `player 2005`, a code TikTok's own
+// table does not list, and the code alone did not say what had been
+// refused). Three things, each posted the way the player's events are:
+//   - where the page is and whether it was given a referrer — the
+//     player's limits are "per embedding domain", and here there is
+//     none;
+//   - every request that came back refused or not at all, as its status
+//     and its host and path. Never the query: that is where a token
+//     would be;
+//   - a script error, its first words.
+// It reads; it changes nothing the page does. The answers and the
+// errors are passed on untouched.
+const TRAIL = `
+(function () {
+  var w = window, at = w.location;
+  var say = function (o) { try { w.ReactNativeWebView && w.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (_) {} };
+  var where = function (u) { try { var a = new w.URL(String(u), at.href); return a.host + a.pathname; } catch (_) { return '?'; } };
+  say({ cc: 'page', at: at.host + at.pathname, ref: w.document.referrer ? where(w.document.referrer) : '' });
+  var f = w.fetch;
+  if (f) w.fetch = function (input) {
+    var u = input && input.url ? input.url : input;
+    return f.apply(this, arguments).then(
+      function (r) { if (!r.ok) say({ cc: 'net', s: r.status, u: where(u) }); return r; },
+      function (e) { say({ cc: 'net', s: 0, u: where(u) }); throw e; });
+  };
+  var X = w.XMLHttpRequest && w.XMLHttpRequest.prototype;
+  var open = X && X.open;
+  if (open) X.open = function (m, u) {
+    this.addEventListener('loadend', function () { if (this.status === 0 || this.status >= 400) say({ cc: 'net', s: this.status, u: where(u) }); });
+    return open.apply(this, arguments);
+  };
+  w.addEventListener('error', function (e) { say({ cc: 'js', m: String(e && e.message || '').slice(0, 60) }); });
+})();`;
+
+// The lines the trail keeps: the last of them are what matters, and
+// they have to fit under the sentence on one screen.
+const TRAIL_MOST = 12;
+// The player's events worth a line. The rest — the clock, the volume —
+// come many a second and would push the cause off the end.
+const TOLD = new Set(['onPlayerReady', 'onStateChange', 'onPlayerError', 'onError', 'onMute']);
+
+/** A message from the page as one line of the trail, or null for one
+ *  that is not worth a line. */
+function line(data: string): string | null {
+  try {
+    const said = JSON.parse(data) as { cc?: unknown; type?: unknown; value?: unknown; at?: unknown; ref?: unknown; s?: unknown; u?: unknown; m?: unknown } | null;
+    if (said?.cc === 'page') return `page ${String(said.at)} ref:${String(said.ref) || '-'}`;
+    if (said?.cc === 'net') return `net ${String(said.s)} ${String(said.u)}`;
+    if (said?.cc === 'js') return `js ${String(said.m)}`;
+    if (typeof said?.type !== 'string' || !TOLD.has(said.type)) return null;
+    return said.value === undefined ? said.type : `${said.type} ${JSON.stringify(said.value)}`;
+  } catch {
+    return null;
+  }
+}
+
 // TikTok's code for "the browser would not let me start on my own".
 // The video is there and a press on its play button plays it: not a
 // failure, and the line that covers the player must not be shown for it.
@@ -145,10 +202,19 @@ export default function VideoSheet({ video, WebView, onClose }: {
   // screen and nowhere else — nothing is sent (`legal.ts`), a
   // screenshot is the report.
   const [why, setWhy] = useState<string | null>(null);
+  // What led to it: the page's own account, a line an event, with the
+  // seconds since the sheet opened (`TRAIL`). Shown under the cause.
+  const trail = useRef<string[]>([]);
+  const since = useRef(0);
   const web = useRef<InstanceType<WebViewComponent>>(null);
   // Whether the sound has been asked for on this opening of the sheet.
   const asked = useRef(false);
   const hear = (data: string) => {
+    const told = line(data);
+    if (told) {
+      since.current ||= Date.now();
+      trail.current = [...trail.current, `+${((Date.now() - since.current) / 1000).toFixed(1)}s ${told}`.slice(0, 72)].slice(-TRAIL_MOST);
+    }
     const code = failed(data);
     if (code) setWhy(code);
     if (!asked.current && began(data)) {
@@ -158,7 +224,7 @@ export default function VideoSheet({ video, WebView, onClose }: {
   };
   if (!video || !WebView) return null;
   const service = serviceName(video);
-  const close = () => { setWhy(null); asked.current = false; onClose(); };
+  const close = () => { setWhy(null); asked.current = false; trail.current = []; since.current = 0; onClose(); };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]} testID="video-sheet">
@@ -186,7 +252,7 @@ export default function VideoSheet({ video, WebView, onClose }: {
             mediaPlaybackRequiresUserAction={false}
             allowsFullscreenVideo
             incognito
-            injectedJavaScriptBeforeContentLoaded={BRIDGE}
+            injectedJavaScriptBeforeContentLoaded={TRAIL + BRIDGE}
             bounces={false}
             onShouldStartLoadWithRequest={(req) => req.isTopFrame === false || staysInPlayer(video, req.url)}
             onMessage={(e) => hear(e.nativeEvent.data)}
@@ -195,11 +261,14 @@ export default function VideoSheet({ video, WebView, onClose }: {
             testID="video-sheet-player"
           />
           {why ? (
-            <View style={s.broken} pointerEvents="none" testID="video-sheet-broken">
+            <View style={s.broken} testID="video-sheet-broken">
               <Text style={s.brokenText}>
                 {t('This video can’t be played here.', 'Không phát được video này ở đây.', 'この動画はここでは再生できません。', '此视频无法在这里播放。', '此影片無法在這裡播放。')}
               </Text>
               <Text style={s.brokenWhy} testID="video-sheet-why">{service} · {why}</Text>
+              {trail.current.length ? (
+                <Text style={s.trail} selectable testID="video-sheet-trail">{trail.current.join('\n')}</Text>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -230,6 +299,9 @@ const s = StyleSheet.create({
   player: { flex: 1, backgroundColor: '#000' },
   broken: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: space.page },
   brokenText: { color: onPhoto.textSecondary, fontSize: 15, textAlign: 'center' },
+  // The page's account under it: small and fixed-width, to be read off a
+  // screenshot or copied, not by a reader of the app.
+  trail: { marginTop: 16, color: onPhoto.textSecondary, fontSize: 10, lineHeight: 14, opacity: 0.7, fontFamily: 'Menlo', alignSelf: 'stretch' },
   // The cause, for whoever is asked what happened: read off a screenshot.
   brokenWhy: { marginTop: 8, color: onPhoto.textSecondary, fontSize: 12, opacity: 0.7, textAlign: 'center' },
   // A secondary action on the scale's second step, in the scrim's ink.
