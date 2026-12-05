@@ -70,20 +70,45 @@ import { Glyph } from './ui/glyph';
 import { SECONDARY_CONTROL_H } from './ui/layout';
 
 // The player speaks to the page that embeds it: `parent.postMessage`, a
-// documented set of events. Here it is not embedded — it is the page —
-// so `parent` is its own window and nobody is listening: the WebView's
-// `onMessage` hears only `ReactNativeWebView.postMessage`. This is
-// injected before the page's own script and passes each of those events
-// on. As written on 3 Dec the sheet had the listener and not this, and
+// documented set of events. The WebView's `onMessage` hears only
+// `ReactNativeWebView.postMessage`, so the embedding page — ours
+// (`embedded`) — passes each of those events on. Injected into every
+// frame, as the trail is, and kept to the top one: a frame of the
+// player's that passed on what it was sent would say everything twice.
+// As written on 3 Dec the sheet had the listener and not this, and
 // would never have heard the player say anything.
 const BRIDGE = `
-window.addEventListener('message', function (e) {
+if (!window.top || window.top === window) window.addEventListener('message', function (e) {
   try {
     var d = e.data;
     if (d && window.ReactNativeWebView) window.ReactNativeWebView.postMessage(typeof d === 'string' ? d : JSON.stringify(d));
   } catch (_) {}
 });
 true;`;
+
+// The page the player is embedded in, and the site it says it is on.
+//
+// The sheet first opened the player's address as the page itself. On
+// 5 Dec 2026 every video stopped playing: the trail showed the page
+// loading, then `player/api/v1/items` answering 429 four times and the
+// player giving up with 2005 TOO_MANY_REQUESTS — on Wi-Fi and on 5G,
+// for different videos, from a WebView that keeps no cookie. TikTok's
+// page says its limits are counted "per embedding domain", and the
+// page had no referrer: nothing embedded it. Opened the same way in
+// Safari, the address is not a player at all but "Watch this video on
+// TikTok". It is made to be an iframe on somebody's site.
+//
+// So it is one: a page of ours, a line of HTML given to the WebView
+// with the app's own site as its address (the policy and support pages
+// live there; nothing is fetched from it), and the player in a frame on
+// it. TikTok is told the site that embeds it, as any site that embeds
+// it tells it, and nothing else new.
+//
+// NOT SEEN ON A PHONE as written: whether the 429 goes with this is
+// what the next trail says. The frame's own "page" line names the
+// referrer it was given.
+const EMBEDDER = 'https://aletuan.github.io/city-crew/';
+const embedded = (player: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style></head><body><iframe src="${player.replace(/&/g, '&amp;')}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`;
 
 // What the page saw, for the trail under a video that would not play
 // (5 Dec 2026: every video answered `player 2005`, a code TikTok's own
@@ -148,9 +173,12 @@ function line(data: string): string | null {
 const AUTOPLAY_BLOCKED = 3002;
 
 // The player's own "turn the sound on", as its page documents it for a
-// host: a message with the player's mark and `type: 'unMute'`. Posted to
-// the window the player is listening on — its own, here.
-const UNMUTE = `window.postMessage({ 'x-tiktok-player': true, type: 'unMute' }, '*'); true;`;
+// host: a message with the player's mark and `type: 'unMute'`, posted
+// to the frame the player is in.
+const UNMUTE = `(function () {
+  var f = document.querySelector('iframe');
+  if (f && f.contentWindow) f.contentWindow.postMessage({ 'x-tiktok-player': true, type: 'unMute' }, '*');
+})(); true;`;
 
 /**
  * Whether a message from the page says the video has begun: the player
@@ -246,15 +274,16 @@ export default function VideoSheet({ video, WebView, onClose }: {
         <View style={s.stage}>
           <WebView
             ref={web}
-            source={{ uri: playerUrl(video) }}
+            source={{ html: embedded(playerUrl(video)), baseUrl: EMBEDDER }}
             style={s.player}
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
             allowsFullscreenVideo
             incognito
             injectedJavaScriptBeforeContentLoaded={TRAIL + BRIDGE}
+            injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
             bounces={false}
-            onShouldStartLoadWithRequest={(req) => req.isTopFrame === false || staysInPlayer(video, req.url)}
+            onShouldStartLoadWithRequest={(req) => req.isTopFrame === false || req.url.startsWith(EMBEDDER) || staysInPlayer(video, req.url)}
             onMessage={(e) => hear(e.nativeEvent.data)}
             onError={(e) => setWhy(`load ${String(e?.nativeEvent?.code ?? '?')}`)}
             onHttpError={(e) => setWhy(`http ${String(e?.nativeEvent?.statusCode ?? '?')}`)}

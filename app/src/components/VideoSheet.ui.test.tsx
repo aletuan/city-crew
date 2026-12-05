@@ -61,7 +61,19 @@ describe('VideoSheet', () => {
 
   it('loads the service’s player for the post, playing inline and at once, and keeping nothing', () => {
     show();
-    expect(given.source).toEqual({ uri: PLAYER });
+    // Embedded, as the player is made to be (5 Dec 2026: opened as the
+    // page itself it was answered 429): a page of ours at the app's own
+    // site, the player in a frame on it, telling it that site.
+    const source = given.source as { html: string; baseUrl: string };
+    expect(source.baseUrl).toBe('https://aletuan.github.io/city-crew/');
+    const frame = new DOMParser().parseFromString(source.html, 'text/html').querySelector('iframe')!;
+    expect(frame.getAttribute('src')).toBe(PLAYER);
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(frame.getAttribute('allow')).toContain('autoplay');
+    expect(frame.hasAttribute('allowfullscreen')).toBe(true);
+    expect(Object.keys(source)).toEqual(['html', 'baseUrl']);
+    // The trail and the bridge reach the player's frame too.
+    expect(given.injectedJavaScriptBeforeContentLoadedForMainFrameOnly).toBe(false);
     expect(given).toMatchObject({ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false, incognito: true });
   });
 
@@ -91,6 +103,9 @@ describe('VideoSheet', () => {
     show();
     const may = given.onShouldStartLoadWithRequest;
     expect(may({ url: PLAYER, isTopFrame: true })).toBe(true);
+    // Our own page, which is the first thing loaded.
+    expect(may({ url: 'https://aletuan.github.io/city-crew/', isTopFrame: true })).toBe(true);
+    expect(may({ url: 'https://aletuan.github.io/other/', isTopFrame: true })).toBe(false);
     expect(may({ url: 'https://www.tiktok.com/@damdalat_', isTopFrame: true })).toBe(false);
     expect(may({ url: 'https://apps.apple.com/app/tiktok/id835599320', isTopFrame: true })).toBe(false);
     // Android gives no `isTopFrame`: held as the top frame.
@@ -146,7 +161,15 @@ describe('VideoSheet', () => {
       expect(inject).toHaveBeenCalledWith(UNMUTE);
       // In the player's own words, to the window it listens on.
       expect(inject.mock.calls[0][0]).toContain("'x-tiktok-player': true");
-      expect(inject.mock.calls[0][0]).toContain('window.postMessage(');
+      // To the frame the player is in — run as the page would run it.
+      const posted: unknown[][] = [];
+      const withFrame = { querySelector: (q: string) => (q === 'iframe' ? { contentWindow: { postMessage: (...a: unknown[]) => { posted.push(a); } } } : null) };
+      new Function('document', inject.mock.calls[0][0] as string)(withFrame);
+      expect(posted).toEqual([[{ 'x-tiktok-player': true, type: 'unMute' }, '*']]);
+      // No frame yet, or one with no window: nothing, and no throw.
+      new Function('document', inject.mock.calls[0][0] as string)({ querySelector: () => null });
+      new Function('document', inject.mock.calls[0][0] as string)({ querySelector: () => ({ contentWindow: null }) });
+      expect(posted).toHaveLength(1);
     });
 
     it('is asked for when the video starts playing, if that is the first thing heard', async () => {
@@ -201,6 +224,16 @@ describe('VideoSheet', () => {
     new Function('window', script)(page);
     // The trail's first line, about the page itself; the player's follow.
     heard.length = 0;
+    // In a frame of the player's it listens for nothing: once is enough.
+    const inner: unknown[] = [];
+    const framed = { ...aPage(), top: {}, addEventListener: (type: string) => { if (type === 'message') inner.push(type); }, ReactNativeWebView: { postMessage: () => {} } };
+    new Function('window', script)(framed);
+    expect(inner).toEqual([]);
+    // The top frame is its own top.
+    const top: Record<string, unknown> = { ...aPage(), addEventListener: (type: string) => { if (type === 'message') inner.push(type); }, ReactNativeWebView: { postMessage: () => {} } };
+    top.top = top;
+    new Function('window', script)(top);
+    expect(inner).toEqual(['message']);
     expect(listeners).toHaveLength(1);
     const say = (data: unknown) => listeners[0]({ data });
     say({ 'x-tiktok-player': true, type: 'onPlayerError', value: { errorCode: 1001 } });
