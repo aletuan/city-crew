@@ -79,7 +79,7 @@ import { SheetStrip, type SheetAction } from './ActionSheet';
 import { ScoreDetails, ScoreStanding, ScoreTen } from './PhotoScore';
 import PhotoViewer, { settledPage } from './PhotoViewer';
 import { useSheetDrag } from './sheetDrag';
-import { PHOTO_GLYPH, PHOTO_SLOP, photoDisc, PressableScale } from './ui';
+import { PHOTO_GLYPH, PHOTO_SLOP, PHOTO_PRESS_SCALE, photoDisc, PressableScale } from './ui';
 import type { GalleryPhoto } from '../lib/gallery';
 import { useI18n } from '../lib/i18n';
 import { kindIcon, kindName } from '../lib/photoKind';
@@ -233,7 +233,7 @@ export default function PhotoSheet({ photos, index, onIndex, actionsFor, onClose
             </ScrollView>
             <PressableScale
               style={[s.corner, s.close]}
-              contentStyle={s.round}
+              contentStyle={s.round} scaleTo={PHOTO_PRESS_SCALE} pressTint
               hitSlop={PHOTO_SLOP}
               onPress={onClose}
               accessibilityRole="button"
@@ -247,7 +247,7 @@ export default function PhotoSheet({ photos, index, onIndex, actionsFor, onClose
             </View>
             <PressableScale
               style={[s.corner, s.expand]}
-              contentStyle={s.round}
+              contentStyle={s.round} scaleTo={PHOTO_PRESS_SCALE} pressTint
               hitSlop={PHOTO_SLOP}
               onPress={() => setFull(true)}
               accessibilityRole="button"

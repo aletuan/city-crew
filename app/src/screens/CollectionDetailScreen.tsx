@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmbientWarmth, Empty, RoundIconButton, Screen, useTabBarClearance } from '../components/ui';
 import { ICON } from '../components/ui/glyph';
@@ -232,9 +232,8 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
     />
   ) : owned ? (
     <View style={z.cameraBox}>
-      <Animated.View style={[z.disc, { opacity: bar.glass }]} pointerEvents="none" testID="collection-bar-camera-glass" />
       <RoundIconButton
-        icon="camera-outline" size={ICON.nav} bare onPress={() => setCoverSheet(true)}
+        icon="camera-outline" size={ICON.nav} glass={bar.glass} glassTestID="collection-bar-camera-glass" onPress={() => setCoverSheet(true)}
         label={t('Change cover', 'Đổi ảnh bìa', 'カバーを変更', '更换封面', '更換封面')} testID="collection-bar-camera"
       />
     </View>
@@ -312,5 +311,4 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
 // as that one is, so the two discs stand the same 22 from their edges.
 const z = StyleSheet.create({
   cameraBox: { marginRight: -4 },
-  disc: { position: 'absolute', left: 4, top: 4, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
 });

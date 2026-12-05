@@ -95,7 +95,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoCarousel from '../../components/PhotoCarousel';
 import PhotoViewer from '../../components/PhotoViewer';
-import { BarInk, PressableScale } from '../../components/ui';
+import { BarInk, GlassDisc, PHOTO_DISC, PHOTO_PRESS_SCALE, PressableScale, photoDisc } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { placeIn, type PlaceTrail } from '../../lib/placeTrail';
 import { photosOf, type Place } from '../../lib/data';
@@ -128,7 +128,7 @@ const FOOT_SCRIM = ['rgba(10,11,10,0)', 'rgba(10,11,10,0.54)', 'rgba(10,11,10,0.
 const FOOT_SCRIM_AT = [0, 0.34, 1] as const;
 
 /** The zoom's disc on the photograph's foot. */
-const ZOOM = 36;
+const ZOOM = PHOTO_DISC;
 /** What the words leave the zoom at the photograph's right: its disc,
  *  the margin, and 12 between. It was 78 for the count's pill; the name
  *  has 42 more of the column. */
@@ -167,15 +167,19 @@ export function PlaceNext({ name, onGo, glass }: {
   const ink = useContext(BarInk);
   return (
     <View style={s.nextBox}>
-      <Animated.View style={[s.nextDisc, { opacity: glass }]} pointerEvents="none" testID="detail-next-glass" />
       <PressableScale
-        onPress={onGo} scaleTo={0.9} haptic="selection"
+        onPress={onGo} scaleTo={PHOTO_PRESS_SCALE} haptic="selection"
         contentStyle={s.nextControl}
         accessibilityRole="button"
         accessibilityLabel={t(`Next place: ${name}`, `Địa điểm tiếp theo: ${name}`, `次のスポット：${name}`, `下一个地点：${name}`, `下一個地點：${name}`)}
         testID="detail-next"
       >
-        <Glyph name="chevron-forward" size={ICON.nav} color={ink ?? colors.text} />
+        {(pressed: boolean) => (
+          <>
+            <GlassDisc glass={glass} pressed={pressed} testID="detail-next-glass" />
+            <Glyph name="chevron-forward" size={ICON.nav} color={ink ?? colors.text} />
+          </>
+        )}
       </PressableScale>
     </View>
   );
@@ -311,7 +315,7 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
           too, as before. */}
       {photos.length > 0 ? (
         <PressableScale
-          onPress={open} scaleTo={0.9}
+          onPress={open} scaleTo={PHOTO_PRESS_SCALE} pressTint
           style={s.zoom}
           contentStyle={s.zoomDisc}
           hitSlop={4}
@@ -362,10 +366,9 @@ const s = StyleSheet.create({
   // disc, and the disc's edge is 4 inside the page's margin.
   nextBox: { marginRight: -4 },
   nextControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  nextDisc: { position: 'absolute', left: 4, top: 4, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
-  // The zoom: the bar's disc and its glass, standing on the foot's marks.
+  // The zoom: the photograph's disc, standing on the foot's marks.
   zoom: { position: 'absolute', right: space.page, bottom: MARK_BOTTOM },
-  zoomDisc: { width: ZOOM, height: ZOOM, borderRadius: ZOOM / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.42)' },
+  zoomDisc: photoDisc,
   scrimFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FOOT_SCRIM_H },
   words: { position: 'absolute', left: space.page, right: COUNT_ROOM, bottom: MARK_BOTTOM },
   // A person's name on their cover, to the point (`PersonScreen`): 22 on

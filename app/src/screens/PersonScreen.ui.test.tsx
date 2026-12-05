@@ -1352,12 +1352,14 @@ describe('lists that are not for everybody', () => {
       // same press and is not named a second time.
       expect(camera.getAttribute('aria-label')).toBeNull();
       expect(camera.getAttribute('role')).toBeNull();
-      // The photograph disc, with the action glyph and a white hairline,
-      // so it is not lost on a dark cover (owner, 24 Nov 2026).
-      expect(camera.querySelector('[data-icon="camera-outline"]')!.getAttribute('data-size')).toBe('18');
-      const disc = getComputedStyle(camera);
+      // The photograph disc itself, with the action glyph (owner, 24 Nov
+      // 2026; its recipe `photoDisc`'s since 5 Dec 2026).
+      const glyph = camera.querySelector('[data-icon="camera-outline"]')!;
+      expect(glyph.getAttribute('data-size')).toBe('18');
+      const disc = getComputedStyle(glyph.parentElement!);
       expect([disc.width, disc.height]).toEqual(['36px', '36px']);
-      expect(disc.borderTopColor).toBe('rgba(255, 255, 255, 0.45)');
+      expect(disc.backgroundColor).toBe('rgba(10, 11, 10, 0.58)');
+      expect(disc.borderTopColor).toBe('rgba(247, 247, 245, 0.22)');
       const tools = screen.getByTestId('person-own-tools');
       expect(tools.contains(camera)).toBe(false);
       expect(tools.firstElementChild!.contains(screen.getByTestId('person-search'))).toBe(true);

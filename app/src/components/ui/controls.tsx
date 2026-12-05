@@ -44,12 +44,37 @@ export const PHOTO_SLOP = (SECONDARY_CONTROL_H - PHOTO_DISC) / 2;
  *  short of the box; on the scale (`ICON`, 18 Nov 2026) the two are one
  *  size, the ×'s. */
 export const PHOTO_GLYPH = ICON.action;
+/** The disc's ground. Also what the cover bar's disc and pill wear
+ *  (`person/Bar`, `GlassDisc`), which were `rgba(0,0,0,0.42)` with no
+ *  hairline until 5 Dec 2026: the owner's video of Threads beside this
+ *  app showed the 42% disc all but gone over a dark photograph, where
+ *  only the hairline draws the edge — and the cover's camera was a third
+ *  recipe, 55% under a doubled 45% white line. One ground now. */
+export const PHOTO_GROUND = 'rgba(10,11,10,0.58)';
 export const photoDisc = {
   width: PHOTO_DISC, height: PHOTO_DISC, borderRadius: PHOTO_DISC / 2,
   alignItems: 'center', justifyContent: 'center',
-  backgroundColor: 'rgba(10,11,10,0.58)',
+  backgroundColor: PHOTO_GROUND,
   borderWidth: StyleSheet.hairlineWidth, borderColor: onPhoto.line,
 } as const;
+/**
+ * A disc on a photograph under the finger: it sinks to this and its
+ * ground lightens by `PHOTO_PRESS_TINT` (owner, 5 Dec 2026, from Threads'
+ * back and forward). Before, the same family sank by four amounts —
+ * 0.9, 0.92, 0.96, 0.97 — chosen apart, and nothing lit: on a dark
+ * photograph a 6% shrink of a dark disc is close to invisible, which is
+ * what the video showed. 0.94 is the middle of the four, and the
+ * brightening carries the press where the shrink alone did not.
+ *
+ * Rejected the same day: a light glass disc with a shadow once the bar
+ * leaves the photograph (Threads' other state) — the owner kept the
+ * page's own ground there.
+ */
+export const PHOTO_PRESS_SCALE = 0.94;
+/** White over the 58% ground: about 20 levels lighter (10 → 56 sRGB in
+ *  the disc's centre over black, 18% of 255), visible on a dark photo
+ *  and still a dark disc on a white wall, so the glyph keeps its 3:1. */
+export const PHOTO_PRESS_TINT = 'rgba(255,255,255,0.18)';
 
 /**
  * Pressable that sinks slightly under the finger (spring scale) and gives
@@ -67,10 +92,18 @@ export const photoDisc = {
  * was renamed by one codemod, `style` → `contentStyle` and
  * `containerStyle` → `style`, with no change on screen.
  */
-export function PressableScale({ children, style, contentStyle, anchorRef, haptic = 'light', scaleTo = 0.97, onPress, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'style'> & {
+export function PressableScale({ children, style, contentStyle, anchorRef, haptic = 'light', scaleTo = 0.97, pressTint = false, onPress, onPressIn, onPressOut, ...rest }: Omit<PressableProps, 'style' | 'children'> & {
   anchorRef?: React.Ref<React.ComponentRef<typeof View>>;
   haptic?: HapticKind;
   scaleTo?: number;
+  /**
+   * A round control on a photograph: while pressed its disc lightens
+   * (`PHOTO_PRESS_TINT`), drawn round over the whole of `contentStyle`'s
+   * box under the children. For a control whose disc is not its whole
+   * box (`GlassDisc`), leave this off and take `pressed` from the
+   * children's function form instead.
+   */
+  pressTint?: boolean;
   /**
    * The outer element, as on any Pressable — **anything that positions
    * this element within its parent**: `flex`, `alignSelf`, `width`,
@@ -86,9 +119,16 @@ export function PressableScale({ children, style, contentStyle, anchorRef, hapti
    * the one animated child and leaves the icon and label stacked.
    */
   contentStyle?: StyleProp<ViewStyle>;
-  children: React.ReactNode;
+  /** Or a function of whether the finger is down, for a lit state drawn
+   *  somewhere other than the whole box (`GlassDisc`). */
+  children: React.ReactNode | ((pressed: boolean) => React.ReactNode);
 }) {
   const scale = useRef(new Animated.Value(1)).current;
+  // Tracked here rather than read from Pressable's own render function:
+  // the children live inside the animated view, past that function's
+  // reach, and only a control that draws the state pays the re-render.
+  const [pressed, setPressed] = useState(false);
+  const tracks = pressTint || typeof children === 'function';
   const springTo = (v: number) =>
     Animated.spring(scale, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 5 }).start();
   return (
@@ -96,12 +136,38 @@ export function PressableScale({ children, style, contentStyle, anchorRef, hapti
       {...rest}
       ref={anchorRef}
       style={style}
-      onPressIn={(e) => { springTo(scaleTo); onPressIn?.(e); }}
-      onPressOut={(e) => { springTo(1); onPressOut?.(e); }}
+      onPressIn={(e) => { springTo(scaleTo); if (tracks) setPressed(true); onPressIn?.(e); }}
+      onPressOut={(e) => { springTo(1); if (tracks) setPressed(false); onPressOut?.(e); }}
       onPress={(e) => { fireHaptic(haptic); onPress?.(e); }}
     >
-      <Animated.View style={[contentStyle, { transform: [{ scale }] }]}>{children}</Animated.View>
+      <Animated.View style={[contentStyle, { transform: [{ scale }] }]}>
+        {pressTint && pressed ? <View style={s.pressTint} pointerEvents="none" testID="press-tint" /> : null}
+        {typeof children === 'function' ? children(pressed) : children}
+      </Animated.View>
     </Pressable>
+  );
+}
+
+/**
+ * The 36pt disc behind a 44pt control that stands on a photograph and
+ * stays once the photograph has gone (the cover bar's back, the list's
+ * next place, a collection's camera): the glass fades with `glass` as
+ * the page's ground comes in, and the glyph is left bare on the page.
+ *
+ * Inside the control's scaling view, so the disc sinks with the glyph
+ * under the finger — drawn beside it, as it was, only the glyph moved
+ * and the disc stood still. Lit while `pressed`, and the light fades
+ * with the glass: on the page's ground a press is the shrink alone.
+ */
+export function GlassDisc({ glass, pressed, testID }: {
+  glass: Animated.AnimatedInterpolation<number> | Animated.Value;
+  pressed: boolean;
+  testID?: string;
+}) {
+  return (
+    <Animated.View style={[s.glassDisc, { opacity: glass }]} pointerEvents="none" testID={testID}>
+      {pressed ? <View style={s.pressTint} testID={testID ? `${testID}-lit` : undefined} /> : null}
+    </Animated.View>
   );
 }
 
@@ -594,7 +660,7 @@ export function UnderlineChoice<K extends string>({ items, chosen, onPick, all, 
  */
 export const BarInk = React.createContext<Color | null>(null);
 
-export function RoundIconButton({ icon, onPress, label, size = ICON.nav, color, bare, style, testID }: {
+export function RoundIconButton({ icon, onPress, label, size = ICON.nav, color, bare, style, glass, glassTestID, testID }: {
   icon: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
   label?: string;
@@ -634,20 +700,29 @@ export function RoundIconButton({ icon, onPress, label, size = ICON.nav, color, 
    *  margin so the glyph's ink, not the empty box, meets it — see
    *  `BACK_HANG`. */
   style?: StyleProp<ViewStyle>;
+  /** Bare, over a photograph: the photograph's disc behind the glyph,
+   *  faded by this as the page's ground comes in (`GlassDisc`), and the
+   *  photograph's press (`PHOTO_PRESS_SCALE`). */
+  glass?: Animated.AnimatedInterpolation<number> | Animated.Value;
+  /** The disc's, when `glass` draws one. */
+  glassTestID?: string;
   testID?: string;
 }) {
   const barInk = React.useContext(BarInk);
+  const glyph = <Glyph name={icon} size={size} color={color ?? barInk ?? colors.text} />;
   return (
     <PressableScale
       onPress={onPress}
-      scaleTo={0.92}
+      scaleTo={glass ? PHOTO_PRESS_SCALE : 0.92}
       style={style}
-      contentStyle={bare ? [s.backBtn, s.backBtnBare] : s.backBtn}
+      contentStyle={bare || glass ? [s.backBtn, s.backBtnBare] : s.backBtn}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Glyph name={icon} size={size} color={color ?? barInk ?? colors.text} />
+      {glass
+        ? (pressed: boolean) => <><GlassDisc glass={glass} pressed={pressed} testID={glassTestID} />{glyph}</>
+        : glyph}
     </PressableScale>
   );
 }
@@ -981,5 +1056,9 @@ const s = StyleSheet.create({
     backgroundColor: colors.surfaceGlass,
   },
   backBtnBare: { backgroundColor: 'transparent' },
+  // The photograph's disc inside a 44 box: 4 in a side, on its ground.
+  glassDisc: { ...photoDisc, position: 'absolute', left: 4, top: 4 },
+  // Round over whatever box it lights: 36 or the ✕'s 24.
+  pressTint: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 999, backgroundColor: PHOTO_PRESS_TINT },
   backHang: { marginLeft: -BACK_HANG },
 });
