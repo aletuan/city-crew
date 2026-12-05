@@ -65,7 +65,7 @@ import { useI18n } from '../lib/i18n';
 import { playerUrl, serviceName, staysInPlayer, type NoteVideo } from '../lib/noteVideo';
 import type { WebViewComponent } from '../lib/webview';
 import { font, onPhoto, radius, space } from '../theme';
-import { PHOTO_GLYPH, PHOTO_SLOP, photoDisc, PressableScale } from './ui';
+import { PHOTO_GLYPH, PHOTO_SLOP, PHOTO_PRESS_SCALE, photoDisc, PressableScale } from './ui';
 import { Glyph } from './ui/glyph';
 import { SECONDARY_CONTROL_H } from './ui/layout';
 
@@ -153,7 +153,7 @@ export default function VideoSheet({ video, WebView, onClose }: {
       <View style={[s.root, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]} testID="video-sheet">
         <View style={s.top}>
           <PressableScale
-            contentStyle={s.round}
+            contentStyle={s.round} scaleTo={PHOTO_PRESS_SCALE} pressTint
             hitSlop={PHOTO_SLOP}
             onPress={close}
             accessibilityRole="button"

@@ -33,7 +33,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoCredit from './PhotoCredit';
 import { ScoreTen, ScoreWhy } from './PhotoScore';
-import { PHOTO_DISC, PHOTO_GLYPH, PHOTO_SLOP, photoDisc, PressableScale } from './ui';
+import { PHOTO_DISC, PHOTO_GLYPH, PHOTO_SLOP, PHOTO_PRESS_SCALE, photoDisc, PressableScale } from './ui';
 import type { GalleryPhoto } from '../lib/gallery';
 import { useI18n } from '../lib/i18n';
 import { font, onPhoto, radius, space } from '../theme';
@@ -232,7 +232,7 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, fo
                 where the zoom that opened this stands on the page under
                 it — the way in and the way out in one corner. */}
             <PressableScale
-              contentStyle={s.round}
+              contentStyle={s.round} scaleTo={PHOTO_PRESS_SCALE} pressTint
               hitSlop={PHOTO_SLOP}
               onPress={onClose}
               accessibilityRole="button"

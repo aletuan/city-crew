@@ -207,7 +207,8 @@ describe('CollectionHero on your own list', () => {
     expect(camera.querySelector('[data-icon="camera-outline"]')!.getAttribute('data-size')).toBe('18');
     const disc = getComputedStyle(camera);
     expect([disc.width, disc.height]).toEqual(['36px', '36px']);
-    expect(disc.borderTopColor).toBe('rgba(255, 255, 255, 0.45)');
+    expect(disc.backgroundColor).toBe('rgba(10, 11, 10, 0.58)');
+    expect(disc.borderTopColor).toBe('rgba(247, 247, 245, 0.22)');
     expect(sheetOpen()).toBe(false);
     open();
     expect(sheetOpen()).toBe(true);

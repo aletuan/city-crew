@@ -18,7 +18,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Glyph, ICON } from './ui/glyph';
 import { useI18n } from '../lib/i18n';
 import { colors, onPhoto } from '../theme';
-import { photoDisc, PressableScale } from './ui';
+import { PHOTO_PRESS_SCALE, photoDisc, PressableScale } from './ui';
 
 export default function ListToggle({ on, title, onPress, overPhoto, style, testID }: {
   on: boolean;
@@ -36,7 +36,8 @@ export default function ListToggle({ on, title, onPress, overPhoto, style, testI
   return (
     <PressableScale
       onPress={onPress}
-      scaleTo={0.9}
+      scaleTo={overPhoto ? PHOTO_PRESS_SCALE : 0.9}
+      pressTint={overPhoto}
       haptic="selection"
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}

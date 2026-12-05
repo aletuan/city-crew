@@ -116,7 +116,10 @@ function PhotoTile({ tile, n, photos, box, onView }: {
       {tile.state === 'sending' ? null : (
         <PressableScale
           onPress={() => photos.remove(tile)}
+          // Its own sink: at 24 the photograph's 6% is a point and a
+          // half, under a thumb. The light is the photograph's.
           scaleTo={0.85}
+          pressTint
           hitSlop={SLOP}
           style={s.xAt}
           contentStyle={s.x}

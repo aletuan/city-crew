@@ -11,7 +11,7 @@ import type { coverOf, Place } from '../lib/data';
 import { useI18n } from '../lib/i18n';
 import { useIsSaved, useSaveActions } from '../lib/save';
 import { labelScaleCap, onPhoto } from '../theme';
-import { PressableScale } from './ui';
+import { PHOTO_PRESS_SCALE, PressableScale } from './ui';
 import PhotoCredit from './PhotoCredit';
 import RatingPill from './RatingPill';
 import ListToggle from './ListToggle';
@@ -79,7 +79,8 @@ export function PlaceCardPhoto({ place, cover, testID, inList, sash, shut }: {
       ) : (
       <PressableScale
         onPress={() => save(place)}
-        scaleTo={0.9}
+        scaleTo={PHOTO_PRESS_SCALE}
+        pressTint
         haptic="selection"
         accessibilityRole="button"
         accessibilityState={{ selected: saved }}

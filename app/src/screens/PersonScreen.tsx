@@ -135,7 +135,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   Avatar, EmptyState, GradientCta, PressableScale, Screen, Skeleton, useTabBarClearance,
 } from '../components/ui';
-import { INK_GAP_END, PHOTO_DISC } from '../components/ui/controls';
+import { INK_GAP_END, PHOTO_DISC, PHOTO_PRESS_SCALE, photoDisc } from '../components/ui/controls';
 import { Glyph, ICON } from '../components/ui/glyph';
 import { useFriendButtons } from '../components/FriendButton';
 import { usePullControl } from '../lib/usePull';
@@ -763,9 +763,13 @@ function Head({ me, person, own, cover, coverH, scroll, onCover, trying, friend,
               is told of ("Change cover"); this is the same press for a
               thumb that aims at the mark, so it is not named twice. */}
           {onCover ? (
-            <Pressable onPress={onCover} hitSlop={CAMERA_SLOP} accessible={false} style={s.coverEdit} testID="person-cover-edit">
-              <Glyph name="camera-outline" size={ICON.action} color="#fff" />
-            </Pressable>
+            <PressableScale
+              onPress={onCover} hitSlop={CAMERA_SLOP} accessible={false}
+              scaleTo={PHOTO_PRESS_SCALE} pressTint
+              style={s.coverEdit} contentStyle={photoDisc} testID="person-cover-edit"
+            >
+              <Glyph name="camera-outline" size={ICON.action} color={onPhoto.text} />
+            </PressableScale>
           ) : null}
         </Animated.View>
         {/* The page's sheet, risen over the cover's foot: its two round
@@ -894,16 +898,14 @@ const s = StyleSheet.create({
   // target is the whole cover. It was 30pt with a 13pt glyph, the size of
   // a caption's icon, and on a dark photograph it went under altogether —
   // the owner's cover, a street under trees, showed a speck of white and
-  // no disc (24 Nov 2026). Now the photograph disc every other control on
-  // a picture is (`PHOTO_DISC`, with the action glyph), and a hairline of
-  // white that draws its edge where the dark fill cannot: on a night
-  // street the ring is the disc, on a pale sky the fill is.
-  coverEdit: {
-    width: PHOTO_DISC, height: PHOTO_DISC, borderRadius: PHOTO_DISC / 2,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)',
-    borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.45)',
-    marginRight: -CAMERA_HANG,
-  },
+  // no disc (24 Nov 2026). Then 36 with the action glyph, 55% black under
+  // a doubled hairline of 45% white; since 5 Dec 2026 the photograph's
+  // disc itself (`photoDisc`, 58% under `onPhoto.line`), the owner's call
+  // after the audit that found three recipes for one disc. The ring is
+  // thinner than the one that answered the street under trees: if that
+  // cover loses the disc again, the ring belongs to `photoDisc` for
+  // every control, not back here alone.
+  coverEdit: { marginRight: -CAMERA_HANG },
   // The cover's corner, under the bar's tools: what the sheet is trying
   // on.
   trying: {

@@ -28,15 +28,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BarInk, RoundIconButton, useOwnedStatusBar } from '../../components/ui';
+import { BarInk, PHOTO_GROUND, RoundIconButton, useOwnedStatusBar } from '../../components/ui';
 import { ICON } from '../../components/ui/glyph';
 import { useI18n } from '../../lib/i18n';
 import { atHandle } from '../../lib/handle';
 import type { FriendProfile } from '../../lib/data';
 import { colors, display, onPhoto, space } from '../../theme';
 
-/** The glass the cover's camera wears: the photograph's own dark. */
-const GLASS = 'rgba(0,0,0,0.42)';
 /** The bar's own height under the clock: the header's 44 and its 6 over. */
 export const BAR_H = 50;
 /** The run of scroll the page's ground takes to come in. */
@@ -188,8 +186,7 @@ export function CoverBar({ bar, onBack, backTestID, tools, title: named, ids = '
         <View style={s.row} pointerEvents="box-none">
           {onBack ? (
             <View style={s.backBox}>
-              <Animated.View style={[s.disc, { opacity: bar.glass }]} pointerEvents="none" testID={`${ids}-back-glass`} />
-              <RoundIconButton icon="chevron-back" size={ICON.nav} bare onPress={onBack} label={t('Back', 'Quay lại', '戻る', '返回', '返回')} testID={backTestID} />
+              <RoundIconButton icon="chevron-back" size={ICON.nav} glass={bar.glass} glassTestID={`${ids}-back-glass`} onPress={onBack} label={t('Back', 'Quay lại', '戻る', '返回', '返回')} testID={backTestID} />
             </View>
           ) : null}
           {bar.near
@@ -217,12 +214,15 @@ const s = StyleSheet.create({
   },
   title: { flex: 1, color: colors.text, fontSize: 17, fontFamily: display.bold },
   gap: { flex: 1 },
-  // The way back in a disc of its own, the control's 44 box less 4 a
-  // side, the disc's edge 4 inside the page's margin.
+  // The way back in a disc of its own (`GlassDisc`), the control's 44
+  // box less 4 a side, the disc's edge 4 inside the page's margin.
   backBox: { marginLeft: -4 },
-  disc: { position: 'absolute', left: 4, top: 4, width: 36, height: 36, borderRadius: 18, backgroundColor: GLASS },
   // The pill behind the tools: from 2 inside the first 44 box to 10 past
   // the last glyph's ink (the row is hung by `INK_GAP_END`, so its box
   // ends at the ink), 4 in from top and foot — 36 tall, the disc's.
-  pill: { position: 'absolute', left: 2, right: -10, top: 4, bottom: 4, borderRadius: 18, backgroundColor: GLASS },
+  // The photograph's disc's ground and edge (`PHOTO_GROUND`, 5 Dec 2026).
+  pill: {
+    position: 'absolute', left: 2, right: -10, top: 4, bottom: 4, borderRadius: 18,
+    backgroundColor: PHOTO_GROUND, borderWidth: StyleSheet.hairlineWidth, borderColor: onPhoto.line,
+  },
 });

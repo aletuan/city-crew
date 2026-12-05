@@ -7,14 +7,14 @@
 
 import React from 'react';
 import { Animated, StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, fontSizeOf, render, screen, within } from '../../uitest/render';
 
 vi.mock('../../lib/i18n', () => ({
   useI18n: () => ({ lang: 'en', setLang: () => {}, t: (en: string) => en }),
 }));
 
-import { Avatar, CHIP_H, CHIP_SLOP, Chip, Glyph, ICON, SECONDARY_CONTROL_H, Screen, Tile, TileGrid, UnderlineChoice, useArrival } from './index';
+import { Avatar, CHIP_H, CHIP_SLOP, Chip, Glyph, ICON, PHOTO_PRESS_SCALE, PressableScale, RoundIconButton, SECONDARY_CONTROL_H, Screen, Tile, TileGrid, UnderlineChoice, photoDisc, useArrival } from './index';
 import { bgHex, colors } from '../../theme';
 
 describe('useArrival', () => {
@@ -474,5 +474,81 @@ describe('Glyph', () => {
     const face = render(<Avatar size={40} />);
     expect([drawn().getAttribute('data-icon'), drawn().getAttribute('data-size')]).toEqual(['person-outline', '16']);
     face.unmount();
+  });
+});
+
+// A round control on a photograph under the finger (owner, 5 Dec 2026,
+// from Threads' back and forward): it sinks to one figure for the whole
+// family and its disc lightens while held, and the light goes when the
+// finger lifts.
+describe('a disc on a photograph, pressed', () => {
+  const springs = () => vi.spyOn(Animated, 'spring');
+  // react-native-web starts a press 50 ms after the finger lands.
+  const down = (el: Element) => {
+    fireEvent.mouseDown(el, { button: 0 });
+    act(() => { vi.advanceTimersByTime(60); });
+  };
+  const up = (el: Element) => fireEvent.mouseUp(el, { button: 0 });
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('lights its whole disc while held, and only a control that asks', () => {
+    const spring = springs();
+    render(
+      <>
+        <PressableScale onPress={() => {}} pressTint scaleTo={PHOTO_PRESS_SCALE} contentStyle={photoDisc} testID="lit"><Text>×</Text></PressableScale>
+        <PressableScale onPress={() => {}} testID="plain"><Text>go</Text></PressableScale>
+      </>,
+    );
+    const lit = screen.getByTestId('lit');
+    expect(within(lit).queryByTestId('press-tint')).toBeNull();
+    down(lit);
+    const tint = within(lit).getByTestId('press-tint');
+    const at = getComputedStyle(tint);
+    expect(at.backgroundColor).toBe('rgba(255, 255, 255, 0.18)');
+    expect(at.position).toBe('absolute');
+    // Under the glyph, not over it.
+    expect(tint.nextElementSibling!.textContent).toBe('×');
+    expect(spring.mock.calls.at(-1)![1]).toMatchObject({ toValue: 0.94 });
+    up(lit);
+    expect(within(lit).queryByTestId('press-tint')).toBeNull();
+    expect(spring.mock.calls.at(-1)![1]).toMatchObject({ toValue: 1 });
+    const plain = screen.getByTestId('plain');
+    down(plain);
+    expect(within(plain).queryByTestId('press-tint')).toBeNull();
+    spring.mockRestore();
+  });
+
+  it('carries the bar’s disc inside the control, faded with the glass and lit with the press', () => {
+    const spring = springs();
+    const glass = new Animated.Value(0.5);
+    render(<RoundIconButton icon="chevron-back" onPress={() => {}} glass={glass} glassTestID="disc" testID="back" />);
+    const back = screen.getByTestId('back');
+    const disc = screen.getByTestId('disc');
+    // In the scaling view, so it sinks with the glyph.
+    expect(back.contains(disc)).toBe(true);
+    const at = getComputedStyle(disc);
+    expect([at.width, at.height, at.left, at.top]).toEqual(['36px', '36px', '4px', '4px']);
+    expect(at.backgroundColor).toBe('rgba(10, 11, 10, 0.58)');
+    expect(at.opacity).toBe('0.5');
+    // The 44 box around it is bare: the disc is the ground.
+    expect(getComputedStyle(disc.parentElement!).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(screen.queryByTestId('disc-lit')).toBeNull();
+    down(back);
+    expect(disc.contains(screen.getByTestId('disc-lit'))).toBe(true);
+    expect(spring.mock.calls.at(-1)![1]).toMatchObject({ toValue: PHOTO_PRESS_SCALE });
+    up(back);
+    expect(screen.queryByTestId('disc-lit')).toBeNull();
+    spring.mockRestore();
+  });
+
+  it('keeps the page’s own sink and no disc on a round control off the photograph', () => {
+    const spring = springs();
+    render(<RoundIconButton icon="chevron-back" onPress={() => {}} bare testID="back" />);
+    const back = screen.getByTestId('back');
+    down(back);
+    expect(spring.mock.calls.at(-1)![1]).toMatchObject({ toValue: 0.92 });
+    expect(within(back).queryByTestId('press-tint')).toBeNull();
+    spring.mockRestore();
   });
 });
