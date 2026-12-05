@@ -211,10 +211,12 @@ export function NoteVideoMark({ video, testID = 'note-video-mark' }: { video: No
 // 16:9 cover (a quarter of its height on the narrowest phone) to be a
 // mark on the picture rather than a thing in front of it.
 const PLAY = 44;
-// How far the picture under the mark is blurred, on expo-blur's 0–100:
-// the frost has to read on a disc 44 across, where there is little
-// picture to blur. Chosen in a drawing, not on a phone.
-const GLASS = 40;
+// How far the picture under the mark is blurred, on expo-blur's 0–100.
+// Low: the picture is meant to be seen through the disc, softened just
+// enough that the disc is a surface. It was 40 under a dark veil, which
+// was opaque on a phone. This number is the first tried on one; the
+// owner's screenshot decides the next.
+const GLASS = 14;
 
 const s = StyleSheet.create({
   // 16:9, the shape the service's picture came in (960×540 for the
@@ -226,35 +228,43 @@ const s = StyleSheet.create({
     backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center',
   },
   // The mark of "plays", not a control of its own — the whole cover is
-  // the press. One layer of frosted glass, `PLAY` across, a solid
-  // triangle and no rim (owner, 5 Dec 2026). It was a 56pt disc of 45%
-  // black with a 1.5pt white rim and a 22pt triangle: three things
-  // stacked, and the rim the one that made it an old player's button.
-  // Weighed against the triangle alone, which sinks into a bright or
-  // busy picture and has only its shadow to stand on, and against a
-  // 30pt badge in a corner, which leaves the picture clear and says
-  // "video" too quietly beside the check-in photographs in the same feed.
+  // the press. One disc of clear glass, `PLAY` across, a solid triangle
+  // (owner, 5 Dec 2026). It was a 56pt disc of 45% black with a 1.5pt
+  // white rim and a 22pt triangle: three things stacked, and the rim
+  // the one that made it an old player's button. Weighed against the
+  // triangle alone, which sinks into a bright or busy picture, and
+  // against a 30pt badge in a corner, which leaves the picture clear
+  // and says "video" too quietly beside the check-in photographs in
+  // the same feed.
+  //
+  // The hairline is what parts clear glass from the picture; it is a
+  // third of the photo's ink and a hairline, not the old rim.
   playOn: {
     width: PLAY, height: PLAY, borderRadius: PLAY / 2, overflow: 'hidden',
     alignItems: 'center', justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)',
   },
-  // Under the triangle, over the glass: blurred sky is still white, and
-  // a white triangle on it is gone. 30% black is what kept the glass
-  // from greying in the drawing; on a picture that is pure white it
-  // leaves the triangle 2.1:1 (white on #B2B2B2, computed), under the
-  // 3:1 a mark should have — 42% would reach it and is most of the way
-  // back to the 45% disc this replaced. Taken for the frames a video
-  // has, which are not white, and because the cover is pressed whole
-  // and said aloud. Not seen on a phone at the time of writing.
-  playVeil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.3)' },
+  // A breath of white over the glass, and nothing dark. The first glass
+  // had 30% black here, for the triangle's contrast on a white picture
+  // (2.1:1, computed) — and on a phone, over a dim café, the disc was
+  // solid charcoal and hid what was under it (owner's screenshot, 5 Dec
+  // 2026, the same afternoon). The contrast is the triangle's own
+  // shadow now (`playOnGlyph`), which darkens only what is under the
+  // triangle.
+  playVeil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(255,255,255,0.14)' },
   // A play triangle's weight is to its left; two points right centre it.
-  playOnGlyph: { marginLeft: 2 },
+  // Its shadow is its ground on a bright picture: soft, straight down a
+  // point, so it reads as depth under the glyph and not as an outline.
+  playOnGlyph: {
+    marginLeft: 2,
+    textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
+  },
   // The frame with no picture in it yet: the page's own ground rather
   // than the cover's ink, so a wait does not read as a black, broken
   // picture; the disc a plain tint, there being no picture to frost.
   making: { backgroundColor: 'transparent' },
   pulse: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 14 },
-  playMaking: { backgroundColor: 'rgba(0,0,0,0.28)' },
+  playMaking: { backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 0 },
   // As drawn for the owner (2 Dec 2026) — a 26pt disc, a hairline, the
   // pill's full radius, 10 under the words — but on the button scale:
   // the drawing's 42 is the secondary step's 44, which is also the least
