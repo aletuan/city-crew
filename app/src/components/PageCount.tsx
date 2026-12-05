@@ -1,7 +1,44 @@
-// Where a carousel is: "2 / 4", in one pill at the bottom right of the
-// pictures it floats over.
+// Where a carousel is: a short row of dots in a capsule of glass, at the
+// top of the pictures it floats over, centred.
 //
-// ── a count, not dots ──
+// ── dots again (owner, 5 Dec 2026) ──
+//
+// The third turn of this, and the history is kept below because each
+// turn had reasons that still hold. Dots for every carousel, then (10
+// Oct 2026) "2 / 4" in a pill at the bottom right, from the owner's
+// reference. Now dots, from the place page: its bar gained a way to the
+// list's next place beside the way back, the zoom came down to the
+// photograph's foot, and the owner wanted the mark with no number, at
+// the top between the two — and the same mark on every carousel rather
+// than a second kind on one screen.
+//
+// What the count did that these do not, written down: it said the
+// total. Past five photographs the dots say only "more this way" (the
+// end dot drawn small); the whole-screen view still counts ("3/8",
+// `PhotoViewer`), which is where a reader goes to look at them all.
+//
+// What was wrong with the first dots, and what is different:
+// - **Their width grew a dot a photograph**, 37pt for two to 91 for
+//   seven. A window of five (`dotWindow`): never wider than 62.
+// - **They were bare**, 0.45 of white on whatever the photograph was.
+//   A capsule of the labelled pill's glass under them, so they read on
+//   a white wall and a noon sky — which is what the top of a place's
+//   photograph usually is.
+//
+// Kept through all three:
+// - **Nothing for a single page.** There is nowhere to swipe to.
+// - **One component.** Four carousels once drew four different marks,
+//   each sure in a comment that it matched the hero.
+// - **Not read aloud.** Each photograph names itself to VoiceOver
+//   ("Photo 2 of 4").
+//
+// Top and centre, where the count was bottom and right: the foot of a
+// photograph now holds the place's name, its credit and the zoom, and
+// the top is a scrim under the bar already. Weighed for the owner and
+// left: bare dots (lost on a bright photograph) and a story's bars (a
+// reader waits for them to run, and taps the right edge for the next).
+//
+// ── the count's note, 10 Oct 2026, for whoever turns this again ──
 //
 // This drew a row of dots, the page in hand as a bar, for every carousel
 // in the app, and before that a "1 / 6" counter sat in the hero's other
@@ -38,40 +75,70 @@
 // (`PAGE_COUNT_H`).
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { font, onPhoto, radius } from '../theme';
+import { StyleSheet, View } from 'react-native';
+import { onPhoto, radius } from '../theme';
 
-/** The pill's height: 16pt of line and 6 above and below. */
-export const PAGE_COUNT_H = 28;
+/** The capsule's height: a 7pt dot and 6.5 above and below. */
+export const PAGE_COUNT_H = 20;
+/** The most dots drawn. Five: with the two ends able to say "more", a
+ *  reader always sees one each side of where they are. */
+export const PAGE_DOTS_MAX = 5;
 
-export default function PageCount({ count, page, right = 12, bottom = 12, testID }: {
+/**
+ * The dots for a carousel of `count` on `page`: which pages they stand
+ * for, and which of the two ends is drawn small because there are pages
+ * beyond it. The window keeps the page in hand in its middle and stops
+ * at either end of the carousel.
+ */
+export function dotWindow(count: number, page: number): { page: number; on: boolean; more: boolean }[] {
+  const n = Math.min(count, PAGE_DOTS_MAX);
+  const at = Math.min(Math.max(page, 0), count - 1);
+  const start = Math.min(Math.max(at - Math.floor(PAGE_DOTS_MAX / 2), 0), count - n);
+  return Array.from({ length: n }, (_, k) => {
+    const i = start + k;
+    return { page: i, on: i === at, more: (k === 0 && i > 0) || (k === n - 1 && i < count - 1) };
+  });
+}
+
+export default function PageCount({ count, page, top = 12, testID }: {
   count: number;
   /** The page on screen, zero-based. */
   page: number;
-  /** The corner's inset. 12 on a card, whose picture already sits inside
-   *  a padded page; the hero passes the page margin, since its picture
-   *  runs to the screen's edge. */
-  right?: number;
-  bottom?: number;
+  /** How far under the pictures' top edge. 12 on a card; the place's
+   *  hero passes the middle of the bar that floats over it. */
+  top?: number;
   testID?: string;
 }) {
   if (count < 2) return null;
   return (
-    <View style={[s.pill, { right, bottom }]} aria-hidden testID={testID}>
-      <Text style={s.text}>{`${page + 1} / ${count}`}</Text>
+    <View style={[s.row, { top }]} pointerEvents="none" aria-hidden testID={testID}>
+      <View style={s.capsule}>
+        {dotWindow(count, page).map((d) => (
+          <View
+            key={d.page}
+            style={[s.dot, d.on && s.on, d.more && s.more]}
+            testID={testID ? `${testID}-dot${d.on ? '-on' : ''}` : undefined}
+          />
+        ))}
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  pill: {
-    position: 'absolute', height: PAGE_COUNT_H, justifyContent: 'center',
-    backgroundColor: 'rgba(10,11,10,0.58)', borderRadius: radius.pill,
+  // The whole width, so the capsule is centred whatever it holds; it
+  // takes no touch, so the photograph under it is still pressed.
+  row: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  capsule: {
+    flexDirection: 'row', alignItems: 'center', gap: 5, height: PAGE_COUNT_H,
+    paddingHorizontal: 9, borderRadius: radius.pill,
+    backgroundColor: 'rgba(10,11,10,0.58)',
     borderWidth: StyleSheet.hairlineWidth, borderColor: onPhoto.line,
-    paddingHorizontal: 11,
   },
-  text: {
-    color: onPhoto.text, fontSize: 13, lineHeight: 16, fontWeight: font.semibold,
-    fontVariant: ['tabular-nums'],
-  },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  // The page in hand: the photograph's ink, and a point larger — size
+  // as well as brightness, for a reader who does not see the difference
+  // between two whites.
+  on: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: onPhoto.text },
+  more: { width: 4, height: 4, borderRadius: 2 },
 });

@@ -76,7 +76,7 @@
 //
 // More than one: they page across, on the card, as a place's hero does
 // (owner, 25 Nov 2026) — the same paging (`PhotoCarousel`) and the same
-// "1 / 2" in the same corner (`PageCount`), so a swipe on a card does
+// dots at their top (`PageCount`), so a swipe on a card does
 // what a swipe on a picture does everywhere else in the app. A press on
 // any of them opens the viewer on that one.
 //
