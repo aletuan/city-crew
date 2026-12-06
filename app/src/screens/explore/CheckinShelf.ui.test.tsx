@@ -190,6 +190,22 @@ describe('CheckinShelf', () => {
     expect(within(silent).queryByTestId('checkin-shelf-note')).toBeNull();
   });
 
+  // The photographs' feet are one line along the shelf (owner, 6 Dec
+  // 2026): two lines kept for the note on every card, said or not, so a
+  // longer note no longer shortens its photo.
+  it('keeps the same two lines for the note on every card, whatever it says', async () => {
+    data.cards = [
+      card('a', { note: 'One line.' }),
+      card('b', { note: 'A note long enough to wrap onto a second line on the paper under the photo.' }),
+      card('c'),
+    ];
+    await show();
+    const bands = screen.getAllByTestId('checkin-shelf-card').map((el) => within(el).getByTestId('checkin-shelf-said'));
+    expect(bands.map((b) => getComputedStyle(b).height)).toEqual(['36px', '36px', '36px']);
+    // The band is the paper's first thing, above who went.
+    expect(within(bands[2]).queryByTestId('checkin-shelf-note')).toBeNull();
+  });
+
   // Words and no photograph (27 Nov 2026): the place's cover, public, so
   // nothing is signed for it; neither, and the card waits on its ground.
   it('draws a visit with no photo over the place’s cover, and signs only what is the visit’s', async () => {
