@@ -40,9 +40,16 @@
 // picture all the same.
 //
 // The card is the collection card's height, so the two shelves end on
-// one line; the paper takes what its words need and the photo the rest.
-// No words, and the paper is the foot alone and the photo taller — a
-// shorter strip, not an empty one. This is not the collection card's
+// one line, and the paper keeps two lines for the note whatever it says:
+// a note of one line leaves the second empty, a visit with no words
+// leaves both. Until 6 Dec 2026 the paper took what its words needed and
+// the photo the rest, so a two-line note stood its photo 18pt shorter
+// than its neighbour's and a silent one taller still — the owner's
+// screenshot of Phá Tam Giang beside Trường Quốc Học, the photographs'
+// feet stepping along the shelf. Rejected with it: keeping two lines
+// only for a card with words (the silent card stays the odd one out on
+// every shelf that has one) — an empty strip is the lesser of the two
+// on a row read as a row. This is not the collection card's
 // shape any more, and that is the other thing it says: the shelf above
 // is lists, this one is people who went.
 //
@@ -247,14 +254,16 @@ export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: re
                 <Text style={[page.shelfCardTitle, s.name]} numberOfLines={1}>{name}</Text>
               </View>
               <View style={s.paper}>
-                {said.video ? (
-                  // The two lines a note has here, shared: one for the
-                  // words, one for the mark. Without words, the mark alone.
-                  <View>
-                    {said.words ? <Text style={s.note} numberOfLines={1} testID="checkin-shelf-note">{said.words}</Text> : null}
-                    <NoteVideoMark video={said.video} testID="checkin-shelf-video" />
-                  </View>
-                ) : c.note ? <Text style={s.note} numberOfLines={2} testID="checkin-shelf-note">{c.note}</Text> : null}
+                <View style={s.said} testID="checkin-shelf-said">
+                  {said.video ? (
+                    // The two lines a note has here, shared: one for the
+                    // words, one for the mark. Without words, the mark alone.
+                    <View>
+                      {said.words ? <Text style={s.note} numberOfLines={1} testID="checkin-shelf-note">{said.words}</Text> : null}
+                      <NoteVideoMark video={said.video} testID="checkin-shelf-video" />
+                    </View>
+                  ) : c.note ? <Text style={s.note} numberOfLines={2} testID="checkin-shelf-note">{c.note}</Text> : null}
+                </View>
                 <View style={page.shelfCardFoot}>
                   <View style={s.faces}>
                     {c.faces.map((f, i) => (
@@ -292,6 +301,8 @@ export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: re
   );
 }
 
+const NOTE_LINE = 18;
+
 const s = StyleSheet.create({
   // Where the collection shelf puts "See all", in the meta's quiet ink:
   // a fact about the shelf, not a way somewhere.
@@ -305,7 +316,10 @@ const s = StyleSheet.create({
   paper: { paddingHorizontal: 13, paddingTop: 10, paddingBottom: 12, gap: 8 },
   // The visitor's words, in the body's ink at the meta's size: said,
   // not captioned.
-  note: { color: colors.text, fontSize: 13, lineHeight: 18, fontWeight: font.regular },
+  note: { color: colors.text, fontSize: 13, lineHeight: NOTE_LINE, fontWeight: font.regular },
+  // Two of the note's lines, said or not: the photo's foot is one line
+  // along the shelf. The video's mark is one line too (`NoteVideo`, 18).
+  said: { height: NOTE_LINE * 2 },
   meta: { color: colors.textSecondary, fontSize: 13, fontWeight: font.regular },
   faces: { flexDirection: 'row', alignItems: 'center' },
   // A ring of the paper round each face, so two overlapping read as two
