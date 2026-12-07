@@ -1160,6 +1160,51 @@ file dưới trần (F1–F9), CI migration, test, docs.
 • チェックインや写真は ⋯ メニューから報告できます。
 ```
 
+## Release notes v1.0.21 (What's New)
+
+Viết từ các PR merge sau tag v1.0.20 (638f3d4, #1719): #1720 → #1747. Build
+52 được chạy tay từ main (2eb2a56, run #37), không có tag `v1.0.21` — gắn tag
+ở commit đó để còn dấu. Binary này **có native mới**: `react-native-webview`
+(trình phát TikTok trong app, #1746) và `expo-video` (chưa dùng); máy cũ vẫn
+mở video ra ngoài app như trước. Cờ `checkin_video` và `profile_create` đã
+bật cho mọi người, nên ghi chú App Review thêm: video TikTok trong ghi chú,
+thêm địa điểm khi check-in (chờ desk duyệt), vị trí dùng cho danh sách gần
+bạn của bộ chọn check-in. Để còn dưới 4000 ký tự (3988), đoạn AI, MAPS và câu
+lịch sử check-in được rút gọn.
+
+### EN
+
+```
+• Paste a TikTok link into a check-in's note and it shows as a video that plays right in the app.
+• Check in from your own page: pick from places near you, search by name, or add a place that isn't in the app yet.
+• Plan a trip from your lists: they now sit in a strip of covers, with See all to search every list in the city.
+• Your Check-ins list shows who can see each visit.
+• A copied collection keeps the cover its owner chose.
+• Easier-to-read buttons and counts in the Teal and Cosmic themes.
+```
+
+### VI
+
+```
+• Dán link TikTok vào ghi chú check-in, video sẽ hiện ra và phát ngay trong app.
+• Check-in ngay từ trang của bạn: chọn từ các địa điểm gần bạn, tìm theo tên, hoặc thêm địa điểm chưa có trong app.
+• Lên kế hoạch từ các bộ sưu tập: giờ hiện thành một dải ảnh bìa, kèm “Xem tất cả” để tìm mọi bộ sưu tập trong thành phố.
+• Danh sách check-in của bạn cho biết ai được xem mỗi lần ghé.
+• Bộ sưu tập sao chép giữ nguyên ảnh bìa mà chủ bộ sưu tập đã chọn.
+• Nút và con số dễ đọc hơn ở giao diện Xanh cổ vịt và Vũ trụ.
+```
+
+### JA
+
+```
+• チェックインのメモにTikTokのリンクを貼ると、動画として表示され、アプリ内で再生できます。
+• 自分のページからチェックイン：近くのスポットから選ぶ、名前で探す、アプリにないスポットを追加する、ができます。
+• リストから旅程を作成：リストはカバー写真の横並びになり、「すべて見る」で都市のリストを検索できます。
+• チェックイン一覧に、各訪問の公開範囲を表示します。
+• コピーしたコレクションは、元のオーナーが選んだカバーを引き継ぎます。
+• ティールとコズミックのテーマで、ボタンと数字が読みやすくなりました。
+```
+
 ## Phạm vi phủ — kiểm lại trước mỗi lần nộp
 
 Description và release notes nói về số thành phố, nên chúng là metadata có thể
