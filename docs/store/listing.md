@@ -1205,6 +1205,45 @@ lịch sử check-in được rút gọn.
 • ティールとコズミックのテーマで、ボタンと数字が読みやすくなりました。
 ```
 
+## Release notes v1.0.22 (What's New)
+
+Viết từ các PR merge sau tag v1.0.21 (2eb2a56, #1747): #1749 → #1770.
+1.0.21 đã được duyệt nên app.json nâng lên 1.0.22. Không đổi package.json:
+không có native mới, mọi thay đổi dưới đây đã tới máy 1.0.21 qua EAS Update.
+Hai migration (video_previews, video_preview_misses) đã có trên production.
+Microlink (lấy ảnh bìa video, phía server) đã có trong chính sách quyền riêng
+tư (#1751). Ghi chú App Review đổi một câu: link TikTok hiện thành ảnh bìa.
+
+### EN
+
+```
+• TikTok videos and slideshows in a check-in's note show their cover on the card, and the player says why when a video can't play.
+• Walk through a list from a place's page: the arrow in the top bar opens the list's next place.
+• Page dots on every photo carousel.
+• "Near me" sits beside the city search, and the city you're in is marked "You are here".
+• Check-in cards show two lines of the note.
+```
+
+### VI
+
+```
+• Video và slideshow TikTok trong ghi chú check-in hiện ảnh bìa ngay trên thẻ, và trình phát cho biết lý do khi video không phát được.
+• Đi qua cả bộ sưu tập ngay từ trang địa điểm: mũi tên trên thanh tiêu đề mở địa điểm tiếp theo.
+• Có chấm chỉ trang trên mọi dải ảnh.
+• Nút “Gần tôi” nằm cạnh ô tìm thành phố, và thành phố bạn đang ở được ghi “Bạn đang ở đây”.
+• Thẻ check-in hiện hai dòng ghi chú.
+```
+
+### JA
+
+```
+• チェックインのメモ内のTikTok動画やスライドショーは、カードにカバー画像を表示します。再生できないときは理由を表示します。
+• スポットのページから、上部バーの矢印でリストの次のスポットへ進めます。
+• すべての写真カルーセルにページドットを表示します。
+• 「現在地」ボタンが都市の検索欄の横に移り、今いる都市にはその旨を表示します。
+• チェックインのカードにメモを2行表示します。
+```
+
 ## Phạm vi phủ — kiểm lại trước mỗi lần nộp
 
 Description và release notes nói về số thành phố, nên chúng là metadata có thể
