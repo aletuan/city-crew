@@ -150,7 +150,9 @@ describe('against the real documents', () => {
     // 24 links became 26 and 70 bolds 72 with "Videos on a check-in"
     // (3 Dec 2026): per language, the link to TikTok's own policy and the
     // paragraph's opening words.
-    expect(links).toBe(26);
+    // 26 became 28 the same day: the link to Microlink, which finds a
+    // video's cover.
+    expect(links).toBe(28);
     expect(bolds).toBe(72);
   });
 });

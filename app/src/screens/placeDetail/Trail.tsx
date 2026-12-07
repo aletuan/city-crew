@@ -33,6 +33,13 @@
 // is still the list. The place in hand is the light chip, and the strip
 // opens on it with a piece of the one before showing; it does not press.
 //
+// ── the chips alone ──
+//
+// Over them stood a line: the list's glyph and title, and "5 / 8" at its
+// right. The owner took it off (5 Dec 2026, from the phone): the reader
+// came from that list a press ago, and the light chip among the others
+// already says where in it they are. The strip is 20 points shorter.
+//
 // Seen on the owner's phone in its first cut, which replaced the screen
 // and showed the old page between two places; not seen since.
 
@@ -40,7 +47,6 @@ import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { PressableScale } from '../../components/ui';
-import { Glyph, ICON } from '../../components/ui/glyph';
 import { SECONDARY_CONTROL_H } from '../../components/ui/layout';
 import { useI18n } from '../../lib/i18n';
 import { placeIn, type PlaceTrail } from '../../lib/placeTrail';
@@ -98,11 +104,6 @@ export function TrailStrip({ trail, slug, onGo }: {
   };
   return (
     <View testID="detail-trail">
-      <View style={s.head}>
-        <Glyph name="copy-outline" size={ICON.meta} color={onPhoto.textSecondary} />
-        <Text style={s.title} numberOfLines={1}>{trail.title}</Text>
-        <Text style={s.count} testID="detail-trail-count">{`${here + 1} / ${trail.places.length}`}</Text>
-      </View>
       <ScrollView
         ref={strip}
         horizontal
@@ -141,9 +142,6 @@ export function TrailStrip({ trail, slug, onGo }: {
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  title: { flex: 1, color: onPhoto.textSecondary, fontSize: 12, fontWeight: font.medium },
-  count: { color: onPhoto.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
   strip: { marginHorizontal: -space.page },
   chips: { paddingHorizontal: space.page, gap: 8 },
   // The secondary control's 44. Glass over the photograph, as the ×

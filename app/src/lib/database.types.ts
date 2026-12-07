@@ -1622,6 +1622,39 @@ export type Database = {
           },
         ]
       }
+      video_previews: {
+        Row: {
+          bytes: number
+          created_at: string
+          height: number | null
+          path: string
+          provider: string
+          title: string | null
+          video_id: string
+          width: number | null
+        }
+        Insert: {
+          bytes: number
+          created_at?: string
+          height?: number | null
+          path: string
+          provider: string
+          title?: string | null
+          video_id: string
+          width?: number | null
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          height?: number | null
+          path?: string
+          provider?: string
+          title?: string | null
+          video_id?: string
+          width?: number | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

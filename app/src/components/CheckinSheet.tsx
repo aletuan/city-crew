@@ -84,7 +84,7 @@ import { Alert, Animated, Modal, Pressable, StyleSheet, Text, TextInput, View } 
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cleanNote, NOTE_MAX, type Audience, type CheckinPhoto } from '../lib/checkin';
-import { saveCheckin, settleNote } from '../lib/data';
+import { previewNote, saveCheckin, settleNote } from '../lib/data';
 import { carriesLink } from '../lib/noteVideo';
 import { numericDate } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -189,10 +189,14 @@ function Body({ visit, onClose, withAudience, backRef }: {
     // friend see the visit at all, so it is written even unchanged.
     const said = note !== visit.note;
     const answered = withAudience && (visit.fresh || audience !== visit.audience);
-    if (!said && !answered) { setBusy(false); onClose(photos.changed()); return; }
+    // A note with a video asks for its cover once it is saved — and when
+    // it was saved already, unchanged: the one way a note from before
+    // there were covers gets one. Not waited for (`previewNote`).
+    if (!said && !answered) { setBusy(false); if (linked) void previewNote(note); onClose(photos.changed()); return; }
     setBusy(true);
     try {
       await saveCheckin(visit.id, answered ? { note, audience } : { note });
+      if (linked) void previewNote(note);
       onClose(true, answered && audience !== 'private');
     } catch (e) {
       setBusy(false);

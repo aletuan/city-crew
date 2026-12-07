@@ -19,6 +19,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PanResponder, type PanResponderCallbacks } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '../uitest/render';
+import { dotsOf } from '../uitest/dots';
 import { todayISO } from '../lib/day';
 import { derivedTitle, type Narration } from '../lib/assist';
 import { fmtDistance } from '../lib/geo';
@@ -374,7 +375,7 @@ describe('the plan as it arrives', () => {
     // Only the café has photographs: one band, two pages, the count.
     expect(screen.getAllByTestId('stop-hero')).toHaveLength(1);
     expect(screen.getAllByTestId('hero-page')).toHaveLength(2);
-    expect(screen.getByTestId('stop-hero-count').textContent).toBe('1 / 2');
+    expect(dotsOf(screen.getByTestId('stop-hero-count'))).toBe('1 / 2');
     fireEvent.click(screen.getAllByTestId('hero-page')[1]);
     expect(navigation.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'cafe' });
   });

@@ -63,7 +63,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import LikeHeart from '../../components/LikeHeart';
-import { NoteVideoChip } from '../../components/NoteVideo';
+import { NoteVideoCard } from '../../components/NoteVideo';
 import PhotoViewer from '../../components/PhotoViewer';
 import { TILE_GAP } from '../../components/VisitPhotos';
 import { PressableScale, fireHaptic } from '../../components/ui';
@@ -198,7 +198,7 @@ export function GuestReviews({ slug, onPerson }: {
               />
             </View>
             {parts.words ? <Text style={s.note} testID="guest-review-note">{parts.words}</Text> : null}
-            {parts.video ? <NoteVideoChip video={parts.video} testID="guest-review-video" /> : null}
+            {parts.video ? <NoteVideoCard video={parts.video} testID="guest-review-video" /> : null}
             {v.photos.length > 0 ? (
             <View style={s.photos} testID="guest-review-photos">
               {v.photos.map((ph, at) => {

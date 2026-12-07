@@ -16,7 +16,7 @@
 // So no rows that scroll sideways here: a grid that scrolls down.
 
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../lib/i18n';
 import { CoverGrid, type CoverChoice } from './CoverGrid';
 import { GradientCta, Sheet } from './ui';
@@ -45,9 +45,9 @@ export function CollectionCoverSheet({ visible, onClose, choices, opened, picked
     // no spring, as it came.
     <Sheet visible={visible} onClose={onClose} scrim={false} rise={false} maxHeight={SHEET_MAX}
       title={t('Cover', 'Ảnh bìa', 'カバー', '封面', '封面')} closeTestID="cover-close" testID="cover-sheet">
-        <ScrollView style={s.body} showsVerticalScrollIndicator={false}>
-          <CoverGrid choices={choices} opened={opened} picked={picked} autoUri={autoUri} onPick={onPick} />
-        </ScrollView>
+        {/* The grid is the thing that scrolls: a list of rows, so only the
+            rows near the window are mounted (`CoverGrid`). */}
+        <CoverGrid choices={choices} opened={opened} picked={picked} autoUri={autoUri} onPick={onPick} />
         <View style={s.commit}>
           <GradientCta wide label={t('Save', 'Lưu', '保存', '保存', '儲存')} onPress={onSave}
             busy={busy} disabled={busy || picked === opened} testID="cover-save" />
@@ -57,6 +57,5 @@ export function CollectionCoverSheet({ visible, onClose, choices, opened, picked
 }
 
 const s = StyleSheet.create({
-  body: { flexGrow: 0 },
   commit: { marginTop: 12 },
 });

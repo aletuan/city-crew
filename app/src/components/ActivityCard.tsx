@@ -76,7 +76,7 @@
 //
 // More than one: they page across, on the card, as a place's hero does
 // (owner, 25 Nov 2026) — the same paging (`PhotoCarousel`) and the same
-// "1 / 2" in the same corner (`PageCount`), so a swipe on a card does
+// dots at their top (`PageCount`), so a swipe on a card does
 // what a swipe on a picture does everywhere else in the app. A press on
 // any of them opens the viewer on that one.
 //
@@ -161,7 +161,7 @@ export type CardPhoto = { pages: readonly { uri: string; cacheKey: string }[]; o
 export type CardInvite = { onPress: () => void; ask: string };
 
 export default function ActivityCard({
-  face, who, did, didGlyph, when, mark, lead, title, uri, photo, meta, desc, invite, under, placeRow, liked, likes, onOpen, onHeart, comments, onComments, commentsOff, copy, onMore, goes, testID,
+  face, who, did, didGlyph, when, mark, lead, title, uri, bare, photo, meta, desc, invite, under, placeRow, liked, likes, onOpen, onHeart, comments, onComments, commentsOff, copy, onMore, goes, testID,
 }: {
   /** Whose face, as `Avatar` takes it. */
   face?: string | null;
@@ -185,6 +185,11 @@ export default function ActivityCard({
   lead?: React.ReactNode;
   title: string;
   uri?: string;
+  /** No picture under the place's row at all — neither `uri` nor the
+   *  tint that stands for a missing one. A visit whose words carry its
+   *  picture already (a video's cover, `NoteVideoCard`). `photo` still wins:
+   *  a visit's own photographs are never left out. `placeRow` only. */
+  bare?: boolean;
   /** Drawn instead of `uri`, as its own press — see the header. */
   photo?: CardPhoto;
   meta: string;
@@ -282,7 +287,7 @@ export default function ActivityCard({
       </View>
       {lead ? <View style={s.lead} testID="activity-lead">{lead}</View> : null}
       {placeRow ? (
-        <PlaceFirst title={title} meta={meta} uri={uri} photo={photo} onOpen={onOpen} />
+        <PlaceFirst title={title} meta={meta} uri={uri} bare={bare} photo={photo} onOpen={onOpen} />
       ) : (
         <>
           {photo ? <PhotoPress photo={photo} /> : null}
@@ -427,8 +432,8 @@ function Cover({ uri }: { uri?: string }) {
  * reader, which has already heard the row. A visit's own photos are
  * their own press, as everywhere.
  */
-function PlaceFirst({ title, meta, uri, photo, onOpen }: {
-  title: string; meta: string; uri?: string; photo?: CardPhoto; onOpen: () => void;
+function PlaceFirst({ title, meta, uri, bare, photo, onOpen }: {
+  title: string; meta: string; uri?: string; bare?: boolean; photo?: CardPhoto; onOpen: () => void;
 }) {
   return (
     <>
@@ -450,7 +455,7 @@ function PlaceFirst({ title, meta, uri, photo, onOpen }: {
           <Glyph name="chevron-forward" size={MARK} color={colors.textTertiary} testID="activity-goes" />
         </View>
       </PressableScale>
-      {photo ? <PhotoPress photo={photo} /> : (
+      {photo ? <PhotoPress photo={photo} /> : bare ? null : (
         <PressableScale onPress={onOpen} scaleTo={0.985} accessible={false} importantForAccessibility="no-hide-descendants" testID="activity-cover">
           <Cover uri={uri} />
         </PressableScale>

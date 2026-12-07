@@ -1,5 +1,5 @@
 // The picture at the top of a stop's card on the plan editor: the place's
-// own photographs, one page each, with the count in a corner.
+// own photographs, one page each, with the page dots over them (`PageCount`).
 //
 // Not `StopGallery`. That carousel pages across the *stops* of an outing —
 // page `i` is stop `i` — and it belongs to screens that show the outing as

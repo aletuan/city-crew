@@ -27,10 +27,15 @@
 // is saved (`settled`). One it could not follow stays in the note as the
 // words it is today — not a video, not pressable.
 //
-// Only video. `/@creator/photo/{id}` is a slideshow, and other hosts are
-// other people's pages: both stay words. One video a note, the first:
-// a note is 280 characters, and a card with two players in it is a
-// playlist, not a visit.
+// A video, or a slideshow: `/@creator/photo/{id}` is TikTok's post of
+// pictures set to music, shared by the same short links, and its player
+// plays one as it plays a video (its page gives every parameter for
+// "video, image"). They were words until 6 Dec 2026 — "only video" was
+// the first cut, not a reason — when the owner pasted one and nothing
+// happened. The note keeps which it is, because that is the post's
+// address. Other hosts are other people's pages and stay words. One
+// post a note, the first: a note is 280 characters, and a card with two
+// players in it is a playlist, not a visit.
 //
 // Measured before any of this was written (2–3 Dec 2026, the two links
 // of the issue; the figures are in #1739):
@@ -67,10 +72,14 @@
 // 325×578 at the least. `autoplay` because the press that opened the
 // sheet was the reader's press on play; `rel=0` because what follows a
 // video there is other people's videos, and the reader asked for one.
+/** What a post is at its service: moving pictures, or still ones set to
+ *  music. The word is the one in its address. */
+export type PostKind = 'video' | 'photo';
+
 const SERVICES = {
   tiktok: {
     name: 'TikTok',
-    page: (creator: string, id: string) => `https://www.tiktok.com/@${creator}/video/${id}`,
+    page: (creator: string, id: string, kind: PostKind) => `https://www.tiktok.com/@${creator}/${kind}/${id}`,
     player: (id: string) => `https://www.tiktok.com/player/v1/${id}?autoplay=1&rel=0`,
     // Where the player's own frame may go without leaving the sheet.
     inside: 'https://www.tiktok.com/player/',
@@ -85,6 +94,8 @@ export type NoteVideo = {
   creator: string;
   /** The service's id for the post: digits, too long for a number. */
   id: string;
+  /** A video, or a slideshow (`PostKind`). */
+  kind: PostKind;
   /** The one address a press opens outside the app: built from the two above. */
   url: string;
 };
@@ -113,15 +124,19 @@ export function staysInPlayer(video: NoteVideo, address: string): boolean {
 // rule; the bound here is looser so a rule they relax does not turn a
 // video back into words. An id is 19 digits today and was 18 not long
 // ago.
-const CANONICAL = /https?:\/\/(?:www\.|m\.)?tiktok\.com\/@([A-Za-z0-9._]{1,40})\/video\/(\d{8,25})(?:[/?#][^\s]*)?/i;
+const CANONICAL = /https?:\/\/(?:www\.|m\.)?tiktok\.com\/@([A-Za-z0-9._]{1,40})\/(video|photo)\/(\d{8,25})(?:[/?#][^\s]*)?/i;
 // What the share sheet copies: `vt.` and `vm.` codes, and `/t/` on the
 // main host, which the web's own share button gives.
 const SHORT = /https?:\/\/(?:(?:vt|vm)\.tiktok\.com\/[A-Za-z0-9]{4,24}|(?:www\.)?tiktok\.com\/t\/[A-Za-z0-9]{4,24})\/?(?:\?[^\s]*)?/i;
 
 /** The address a press opens, from the parts and nothing else. */
-export function videoUrl(creator: string, id: string): string {
-  return SERVICES.tiktok.page(creator, id);
+export function videoUrl(creator: string, id: string, kind: PostKind = 'video'): string {
+  return SERVICES.tiktok.page(creator, id, kind);
 }
+
+// The word in an address, as the type has it: the pattern takes either
+// case, the address is written in one.
+const kindOf = (word: string): PostKind => (word.toLowerCase() === 'photo' ? 'photo' : 'video');
 
 // The note without the link: its line closed up where the link stood
 // among words, and gone where the link stood alone — with no wider gap
@@ -146,8 +161,9 @@ export function videoIn(note: string | null | undefined): { words: string; video
   const said = note ?? '';
   const m = CANONICAL.exec(said);
   if (!m) return { words: said, video: null };
-  const [link, creator, id] = m;
-  return { words: without(said, link), video: { provider: 'tiktok', creator, id, url: videoUrl(creator, id) } };
+  const [link, creator, word, id] = m;
+  const kind = kindOf(word);
+  return { words: without(said, link), video: { provider: 'tiktok', creator, id, kind, url: videoUrl(creator, id, kind) } };
 }
 
 /**
@@ -175,7 +191,7 @@ export function shortLinkIn(note: string | null | undefined): string | null {
  *
  * A full link loses its query here, with no call. A short one is handed
  * to `resolve` — the server — and replaced by what it led to; null from
- * there (offline, a deleted video, a slideshow) leaves the note as it
+ * there (offline, a deleted post, a profile) leaves the note as it
  * was typed, which is what it would have been before this existed.
  *
  * `max` is the note's bound. A full link is some thirty characters
@@ -191,13 +207,13 @@ export async function settled(
   if (!note) return note;
   const full = CANONICAL.exec(note);
   if (full) {
-    const tidy = note.replace(full[0], videoUrl(full[1], full[2]));
+    const tidy = note.replace(full[0], videoUrl(full[1], full[3], kindOf(full[2])));
     return tidy.length <= max ? tidy : note;
   }
   const short = shortLinkIn(note);
   if (!short) return note;
   const led = CANONICAL.exec((await resolve(short)) ?? '');
   if (!led) return note;
-  const tidy = note.replace(short, videoUrl(led[1], led[2]));
+  const tidy = note.replace(short, videoUrl(led[1], led[3], kindOf(led[2])));
   return tidy.length <= max ? tidy : note;
 }

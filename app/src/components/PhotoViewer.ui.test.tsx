@@ -47,6 +47,19 @@ const swipeTo = (x: number) => {
 };
 
 describe('settledPage', () => {
+
+  // At the right (owner, 5 Dec 2026): under the thumb, and the corner the
+  // zoom that opened it stands in. Its balance is at the left, so the
+  // title is still centred.
+  it('puts the way out at the bar’s right, its balance at the left and the title between', () => {
+    render(<PhotoViewer photos={[{ id: 'a', photo_uri: 'a.jpg' }, { id: 'b', photo_uri: 'b.jpg' }]} index={0} onIndex={() => {}} onClose={() => {}} title="Cộng" />);
+    const bar = screen.getByTestId('photo-viewer-bar');
+    const order = [...bar.children].map((c) => (c.getAttribute('data-testid') ?? (c.querySelector('[data-testid]')?.getAttribute('data-testid') ?? '')));
+    expect(order[0]).toBe('photo-viewer-balance');
+    expect(bar.children[1].contains(screen.getByTestId('photo-viewer-title'))).toBe(true);
+    expect(bar.children[2].contains(screen.getByTestId('photo-viewer-close')) || bar.children[2] === screen.getByTestId('photo-viewer-close')).toBe(true);
+    expect(bar.children).toHaveLength(3);
+  });
   it('is the page an offset rests on, within a point', () => {
     expect(settledPage(0, 300, 3)).toBe(0);
     expect(settledPage(600, 300, 3)).toBe(2);

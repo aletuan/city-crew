@@ -49,7 +49,6 @@ import { kindsInOrder } from '../lib/categories';
 import { cityTz } from '../lib/clock';
 import { useI18n } from '../lib/i18n';
 import { localized } from '../lib/localized';
-import { photosOf } from '../lib/place';
 import { useSaveActions } from '../lib/save';
 import { colors } from '../theme';
 import { AmbientWarmth, Empty, useTabBarClearance } from '../components/ui';
@@ -62,7 +61,8 @@ import { usePhotoPage, usePlaceLookup } from './placeDetail/usePlacePage';
 import { CoverBar, usePastCover } from './person/Bar';
 import type { CheckinControl } from './placeDetail/CheckinPill';
 import { PlaceActions, useStuckActions } from './placeDetail/Actions';
-import { heroHeight, PlaceHero, PlaceZoom } from './placeDetail/Hero';
+import { heroHeight, PlaceHero, PlaceNext } from './placeDetail/Hero';
+import { placeIn } from '../lib/placeTrail';
 import { ScoreRow } from './placeDetail/ScoreRow';
 import { s } from './placeDetail/styles';
 
@@ -94,9 +94,34 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // The way back is still the list, and closing the photographs lands
   // on the place they are of.
   const { trail } = route.params;
-  const toPlace = (slug: string) => {
+  // ── walking the list from the bar (owner, 5 Dec 2026) ──
+  //
+  // The bar's right corner goes to the list's next place (`PlaceNext`),
+  // and its way back undoes that before it leaves: one press back for
+  // each place walked to, then the list. "Back, or to the place before"
+  // is the owner's sentence, and it is read as the places this reader
+  // came through — not the trail's order — so somebody who opened the
+  // fifth place from the grid goes back to the grid, and somebody who
+  // jumped from the first to the ninth over the photographs goes back
+  // to the first. The swipe from the screen's edge is the navigator's
+  // and still leaves for the list in one.
+  //
+  // A ref and not state: nothing is drawn from it, and it must not
+  // outlive the screen.
+  const walked = useRef<string[]>([]);
+  const go = (slug: string) => {
+    walked.current.push(route.params.slug);
     navigation.setParams({ slug });
+  };
+  // From over the photographs, which stay up on the new place's first.
+  const toPlace = (slug: string) => {
+    go(slug);
     setViewing(0);
+  };
+  const back = () => {
+    const from = walked.current.pop();
+    if (from) navigation.setParams({ slug: from });
+    else navigation.goBack();
   };
   // The page under the photographs starts at its top for the new place,
   // unseen. Its body is keyed on the place below, so nothing a reader
@@ -155,7 +180,9 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // none of them (owner).
   const fullName = localized(place, 'name', lang);
   const name = splitName(fullName);
-  const hasPhotos = photosOf(place).length > 0;
+  // The place after this one in the list it was opened from, if any.
+  const here = placeIn(trail, place.slug);
+  const next = here !== null ? trail?.places[here + 1] : undefined;
 
   return (
     // The photograph runs under the clock; the bar floats over it. The
@@ -166,13 +193,13 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
         bar={bar}
         ids="detail"
         title={name.title}
-        onBack={() => navigation.goBack()}
+        onBack={back}
         backTestID="detail-back"
         ownGlass
-        // The zoom, while there is a photograph under the bar to open:
-        // none for a place with no photograph, and none once the page's
-        // ground is the bar's. Save is in the pill, on the page and here.
-        tools={hasPhotos && !bar.past ? <PlaceZoom onOpen={() => setViewing(photoIndex)} glass={bar.glass} /> : null}
+        // The way to the list's next place, while there is one; the
+        // zoom is on the photograph's foot (`PlaceHero`). Save is in the
+        // pill, on the page and here.
+        tools={next ? <PlaceNext name={next.name} onGo={() => go(next.slug)} glass={bar.glass} /> : null}
         under={stuck.stuck ? (
           <Animated.View style={[s.stuck, stuck.style]} testID="detail-stuck">
             <PlaceActions place={place} lent={checkin} onSave={() => save(place)} compact />

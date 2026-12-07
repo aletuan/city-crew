@@ -30,8 +30,11 @@
 // below are for a slow day; the app waits no longer than that either,
 // and saves the note as typed.
 //
-// Only video: `/@creator/photo/{id}` (a slideshow) is answered 422, and
-// the link stays the words it was.
+// A video or a slideshow (`/@creator/photo/{id}`): both are posts the
+// player plays. Slideshows were answered 422 until 6 Dec 2026, when the
+// owner pasted one and the note kept its share link (`noteVideo.ts` has
+// the rest). Anything else a link leads to — a profile, a sound, a live
+// — is still 422, and the link stays the words it was.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { http } from "../_shared/http.ts";
@@ -39,7 +42,7 @@ import { http } from "../_shared/http.ts";
 const { CORS, json } = http();
 
 const HOSTS = new Set(["vt.tiktok.com", "vm.tiktok.com", "www.tiktok.com", "tiktok.com", "m.tiktok.com"]);
-const VIDEO = /^\/@([A-Za-z0-9._]{1,40})\/video\/(\d{8,25})\/?$/;
+const POST = /^\/@([A-Za-z0-9._]{1,40})\/(video|photo)\/(\d{8,25})\/?$/;
 const HOPS = 3;
 const WAIT_MS = 5000;
 
@@ -69,9 +72,9 @@ Deno.serve(async (req) => {
   if (!at) return json({ error: "not a TikTok link" }, 400);
 
   for (let hop = 0; hop <= HOPS; hop++) {
-    const video = VIDEO.exec(at.pathname);
-    if (video) {
-      return json({ url: `https://www.tiktok.com/@${video[1]}/video/${video[2]}` });
+    const post = POST.exec(at.pathname);
+    if (post) {
+      return json({ url: `https://www.tiktok.com/@${post[1]}/${post[2]}/${post[3]}` });
     }
     if (hop === HOPS) break;
     let next: string | null = null;
@@ -86,5 +89,5 @@ Deno.serve(async (req) => {
     if (!to) break;
     at = to;
   }
-  return json({ error: "not a video" }, 422);
+  return json({ error: "not a post that plays" }, 422);
 });

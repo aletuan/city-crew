@@ -14,6 +14,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '../uitest/render';
+import { dotsOf } from '../uitest/dots';
 import type { Place } from '../lib/types';
 
 const state = vi.hoisted(() => ({ credit: false }));
@@ -150,7 +151,7 @@ describe('StopGallery', () => {
   it('counts the pages, and follows the one on screen', () => {
     const one = place({ place_photos: [photo('https://img/a.jpg')] } as Partial<Place>);
     render(<Held places={[one, place({ emoji: '🍜' })]} />);
-    const count = () => document.querySelector('[data-testid="gallery"] > div:last-child')!.textContent;
+    const count = () => dotsOf(document.querySelector('[data-testid="gallery"] > div:last-child')!);
     expect(count()).toBe('1 / 2');
     measure(320);
     swipe(320);

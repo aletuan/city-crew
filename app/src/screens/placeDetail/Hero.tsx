@@ -33,17 +33,20 @@
 //
 // At its foot, on the left: the place's name, and under it Google's
 // score with whose it is ("★ 4.4 · 4.2k on Google"); over the name,
-// "City Crew pick" for a featured place. On the right the count of its
-// photographs. At the top the bar's two discs: the way back, and the
-// zoom (`PlaceZoom`), which opens the photographs to the whole screen
-// (`PhotoViewer`) as a press on a photograph does.
+// "City Crew pick" for a featured place. On the right the zoom, which
+// opens the photographs to the whole screen (`PhotoViewer`) as a press
+// on a photograph does. At the top the bar's discs — the way back, and
+// the way to the list's next place when the place came from a list
+// (`PlaceNext`) — and between them the photographs' dots (`PageCount`).
 //
-// The zoom was the count's own mark for a morning — "⤢ 1 / 8", a press —
-// so the photograph carried no fourth mark. The bookmark has since left
-// the top right corner for the pill under the photograph (`Actions`),
-// and the owner moved the zoom there (29 Nov 2026): a control among the
-// bar's controls, where a reader looks for one, and the count back to
-// being a count.
+// The zoom has been three places. The count's own mark for a morning —
+// "⤢ 1 / 8", a press — so the photograph carried no fourth mark. Then
+// the bar's right corner (29 Nov 2026), once the bookmark had left it
+// for the pill under the photograph (`Actions`): a control among the
+// bar's controls. And on 5 Dec the foot's right, the seat the count
+// left when it became dots at the top: the owner gave the bar's corner
+// to walking the list, and the zoom is a thing done to the photograph
+// it now stands on.
 //
 // The name was on the sheet under the photograph, and the score a pill
 // on it as on the place's card, for a morning (29 Nov 2026). On the
@@ -64,7 +67,7 @@
 //
 // ── over the photographs, on the whole screen ──
 //
-// The place's name, the count, and the list's strip when there is a list
+// The place's name, its count (a number there still), and the list's strip when there is a list
 // (`PhotoViewer`, `Trail`). No Check in there. There was one for an
 // afternoon, opposite the ×, as drawn the day before; the owner took it
 // out once the view had a name and a strip (29 Nov 2026). Looking
@@ -92,13 +95,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoCarousel from '../../components/PhotoCarousel';
 import PhotoViewer from '../../components/PhotoViewer';
-import { BarInk, PressableScale } from '../../components/ui';
+import { BarInk, GlassDisc, PHOTO_DISC, PHOTO_PRESS_SCALE, PressableScale, photoDisc } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { placeIn, type PlaceTrail } from '../../lib/placeTrail';
 import { photosOf, type Place } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
 import { colors, display, font, onPhoto, photoSheet, space } from '../../theme';
 import { useGoogleScore } from './googleScore';
+import { PAGE_COUNT_H } from '../../components/PageCount';
 import { TrailStrip } from './Trail';
 import { s as page } from './styles';
 
@@ -123,33 +127,59 @@ const FOOT_SCRIM_H = 168;
 const FOOT_SCRIM = ['rgba(10,11,10,0)', 'rgba(10,11,10,0.54)', 'rgba(10,11,10,0.54)'] as const;
 const FOOT_SCRIM_AT = [0, 0.34, 1] as const;
 
-/** What the words leave the count at the photograph's right: its pill
- *  ("⤢ 12 / 12" is about 78 wide), the margin, and 12 between. */
-const COUNT_ROOM = 78 + space.page + 12;
+/** The zoom's disc on the photograph's foot. */
+const ZOOM = PHOTO_DISC;
+/** What the words leave the zoom at the photograph's right: its disc,
+ *  the margin, and 12 between. It was 78 for the count's pill; the name
+ *  has 42 more of the column. */
+const COUNT_ROOM = ZOOM + space.page + 12;
 
 /**
- * The zoom, as the bar's one tool over the photograph: a glyph in a disc
- * of glass, the way back's twin at the other corner. The bar lends its
- * ink (`BarInk`) and the disc its fade, as the bookmark had them here.
+ * The way to the list's next place, as the bar's tool over the
+ * photograph: the way back's twin at the other corner (owner, 5 Dec
+ * 2026). The bar lends its ink (`BarInk`) and the disc its fade, as the
+ * zoom had them here until that day.
+ *
+ * ── why a bare arrow ──
+ *
+ * On 29 Nov the owner turned an arrow down for chips with a picture and
+ * a name, so a reader would "know something of the places they are
+ * about to go to" — and then put the chips behind the zoom, where a
+ * recording of 5 Dec showed them unused: four places read in 17.8s,
+ * each by going back to the grid and finding the next tile. A chip on
+ * the page itself was drawn (thumb, "Next", name) and the owner chose
+ * the arrow: it costs the photograph nothing and has no name to cut.
+ * The chips are still over the photographs for going anywhere in the
+ * list; this goes one along, and VoiceOver is told where.
+ *
+ * It stays once the photograph has left the bar — a reader at the foot
+ * of a place's page is the one who wants the next — where the zoom,
+ * with nothing under the bar to open, went.
  */
-export function PlaceZoom({ onOpen, glass }: {
-  onOpen: () => void;
+export function PlaceNext({ name, onGo, glass }: {
+  /** The next place, as its page will title it. */
+  name: string;
+  onGo: () => void;
   /** The disc's fade as the photograph leaves the bar (`usePastCover`). */
   glass: Animated.AnimatedInterpolation<number>;
 }) {
   const { t } = useI18n();
   const ink = useContext(BarInk);
   return (
-    <View style={s.zoomBox}>
-      <Animated.View style={[s.zoomDisc, { opacity: glass }]} pointerEvents="none" testID="detail-zoom-glass" />
+    <View style={s.nextBox}>
       <PressableScale
-        onPress={onOpen} scaleTo={0.9}
-        contentStyle={s.zoomControl}
+        onPress={onGo} scaleTo={PHOTO_PRESS_SCALE} haptic="selection"
+        contentStyle={s.nextControl}
         accessibilityRole="button"
-        accessibilityLabel={t('See the photos full screen', 'Xem ảnh toàn màn hình', '写真を全画面で見る', '全屏查看照片', '全螢幕檢視照片')}
-        testID="detail-zoom"
+        accessibilityLabel={t(`Next place: ${name}`, `Địa điểm tiếp theo: ${name}`, `次のスポット：${name}`, `下一个地点：${name}`, `下一個地點：${name}`)}
+        testID="detail-next"
       >
-        <Glyph name="expand-outline" size={ICON.action} color={ink ?? colors.text} />
+        {(pressed: boolean) => (
+          <>
+            <GlassDisc glass={glass} pressed={pressed} testID="detail-next-glass" />
+            <Glyph name="chevron-forward" size={ICON.nav} color={ink ?? colors.text} />
+          </>
+        )}
       </PressableScale>
     </View>
   );
@@ -171,7 +201,7 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
   /**
    * The photograph the whole screen shows, null while it is shut. The
    * screen's, because two things open it: a press on a photograph, here,
-   * and the zoom in the bar (`PlaceZoom`). Its own from the moment it
+   * and the zoom at its foot. Its own from the moment it
    * opens: the strip underneath does not follow it, so the strip is
    * where it was left when this closes.
    */
@@ -222,8 +252,9 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
           width={width}
           height={height}
           scrollKey={scrollKey}
-          countRight={space.page}
-          countBottom={MARK_BOTTOM}
+          // Level with the bar's two discs: its row is 44 tall, 6 under
+          // the clock, and the dots' capsule 20.
+          countTop={insets.top + 6 + (44 - PAGE_COUNT_H) / 2}
           attrStyle={[page.attr, s.attr]}
           attributionOf={(ph) => ph.attribution_name}
           testID="detail-photos"
@@ -277,6 +308,24 @@ export function PlaceHero({ place, name, title, width, height, page: at, onPage,
           </View>
         ) : null}
       </View>
+      {/* The zoom, on the photograph it opens: at its foot's right, the
+          seat the page count had until 5 Dec 2026, when the bar's right
+          corner went to the list's next place (`PlaceNext`). None for a
+          place with no photograph. A press on the photograph opens it
+          too, as before. */}
+      {photos.length > 0 ? (
+        <PressableScale
+          onPress={open} scaleTo={PHOTO_PRESS_SCALE} pressTint
+          style={s.zoom}
+          contentStyle={s.zoomDisc}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t('See the photos full screen', 'Xem ảnh toàn màn hình', '写真を全画面で見る', '全屏查看照片', '全螢幕檢視照片')}
+          testID="detail-zoom"
+        >
+          <Glyph name="expand-outline" size={ICON.action} color={onPhoto.text} />
+        </PressableScale>
+      ) : null}
       <View style={s.sheet} pointerEvents="none" testID="detail-sheet" />
       {/* Never up over nothing: a place come to from another's
           photographs with none of its own is its page, and a modal with
@@ -315,16 +364,19 @@ const s = StyleSheet.create({
   scrimTop: { position: 'absolute', left: 0, right: 0, top: 0 },
   // The way back's box, mirrored: the control's 44 less 4 a side is the
   // disc, and the disc's edge is 4 inside the page's margin.
-  zoomBox: { marginRight: -4 },
-  zoomControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  zoomDisc: { position: 'absolute', left: 4, top: 4, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)' },
+  nextBox: { marginRight: -4 },
+  nextControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // The zoom: the photograph's disc, standing on the foot's marks.
+  zoom: { position: 'absolute', right: space.page, bottom: MARK_BOTTOM },
+  zoomDisc: photoDisc,
   scrimFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: FOOT_SCRIM_H },
   words: { position: 'absolute', left: space.page, right: COUNT_ROOM, bottom: MARK_BOTTOM },
   // A person's name on their cover, to the point (`PersonScreen`): 22 on
   // a 28 line, with its shadow for the letter on one bright spot. Two
   // lines at most; in Space Grotesk Bold 4.7% of the 1,606 published
-  // names took two at the page's full column, and the count's room
-  // takes 96 of it here, so more will (not counted).
+  // names took two at the page's full column. The zoom's room takes 70
+  // of it here (the count's took 112 until 5 Dec 2026), so some more
+  // will (not counted).
   name: {
     color: onPhoto.text, fontSize: 22, lineHeight: 28, fontFamily: display.bold, letterSpacing: 0.2,
     ...WORD_SHADOW,
@@ -336,9 +388,9 @@ const s = StyleSheet.create({
   // The eyebrow: spaced caps at 12, 4 over the name.
   pick: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
   pickText: { color: onPhoto.text, fontSize: 12, fontWeight: font.semibold, letterSpacing: 0.8, textTransform: 'uppercase', ...WORD_SHADOW },
-  // The credit keeps its seat over the count, moved in to the page's
-  // margin and up over the sheet with it.
-  attr: { right: space.page, bottom: MARK_BOTTOM + 28 + 6 },
+  // The credit keeps its seat at the right, over the zoom now as it
+  // was over the count: in to the page's margin and up over the sheet.
+  attr: { right: space.page, bottom: MARK_BOTTOM + ZOOM + 6 },
   sheet: {
     position: 'absolute', left: 0, right: 0, bottom: 0, height: photoSheet.rise,
     backgroundColor: colors.bg,

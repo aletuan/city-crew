@@ -11,7 +11,7 @@ vi.mock('../supabase', async () => {
 });
 
 import { DAILY_LIMIT } from '../quota';
-import { addCheckin, fetchGuestReviews, fetchHighlightCheckins, fetchMyCheckins, fetchPersonCheckins, likeCheckin, removeCheckin, saveCheckin, settleNote } from './checkins';
+import { addCheckin, fetchGuestReviews, fetchHighlightCheckins, fetchMyCheckins, fetchPersonCheckins, likeCheckin, previewNote, removeCheckin, saveCheckin, settleNote } from './checkins';
 
 const fake = () => h.fake!;
 beforeEach(() => fake().reset());
@@ -119,6 +119,23 @@ describe('settleNote', () => {
     expect(tight.length).toBe(280);
     fake().replies({ data: { url: FULL } });
     expect(await settleNote(tight)).toBe(tight);
+  });
+});
+
+describe('previewNote', () => {
+  const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+
+  it('asks `video-preview` about the video in a note — the creator and the post, nothing of the share', async () => {
+    fake().replies({ data: { ok: true } });
+    await previewNote(`Love the moment ${FULL}?_r=1&_t=ZS-9`);
+    expect(fake().log).toEqual([{ fn: 'video-preview', op: 'invoke', payload: { url: FULL }, filters: [] }]);
+  });
+
+  it('asks nobody about words, a short link nobody followed, or no note', async () => {
+    await previewNote('Love the moment');
+    await previewNote('https://vt.tiktok.com/ZSsCtFJTa/');
+    await previewNote(null);
+    expect(fake().log).toEqual([]);
   });
 });
 

@@ -33,7 +33,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoCredit from './PhotoCredit';
 import { ScoreTen, ScoreWhy } from './PhotoScore';
-import { PHOTO_DISC, PHOTO_GLYPH, PHOTO_SLOP, photoDisc, PressableScale } from './ui';
+import { PHOTO_DISC, PHOTO_GLYPH, PHOTO_SLOP, PHOTO_PRESS_SCALE, photoDisc, PressableScale } from './ui';
 import type { GalleryPhoto } from '../lib/gallery';
 import { useI18n } from '../lib/i18n';
 import { font, onPhoto, radius, space } from '../theme';
@@ -220,8 +220,19 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, fo
             onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
             testID="photo-viewer-bar"
           >
+            {/* The ×'s width on the other side, so the middle is centred. */}
+            <View style={s.balance} testID="photo-viewer-balance" />
+            <View style={s.middle}>
+              {title ? <Text style={s.title} numberOfLines={1} accessibilityRole="header" testID="photo-viewer-title">{title}</Text> : null}
+              {/* The line is kept while the count waits, so the title
+                  does not drop a line and come back. */}
+              <Text style={title ? s.countUnder : s.count} testID="photo-viewer-count">{countPending ? ' ' : count}</Text>
+            </View>
+            {/* At the right (owner, 5 Dec 2026): where the thumb is, and
+                where the zoom that opened this stands on the page under
+                it — the way in and the way out in one corner. */}
             <PressableScale
-              contentStyle={s.round}
+              contentStyle={s.round} scaleTo={PHOTO_PRESS_SCALE} pressTint
               hitSlop={PHOTO_SLOP}
               onPress={onClose}
               accessibilityRole="button"
@@ -230,14 +241,6 @@ export default function PhotoViewer({ photos, index, onIndex, onClose, title, fo
             >
               <Glyph name="close" size={PHOTO_GLYPH} color={onPhoto.text} />
             </PressableScale>
-            <View style={s.middle}>
-              {title ? <Text style={s.title} numberOfLines={1} accessibilityRole="header" testID="photo-viewer-title">{title}</Text> : null}
-              {/* The line is kept while the count waits, so the title
-                  does not drop a line and come back. */}
-              <Text style={title ? s.countUnder : s.count} testID="photo-viewer-count">{countPending ? ' ' : count}</Text>
-            </View>
-            {/* The ×'s width on the other side, so the middle is centred. */}
-            <View style={s.balance} testID="photo-viewer-balance" />
           </View>
 
           {p.score?.aesthetic != null && (

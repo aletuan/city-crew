@@ -12,7 +12,7 @@ vi.mock('../supabase', async () => {
   return { supabase: h.fake.client };
 });
 
-import { invokeFetchPlace, invokePlanAssist, RESOLVE_WAIT_MS, resolveVideo } from './functions';
+import { askVideoPreview, invokeFetchPlace, invokePlanAssist, RESOLVE_WAIT_MS, resolveVideo } from './functions';
 
 const fake = () => h.fake!;
 beforeEach(() => fake().reset());
@@ -80,5 +80,25 @@ describe('resolveVideo', () => {
     expect(await led).toBeNull();
     arrive({ data: { url: FULL }, error: null });
     invoke.mockRestore();
+  });
+});
+
+// Asked and not waited on: whatever the function says, and whether it
+// could be reached at all, the caller hears nothing.
+describe('askVideoPreview', () => {
+  const FULL = 'https://www.tiktok.com/@damdalat_/video/7710571301353606408';
+
+  it('asks the function about the video', async () => {
+    fake().replies({ data: { ok: true, fresh: true } });
+    await expect(askVideoPreview(FULL)).resolves.toBeUndefined();
+    expect(fake().log).toEqual([{ fn: 'video-preview', op: 'invoke', payload: { url: FULL }, filters: [] }]);
+  });
+
+  it.each([
+    ['a refusal', { error: { message: 'non-2xx', context: { status: 403 } } }],
+    ['a request that never left the phone', { throws: new Error('offline') }],
+  ])('is as quiet about %s', async (_what, reply) => {
+    fake().replies(reply);
+    await expect(askVideoPreview(FULL)).resolves.toBeUndefined();
   });
 });

@@ -4,7 +4,8 @@
 // The sheet slides from the bottom with a grab handle, the platform's own
 // grammar for "a quick choice, then back to what you were doing" — the
 // centered fade it replaced read as an interruption. "Use my location" is
-// the primary action and sits in a tinted well; the city rows carry no
+// the primary action; it sat in a tinted well until 4 Dec 2026 and is now
+// "Near me" beside the search field (`NearMe`). The city rows carry no
 // glyphs, because five identical buildings said nothing five times — the
 // chosen row wears the tint and a tick instead (the tick stays: colour
 // alone must never be the whole signal).
@@ -52,7 +53,7 @@ import { useI18n } from '../lib/i18n';
 import { useFlag } from '../lib/useFlag';
 import { cityBook } from '../lib/cityBook';
 import { colors, font, radius, space } from '../theme';
-import { PressableScale, Sheet } from './ui';
+import { PressableScale, SECONDARY_CONTROL_H, Sheet } from './ui';
 import { CityRow } from './CityRow';
 
 /** Under this many live places a city is introduced as new — a promise
@@ -60,6 +61,58 @@ import { CityRow } from './CityRow';
  *  Hanoi. The number is a judgement, not a measurement; move it when a
  *  city stops feeling young before it crosses. */
 const YOUNG_CITY_MAX = 30;
+
+/**
+ * "Near me", beside the search field (owner, 4 Dec 2026).
+ *
+ * It was a well of its own under the field — a glyph, "Use my location"
+ * and a sentence saying how the city had been chosen — 74pt with its
+ * margin, a point short of a city row's 75: the sheet opened with one
+ * city fewer on it for the sake of a sentence. Now it is the field's
+ * height and stands beside it.
+ *
+ * What the sentence said is kept, in three places. Whether the city
+ * follows the phone: the button's ground and its glyph, filled and in
+ * the accent when it does — two signals, since colour alone is never the
+ * whole one. Which city that made it: on the city's own row ("You are
+ * here", `CityRow`). And the whole sentence, as before, for a screen
+ * reader, which has neither the tint nor the row beside it.
+ *
+ * Apart from the field, not inside it (weighed and drawn for the owner):
+ * a button in a text field's tail is read as acting on what was typed —
+ * the clear, the microphone — its "on" ground would colour one end of
+ * the field, and the field's focus would ring it.
+ *
+ * With a word, not the glyph alone: it is the sheet's first action, and
+ * an arrow by itself tells a new reader nothing. That costs the field
+ * about 100pt; the placeholder still fits a 320pt window.
+ */
+function NearMe({ on, locating, here, onPress }: { on: boolean; locating: boolean; here: string | null; onPress: () => void }) {
+  const { t } = useI18n();
+  const how = locating
+    ? t('Locating…', 'Đang định vị…', '位置情報を取得中…', '定位中…', '定位中…')
+    : !on
+      ? t('Currently picking manually', 'Bạn đang tự chọn', '現在は手動で選択中', '当前为手动选择', '目前為手動選擇')
+      : here
+        ? t(`On · you're in ${here}`, `Đang bật · đang ở ${here}`, `オン · ${here}にいます`, `已开启 · 你在${here}`, `已開啟 · 你在${here}`)
+        : t('On · nearest city is selected for you', 'Đang bật · chọn thành phố gần bạn nhất', 'オン · 最寄りの都市を自動選択', '已开启 · 自动选择最近的城市', '已開啟 · 自動選擇最近的城市');
+  return (
+    <PressableScale
+      haptic="selection"
+      contentStyle={[s.near, on && s.nearOn]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${t('Use my location', 'Dùng vị trí của tôi', '現在地を使う', '使用我的位置', '使用我的位置')}. ${how}`}
+      aria-pressed={on}
+      testID="city-near-me"
+    >
+      <Glyph name={on ? 'navigate' : 'navigate-outline'} size={ICON.action} color={on ? colors.accent : colors.textSecondary} />
+      <Text style={[s.nearText, on && s.nearTextOn]} numberOfLines={1}>
+        {locating ? t('Finding…', 'Đang tìm…', '検索中…', '查找中…', '查詢中…') : t('Near me', 'Gần tôi', '現在地', '附近', '附近')}
+      </Text>
+    </PressableScale>
+  );
+}
 
 export function CitySwitcherModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t, lang } = useI18n();
@@ -154,6 +207,7 @@ export function CitySwitcherModal({ visible, onClose }: { visible: boolean; onCl
         count={showCounts ? n : null}
         active={c.id === city?.id}
         isNew={n != null && n < YOUNG_CITY_MAX}
+        here={mode === 'auto' && c.id === city?.id}
         divided={divided}
         onPress={() => { setCity(c.id); onClose(); }}
         testID={testID}
@@ -181,37 +235,24 @@ export function CitySwitcherModal({ visible, onClose }: { visible: boolean; onCl
         maxHeight: (winH - kb) * 0.92,
       }]}
     >
-      <View style={s.search}>
-        <Glyph name="search-outline" size={ICON.action} color={colors.textTertiary} />
-        <TextInput
-          style={s.searchInput}
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('Search cities…', 'Tìm thành phố…', '都市を検索…', '搜索城市…', '搜尋城市…')}
-          placeholderTextColor={colors.textTertiary}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-          accessibilityLabel={t('Search cities', 'Tìm thành phố', '都市を検索', '搜索城市', '搜尋城市')}
-          testID="city-search"
-        />
-      </View>
-
-      <PressableScale haptic="selection" contentStyle={s.locWell} onPress={locate}>
-        <Glyph name="navigate-outline" size={ICON.action} color={colors.accent} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.rowTitle}>
-            {locating ? t('Locating…', 'Đang định vị…', '位置情報を取得中…', '定位中…', '定位中…') : t('Use my location', 'Dùng vị trí của tôi', '現在地を使う', '使用我的位置', '使用我的位置')}
-          </Text>
-          <Text style={s.rowSub}>
-            {mode === 'auto'
-              ? (here
-                ? t(`On · you're in ${here}`, `Đang bật · đang ở ${here}`, `オン · ${here}にいます`, `已开启 · 你在${here}`, `已開啟 · 你在${here}`)
-                : t('On · nearest city is selected for you', 'Đang bật · chọn thành phố gần bạn nhất', 'オン · 最寄りの都市を自動選択', '已开启 · 自动选择最近的城市', '已開啟 · 自動選擇最近的城市'))
-              : t('Currently picking manually', 'Bạn đang tự chọn', '現在は手動で選択中', '当前为手动选择', '目前為手動選擇')}
-          </Text>
+      <View style={s.top}>
+        <View style={s.search}>
+          <Glyph name="search-outline" size={ICON.action} color={colors.textTertiary} />
+          <TextInput
+            style={s.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('Search cities…', 'Tìm thành phố…', '都市を検索…', '搜索城市…', '搜尋城市…')}
+            placeholderTextColor={colors.textTertiary}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            accessibilityLabel={t('Search cities', 'Tìm thành phố', '都市を検索', '搜索城市', '搜尋城市')}
+            testID="city-search"
+          />
         </View>
-      </PressableScale>
+        <NearMe on={mode === 'auto'} locating={locating} here={here} onPress={locate} />
+      </View>
       {note ? <Text style={s.note}>{note}</Text> : null}
 
       {/* Scrolls, and keeps taps while the keyboard is up: without
@@ -260,11 +301,22 @@ const s = StyleSheet.create({
   // The field the reference draws: a quiet well, the search glyph inside
   // it rather than beside it, and the same radius as everything else on
   // this sheet.
+  // The field and "Near me": one height, one radius, 8 apart.
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 9,
-    paddingHorizontal: 13, height: 44, marginBottom: 10,
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9,
+    paddingHorizontal: 13, height: SECONDARY_CONTROL_H,
     borderRadius: radius.card - 6, backgroundColor: colors.surfaceGlass,
   },
+  near: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 12, height: SECONDARY_CONTROL_H,
+    borderRadius: radius.card - 6, backgroundColor: colors.surfaceGlass,
+  },
+  // The tint the well wore, and the chosen row wears.
+  nearOn: { backgroundColor: colors.accentSoft },
+  nearText: { color: colors.text, fontSize: 14, fontWeight: font.medium },
+  nearTextOn: { color: colors.accent },
   searchInput: {
     flex: 1, color: colors.text, fontSize: 16, padding: 0,
   },
@@ -284,13 +336,6 @@ const s = StyleSheet.create({
     color: colors.textTertiary, fontSize: 14,
     paddingVertical: 22, textAlign: 'center',
   },
-  locWell: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    padding: 14, borderRadius: radius.card - 6,
-    backgroundColor: colors.accentSoft, marginBottom: 8,
-  },
-  rowTitle: { color: colors.text, fontSize: 16, fontWeight: font.medium },
-  rowSub: { color: colors.textTertiary, fontSize: 13, marginTop: 2 },
   // The two sections' headings: the eyebrow the Search screen's sections
   // wear, so a heading reads as one thing across the app.
   section: {

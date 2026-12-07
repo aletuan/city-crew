@@ -19,6 +19,10 @@ import React from 'react';
 import { Alert, Animated, Linking, Share, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, viewStyleOf, waitFor, within } from '../uitest/render';
+import { dotsOf } from '../uitest/dots';
+
+/** The clock's inset the suite gives every screen (`uitest/setup`). */
+const INSET_TOP = 0;
 import { pinImage } from '../components/mapPins';
 import type { Place } from '../lib/data';
 import type { Nav, RootRoute } from '../nav';
@@ -307,7 +311,7 @@ const docOrder = (id: string) => [...document.querySelectorAll('[data-testid]')]
 const heroPhotos = () => [...document.querySelectorAll('img')].map((i) => i.getAttribute('src'));
 /** Which page the hero's count says is on screen, read off its props. */
 const heroPage = () => {
-  const dots = propsWhere((p) => typeof p.count === 'number' && typeof p.page === 'number' && 'bottom' in p);
+  const dots = propsWhere((p) => typeof p.count === 'number' && typeof p.page === 'number' && 'top' in p);
   return { page: dots.page as unknown as number, count: dots.count as unknown as number };
 };
 // react-native-web drops `accessibilityState`, so what VoiceOver would be
@@ -474,7 +478,7 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
   // photograph's foot: the name, and under it the score with whose it
   // is. Clear of the sheet, clear of the count at the right, and no
   // press of its own: a touch there is the photograph's.
-  it('stands the name and the score under it at the photograph’s foot, clear of the sheet and the count', () => {
+  it('stands the name and the score under it at the photograph’s foot, clear of the sheet and the zoom', () => {
     state.checkin = true;
     show();
     const words = screen.getByTestId('detail-words');
@@ -486,8 +490,8 @@ describe('PlaceDetailScreen — title, rating, facts', () => {
     expect(screen.getByTestId('detail-meta').contains(rating)).toBe(false);
     const at = getComputedStyle(words);
     expect([at.position, at.left, at.bottom]).toEqual(['absolute', `${space.page}px`, `${photoSheet.rise + 12}px`]);
-    // The count's pill, the margin and 12 between.
-    expect(at.right).toBe(`${78 + space.page + 12}px`);
+    // The zoom's disc, the margin and 12 between.
+    expect(at.right).toBe(`${36 + space.page + 12}px`);
     expect(propsWhere((p) => p.testID === 'detail-words').pointerEvents).toBe('none');
     expect(getComputedStyle(rating).marginTop).toBe('4px');
   });
@@ -1250,14 +1254,14 @@ describe('PlaceDetailScreen — hero', () => {
     expect(heroPage()).toEqual({ page: 0, count: 2 });
   });
 
-  // A count, "1 / 3", where the dots were: the owner's reference, and the
-  // one mark that says the total at a glance. One of it, in the corner the
-  // carousel puts it, and no glyph beside it. VoiceOver keeps its own
-  // position: every photograph is still "Photo n of m".
-  it('says where the reader is as a count, "1 / 3", once', () => {
+  // Dots, where "1 / 3" was (owner, 5 Dec 2026 — `PageCount` has the
+  // three turns of it): one row of them, no number on the photograph and
+  // no glyph beside them. VoiceOver keeps its own position: every
+  // photograph is still "Photo n of m".
+  it('says where the reader is as dots, once, with no number on the photograph', () => {
     show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 }), photo('c.jpg', { sort_order: 2 })] }));
-    expect(screen.getAllByText(/^\d+ \/ \d+$/)).toHaveLength(1);
-    expect(screen.getByText('1 / 3')).toBeTruthy();
+    expect(dotsOf(screen.getByTestId('detail-photos-count'))).toBe('1 / 3');
+    expect(screen.queryByText(/^\d+ ?\/ ?\d+$/)).toBeNull();
     expect(document.querySelector('[data-icon="images-outline"]')).toBeNull();
     expect(heroPage()).toEqual({ page: 0, count: 3 });
   });
@@ -1291,32 +1295,38 @@ describe('PlaceDetailScreen — hero', () => {
     expect(heroPage().page).toBe(1);
   });
 
-  // The zoom is the bar's, at the top right where the bookmark was
-  // (owner, 29 Nov 2026): a glyph in a disc of glass, the way back's
-  // twin. For a morning it was the count's own mark, "⤢ 1 / 2".
-  it('opens them from the zoom in the bar too, at the photograph on screen', () => {
+  // The zoom is on the photograph it opens, at its foot's right where
+  // the count was (owner, 5 Dec 2026): the bar's right corner went to the
+  // list's next place. It was the bar's from 29 Nov, and for a morning
+  // before that the count's own mark, "⤢ 1 / 2".
+  it('opens them from the zoom on the photograph’s foot too, at the photograph on screen', () => {
     show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 })] }));
     const zoom = screen.getByRole('button', { name: 'See the photos full screen' });
     expect(zoom).toBe(screen.getByTestId('detail-zoom'));
-    expect(screen.getByTestId('detail-bar').contains(zoom)).toBe(true);
+    expect(screen.getByTestId('detail-bar').contains(zoom)).toBe(false);
+    expect(screen.getByTestId('detail-hero').contains(zoom)).toBe(true);
     expect(zoom.querySelector('[data-icon="expand-outline"]')!.getAttribute('data-color')).toBe(onPhoto.text);
-    const disc = getComputedStyle(screen.getByTestId('detail-zoom-glass'));
-    expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['36px', '36px', '18px']);
-    expect(disc.backgroundColor).toBe(getComputedStyle(screen.getByTestId('detail-back-glass')).backgroundColor);
+    // The bar's disc, on the foot's marks: the page's margin in, 12 over the sheet.
+    const seat = propsWhere((p) => p.testID === 'detail-zoom');
+    expect(StyleSheet.flatten(seat.style as never)).toMatchObject({ position: 'absolute', right: space.page, bottom: photoSheet.rise + 12 });
+    expect(StyleSheet.flatten(seat.contentStyle as never)).toMatchObject({ width: 36, height: 36, borderRadius: 18 });
     swipeTo(1);
     fireEvent.click(zoom);
     expect(screen.getByTestId('photo-viewer-count').textContent).toBe('2/2');
   });
 
-  // A count again, and nothing to press: each photograph is its own
-  // press, and the zoom is the control.
-  it('leaves the count a count: no mark, no press, unread by VoiceOver', () => {
+  // Dots and nothing to press: each photograph is its own press, and
+  // the zoom is the control. Level with the bar's two discs, whose row
+  // is 44 tall, 6 under the clock: (44 − 20) / 2 under that.
+  it('leaves the dots a mark: level with the bar, no press, unread by VoiceOver', () => {
     show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 })] }));
     const count = screen.getByTestId('detail-photos-count');
-    expect(count.textContent).toBe('1 / 2');
+    expect(dotsOf(count)).toBe('1 / 2');
+    expect(count.style.top).toBe(`${INSET_TOP + 6 + 12}px`);
     expect(count.querySelector('[data-icon]')).toBeNull();
     expect(count.getAttribute('role')).toBeNull();
     expect(count.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(count).pointerEvents).toBe('none');
   });
 
   // One photograph has nowhere to swipe to, so no count, and is still a
@@ -1347,7 +1357,7 @@ describe('PlaceDetailScreen — hero', () => {
     show(place({ place_photos: [photo('a.jpg'), photo('b.jpg', { sort_order: 1 }), photo('c.jpg', { sort_order: 2 })] }));
     swipeTo(2);
     expect(heroPage().page).toBe(2);
-    expect(screen.getByText('3 / 3')).toBeTruthy();
+    expect(dotsOf(screen.getByTestId('detail-photos-count'))).toBe('3 / 3');
   });
 
   // The keeper's way of choosing a cover: swipe to the picture here, set
@@ -1391,7 +1401,7 @@ describe('PlaceDetailScreen — hero', () => {
     state.catalog = { loading: false, data: [p(2)] };
     r.rerender(<PlaceDetailScreen navigation={n} route={route('cong-caphe')} />);
     expect(heroPage().page).toBe(0);
-    expect(screen.getByText('1 / 2')).toBeTruthy();
+    expect(dotsOf(screen.getByTestId('detail-photos-count'))).toBe('1 / 2');
   });
 
   // The catalog carries the cover alone (owner, 29 Oct 2026); the page
@@ -1409,7 +1419,7 @@ describe('PlaceDetailScreen — hero', () => {
     state.photos = { loading: false, data: { 'cong-caphe': [photo('b.jpg', { id: 'b', sort_order: 1 }), cover, photo('c.jpg', { id: 'c', sort_order: 2 })] } };
     r.rerender(<PlaceDetailScreen navigation={n} route={route('cong-caphe')} />);
     expect(heroPhotos()).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
-    expect(screen.getByText('1 / 3')).toBeTruthy();
+    expect(dotsOf(screen.getByTestId('detail-photos-count'))).toBe('1 / 3');
   });
 
   // Back from the gallery with a new cover: the catalog has it, the set
@@ -1451,9 +1461,9 @@ describe('PlaceDetailScreen — hero', () => {
       ],
     }));
     const credit = screen.getByText('Linh');
-    // Above the count and flush to its right edge: 30 (the count's
-    // bottom, 12 over the sheet's 18) + 28 (its height) + 6.
-    expect(getComputedStyle(credit).bottom).toBe('64px');
+    // Above the zoom and flush to its right edge: 30 (the zoom's
+    // bottom, 12 over the sheet's 18) + 36 (its disc) + 6.
+    expect(getComputedStyle(credit).bottom).toBe('72px');
     expect(getComputedStyle(credit).right).toBe(`${space.page}px`);
     expect(getComputedStyle(credit).textAlign).toBe('right');
     swipeTo(1);
@@ -1482,16 +1492,17 @@ describe('PlaceDetailScreen — the bar', () => {
   };
   const inkOf = (icon: string) => document.querySelector(`[data-icon="${icon}"]`)!.getAttribute('data-color');
 
-  it('holds the way back and the zoom over the photograph, and says no name while the photograph does', () => {
+  it('holds the way back over the photograph, alone for a place from no list, and says no name while the photograph does', () => {
     show(place({ place_photos: [photo('a.jpg', { is_cover: true })] }));
     const bar = screen.getByTestId('detail-bar');
     const back = screen.getByTestId('detail-back');
     const name = screen.getByTestId('detail-name');
     expect(bar.contains(back)).toBe(true);
     expect(getComputedStyle(bar).position).toBe('absolute');
-    // The way back and the zoom. No bookmark up here since 29 Nov 2026:
-    // Save is a part of the pill.
-    expect(within(bar).getAllByRole('button')).toEqual([back, screen.getByTestId('detail-zoom')]);
+    // The way back, and nothing else for a place opened from no list:
+    // the zoom is on the photograph's foot since 5 Dec 2026, and Save a
+    // part of the pill since 29 Nov.
+    expect(within(bar).getAllByRole('button')).toEqual([back]);
     expect(bar.querySelector('[data-icon="bookmark-outline"]')).toBeNull();
     expect(screen.queryByTestId('detail-tools-glass')).toBeNull();
     // The name is on the photograph; the bar says nothing while the
@@ -1539,23 +1550,23 @@ describe('PlaceDetailScreen — the bar', () => {
     expect(inkOf('chevron-back')).toBe(onPhoto.text);
   });
 
-  it('takes the zoom away with the photograph, and brings it back', () => {
+  // The zoom scrolls away with the photograph it stands on; nothing in
+  // the bar comes and goes for it any more.
+  it('keeps the zoom on the photograph, in the page and not the bar, wherever the page is', () => {
     show(place({ place_photos: [photo('a.jpg')] }));
-    scrollTo(349);
-    expect(screen.getByTestId('detail-zoom')).toBeTruthy();
-    scrollTo(350);
-    expect(screen.queryByTestId('detail-zoom')).toBeNull();
-    scrollTo(0);
-    expect(screen.getByTestId('detail-zoom')).toBeTruthy();
+    for (const y of [0, 349, 350, 0]) {
+      scrollTo(y);
+      expect(screen.getByTestId('detail-hero').contains(screen.getByTestId('detail-zoom'))).toBe(true);
+    }
   });
 
   // A square on a phone; `heroHeight` holds it to 58% of a window
   // squarer than one.
   it('draws the photographs as a square to the screen’s edges, ending on the sheet', () => {
     show(place({ place_photos: [photo('a.jpg', { is_cover: true }), photo('b.jpg', { sort_order: 1 })] }));
-    const strip = propsWhere((p) => typeof p.countRight === 'number' && typeof p.renderPage === 'function');
+    const strip = propsWhere((p) => typeof p.countTop === 'number' && typeof p.renderPage === 'function');
     expect([strip.width, strip.height]).toEqual([WIDTH, WIDTH]);
-    expect([strip.countRight, strip.countBottom]).toEqual([space.page, photoSheet.rise + 12]);
+    expect(strip.countTop).toBe(INSET_TOP + 6 + 12);
     const hero = getComputedStyle(screen.getByTestId('detail-hero'));
     expect([hero.height, hero.marginLeft]).toEqual([`${WIDTH}px`, '0px']);
     const sheet = getComputedStyle(screen.getByTestId('detail-sheet'));
@@ -2383,19 +2394,24 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
   it('is nowhere on the page: the strip is the photographs’ own', () => {
     from();
     expect(screen.queryByTestId('detail-trail')).toBeNull();
-    expect(screen.queryByTestId('detail-next')).toBeNull();
+    // The page's own way along the list is in the bar (`PlaceNext`), not
+    // a row on the page.
+    expect(screen.getByTestId('detail-place-cong-caphe').contains(screen.getByTestId('detail-next'))).toBe(false);
     expect(screen.getByTestId('detail-info-card').nextElementSibling).toBeNull();
   });
 
-  it('lists the list’s places at the foot of the photographs, by name and picture, and says which list and where in it', () => {
+  it('lists the list’s places at the foot of the photographs, by name and picture, and nothing over them', () => {
     from();
     zoom();
     const strip = screen.getByTestId('detail-trail');
     expect(screen.getByTestId('photo-viewer-foot').contains(strip)).toBe(true);
-    expect(strip.textContent).toContain('Saigon Pizza Night');
-    expect(screen.getByTestId('detail-trail-count').textContent).toBe('2 / 4');
-    // The collections' own mark beside the name.
-    expect(strip.querySelector('[data-icon="copy-outline"]')).toBeTruthy();
+    // No line over the chips since 5 Dec 2026: not the list's name, its
+    // mark, or "2 / 4". The light chip says where.
+    expect(strip.textContent).not.toContain('Saigon Pizza Night');
+    expect(strip.textContent).not.toMatch(/\d ?\/ ?\d/);
+    expect(strip.querySelector('[data-icon="copy-outline"]')).toBeNull();
+    expect(strip.children).toHaveLength(1);
+    expect(propsWhere((p) => p.testID === 'detail-trail-cong-caphe').accessibilityState).toEqual({ selected: true });
     expect(chips().map((c) => c.textContent)).toEqual(['Pazzi Pizza', 'Cộng Cà Phê', '🍕Xoà Pizza & Social', '📍Bare']);
     expect(chips().map((c) => c.getAttribute('aria-label'))).toEqual(['Pazzi Pizza', 'Cộng Cà Phê', 'Xoà Pizza & Social', 'Bare']);
     // A cover where there is one; the place's emoji, or a pin, where not.
@@ -2471,7 +2487,6 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
     expect(screen.getByTestId('photo-viewer-page-x1.jpg')).toBeTruthy();
     expect(screen.queryByTestId('photo-viewer-page-a.jpg')).toBeNull();
     // The strip has moved on with it.
-    expect(screen.getByTestId('detail-trail-count').textContent).toBe('3 / 4');
     expect(propsWhere((p) => p.testID === 'detail-trail-xoa').accessibilityState).toEqual({ selected: true });
   });
 
@@ -2685,7 +2700,98 @@ describe('PlaceDetailScreen — the list it was opened from', () => {
   it('keeps the strip on the list’s last place', () => {
     from({ slug: 'bare' });
     zoom();
-    expect(screen.getByTestId('detail-trail-count').textContent).toBe('4 / 4');
+    expect(propsWhere((p) => p.testID === 'detail-trail-bare').accessibilityState).toEqual({ selected: true });
+    expect(chips()).toHaveLength(4);
+  });
+
+  // ── walking the list from the bar (owner, 5 Dec 2026) ──
+  //
+  // A recording that morning: four places of a list read in 17.8s, each
+  // by going back to the grid and finding the next tile, with the strip
+  // behind the zoom unused. The bar's right corner goes one along.
+  const next = () => screen.getByTestId('detail-next');
+
+  it('offers the list’s next place from the bar’s right corner, the way back’s twin, and says which', () => {
+    from();
+    const bar = screen.getByTestId('detail-bar');
+    expect(within(bar).getAllByRole('button')).toEqual([screen.getByTestId('detail-back'), next()]);
+    expect(next().getAttribute('aria-label')).toBe('Next place: Xoà Pizza & Social');
+    expect(next().querySelector('[data-icon="chevron-forward"]')!.getAttribute('data-color')).toBe(onPhoto.text);
+    const disc = getComputedStyle(screen.getByTestId('detail-next-glass'));
+    expect([disc.width, disc.height, disc.borderTopLeftRadius]).toEqual(['36px', '36px', '18px']);
+    expect(disc.backgroundColor).toBe(getComputedStyle(screen.getByTestId('detail-back-glass')).backgroundColor);
+  });
+
+  it('goes to it on this screen, with the photographs shut', () => {
+    const n = from({ also: [xoa()] });
+    fireEvent.click(next());
+    expect(n.setParams).toHaveBeenCalledWith({ slug: 'xoa' });
+    expect(n.navigate).not.toHaveBeenCalled();
+    expect(n.replace).not.toHaveBeenCalled();
+    n.onto('xoa');
+    // Unlike a chip over the photographs, which keeps them up.
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    expect(next().getAttribute('aria-label')).toBe('Next place: Bare');
+  });
+
+  it('has none on the list’s last place, nor for a place from no list', () => {
+    from({ slug: 'bare' });
+    expect(screen.queryByTestId('detail-next')).toBeNull();
+    cleanup();
+    show(place({ place_photos: shots }));
+    expect(screen.queryByTestId('detail-next')).toBeNull();
+  });
+
+  // The zoom went with the photograph; this stays, in the page's ink,
+  // for the reader at the foot of a place's page.
+  it('keeps it once the photograph has gone under the bar', () => {
+    from();
+    const page = propsWhere((p) => typeof p.onScroll === 'function' && p.scrollEventThrottle === 16 && p.horizontal !== true);
+    act(() => { (page.onScroll as (e: unknown) => void)({ nativeEvent: { contentOffset: { y: 350 } } }); });
+    expect(next().querySelector('[data-icon="chevron-forward"]')!.getAttribute('data-color')).toBe(String(colors.text));
+  });
+
+  // "Back, or to the place before" (owner): the places this reader came
+  // through, one press each, and then the list.
+  it('takes the way back through the places walked, then out to the list', () => {
+    const n = from({ also: [xoa(), place({ slug: 'bare', place_photos: shots })] }) as ReturnType<typeof from> & { goBack: ReturnType<typeof vi.fn> };
+    const back = () => fireEvent.click(screen.getByTestId('detail-back'));
+    fireEvent.click(next());
+    n.onto('xoa');
+    fireEvent.click(next());
+    n.onto('bare');
+    n.setParams.mockClear();
+    back();
+    expect(n.setParams).toHaveBeenLastCalledWith({ slug: 'xoa' });
+    expect(n.goBack).not.toHaveBeenCalled();
+    n.onto('xoa');
+    back();
+    expect(n.setParams).toHaveBeenLastCalledWith({ slug: 'cong-caphe' });
+    expect(n.goBack).not.toHaveBeenCalled();
+    n.onto('cong-caphe');
+    back();
+    expect(n.goBack).toHaveBeenCalledTimes(1);
+    expect(n.setParams).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes straight back to the list from a place opened from it, wherever in the list that is', () => {
+    const n = from({ slug: 'bare' }) as ReturnType<typeof from> & { goBack: ReturnType<typeof vi.fn> };
+    fireEvent.click(screen.getByTestId('detail-back'));
+    expect(n.goBack).toHaveBeenCalledTimes(1);
+    expect(n.setParams).not.toHaveBeenCalled();
+  });
+
+  // A jump over the photographs is a place come through too: back goes
+  // to where the reader was, not to the trail's place before.
+  it('goes back to the place a chip was pressed from', () => {
+    const n = from({ slug: 'pazzi', also: [place({ slug: 'bare', place_photos: shots })] }) as ReturnType<typeof from> & { goBack: ReturnType<typeof vi.fn> };
+    zoom();
+    fireEvent.click(screen.getByTestId('detail-trail-bare'));
+    n.onto('bare');
+    fireEvent.click(screen.getByTestId('photo-viewer-close'));
+    fireEvent.click(screen.getByTestId('detail-back'));
+    expect(n.setParams).toHaveBeenLastCalledWith({ slug: 'pazzi' });
+    expect(n.goBack).not.toHaveBeenCalled();
   });
 
   // Explore, a search, a link, a check-in: no list, no strip.

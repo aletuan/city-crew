@@ -47,7 +47,7 @@ import type { Collection, Place } from '../lib/types';
 import { CATEGORIES } from '../lib/categories';
 import { colors, space } from '../theme';
 import { changes } from '../lib/commentsChanged';
-import { CHIP_H, CHIP_SLOP } from '../components/ui';
+import { CHIP_H, CHIP_SLOP, PHOTO_GROUND } from '../components/ui';
 import { appFlags } from '../lib/flags';
 
 const spies = vi.hoisted(() => ({
@@ -4662,9 +4662,13 @@ describe('a list with a cover', () => {
     expect(sheetOpen()).toBe(false);
     fireEvent.click(screen.getByTestId('collection-bar-camera'));
     expect(sheetOpen()).toBe(true);
-    // The camera's glass is the back control's: 36 round, in a box hung 4.
-    expect(viewStyleOf(screen.getByTestId('collection-bar-camera-glass'))).toMatchObject({ width: 36, height: 36, borderRadius: 18 });
-    expect(viewStyleOf(screen.getByTestId('collection-bar-camera-glass').parentElement!).marginRight).toBe(-4);
+    // The camera's glass is the back control's: 36 round, on the
+    // photograph's ground, inside the control so it sinks with the glyph,
+    // in a box hung 4.
+    const glass = screen.getByTestId('collection-bar-camera-glass');
+    expect(viewStyleOf(glass)).toMatchObject({ width: 36, height: 36, borderRadius: 18, backgroundColor: PHOTO_GROUND });
+    expect(screen.getByTestId('collection-bar-camera').contains(glass)).toBe(true);
+    expect(viewStyleOf(screen.getByTestId('collection-bar-camera').parentElement!).marginRight).toBe(-4);
   });
 
   it('gives a visitor no camera, and nothing in its place', () => {

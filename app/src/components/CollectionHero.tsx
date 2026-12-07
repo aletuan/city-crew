@@ -53,12 +53,12 @@ import { setCollectionCover } from '../lib/data';
 import { useI18n } from '../lib/i18n';
 import type { Collection, Place } from '../lib/types';
 import { MORPH_MS, measureWindow, usableRect, type CoverFrom, type Rect } from '../lib/coverMorph';
-import { font, photoSheet, radius } from '../theme';
+import { font, onPhoto, photoSheet, radius } from '../theme';
 import { CollectionCoverSheet } from './CollectionCoverSheet';
 import { useCoverTrial } from './useCoverTrial';
 import { Glyph, ICON } from './ui/glyph';
 import { useReducedMotion } from './ui/motion';
-import { PHOTO_DISC } from './ui/controls';
+import { photoDisc } from './ui/controls';
 
 /** Wide, as the tile's own photograph is on a place's card (`StopHero`). */
 export const HERO_ASPECT = 2;
@@ -88,7 +88,7 @@ export default function CollectionHero({ list, members, from, owned, onChanged, 
   const sheet = over ? over.open : own;
   const setSheet = over ? over.onOpen : setOwn;
   const [busy, setBusy] = useState(false);
-  const trial = useCoverTrial(list, members, !!owned && sheet);
+  const trial = useCoverTrial(list, members, !!owned, !!owned && sheet);
   const { picked, trying, uri } = trial;
   const close = () => { setSheet(false); trial.reset(); };
   const save = async () => {
@@ -177,7 +177,7 @@ export default function CollectionHero({ list, members, from, owned, onChanged, 
           picture is a control. The whole cover is the press. */}
       {owned && !over ? (
         <View style={s.camera} pointerEvents="none" testID="collection-hero-camera">
-          <Glyph name="camera-outline" size={ICON.action} color="#fff" />
+          <Glyph name="camera-outline" size={ICON.action} color={onPhoto.text} />
         </View>
       ) : null}
       {trying ? (
@@ -212,13 +212,9 @@ const s = StyleSheet.create({
   clockShade: { position: 'absolute', left: 0, right: 0, top: 0, height: '38%' },
   grow: { position: 'absolute', borderRadius: radius.image, overflow: 'hidden' },
   // The person page's camera disc, figure for figure (`PersonScreen` ›
-  // `coverEdit`, where the reasoning is): 36 with the action glyph and a
-  // hairline ring, so it does not go under on a dark photograph.
-  camera: {
-    position: 'absolute', right: 10, bottom: 10, width: PHOTO_DISC, height: PHOTO_DISC, borderRadius: PHOTO_DISC / 2,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)',
-    borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.45)',
-  },
+  // `coverEdit`, where the reasoning is): the photograph's disc. Not a
+  // press of its own — the cover is — so it has no lit state.
+  camera: { ...photoDisc, position: 'absolute', right: 10, bottom: 10 },
   trying: {
     position: 'absolute', bottom: 17, left: 10, paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)',

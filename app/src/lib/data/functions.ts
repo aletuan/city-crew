@@ -52,3 +52,19 @@ export async function resolveVideo(link: string): Promise<string | null> {
   clearTimeout(late);
   return led;
 }
+
+/**
+ * `video-preview`: asks the server to find a video's cover and title and
+ * keep a copy (`docs/checkin-video.md`). It takes some seven seconds
+ * there and nothing here waits for it or reads its answer — a card asks
+ * `video_previews` — so this resolves when the request has gone, and
+ * never throws: a preview that was not made is a card that draws its
+ * chip.
+ */
+export async function askVideoPreview(url: string): Promise<void> {
+  try {
+    await supabase.functions.invoke('video-preview', { body: { url } });
+  } catch {
+    // Offline, or the function is not there: nothing to tell anybody.
+  }
+}

@@ -5,8 +5,9 @@ import { supabase } from '../supabase';
 import type { I18nDoc } from '../localized';
 import { NOTE_MAX, visitPhotosOf, type Audience, type Checkin, type CheckinPhoto, type PersonCheckin } from '../checkin';
 import { DAILY_LIMIT, refusedByPolicy } from '../quota';
-import { settled } from '../noteVideo';
+import { settled, videoIn } from '../noteVideo';
 import { resolveVideo } from './functions';
+import { makeCover } from './videoPreviews';
 import { fetchPlaceId } from './guide';
 
 type PhotoRow = { photo_uri: string; is_cover: boolean; is_hidden: boolean; sort_order: number };
@@ -123,6 +124,20 @@ export async function saveCheckin(id: string, said: { note: string | null; audie
  */
 export function settleNote(note: string | null): Promise<string | null> {
   return settled(note, resolveVideo, NOTE_MAX);
+}
+
+/**
+ * Asks for the cover of the video in a note that has just been saved,
+ * if it has one (`video-preview`; `docs/checkin-video.md`). After the
+ * save and never before it: the function makes a preview only for a
+ * video some check-in already links, and an author's own ask is the one
+ * that is tried again at once after a failure. Not awaited by the
+ * sheet — the picture is some seconds away, and the card draws its chip
+ * until it is there.
+ */
+export function previewNote(note: string | null): Promise<void> {
+  const { video } = videoIn(note);
+  return video ? makeCover(video.url) : Promise.resolve();
 }
 
 /** Undo one visit. RLS keeps this to the caller's own rows. */

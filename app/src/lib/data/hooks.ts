@@ -7,7 +7,7 @@
 // own: a wrapper that grew a decision would be a decision no test can
 // reach.
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useCurrentCity } from '../city';
 import type { Applause, Copy } from '../friends';
 import { normalizeHandle } from '../handle';
@@ -27,6 +27,8 @@ import { fetchMyListShares } from './shares';
 import { fetchCommentNews, fetchPreviews, fetchTaggable, fetchThread } from './comments';
 import type { CommentNews } from '../commentNews';
 import { windowStart } from '../activityWindow';
+import type { NoteVideo } from '../noteVideo';
+import { askForCover, coverBeingMade, fetchVideoPreview, onCoverAnswer, type VideoPreview } from './videoPreviews';
 import type { Taggable } from '../commentTags';
 import type { CommentRow, Preview, Subject } from '../comments';
 import { changes, onChange } from '../commentsChanged';
@@ -691,4 +693,59 @@ export const useLogNewsQuery = (readerId: string | null | undefined): Fetch<LogN
     return { applause, copies, since };
   }, [readerId]);
   return useFetch(fetcher, NO_LOG);
+};
+
+// ── a video's cover ──
+
+const NO_PREVIEW = null as VideoPreview | null;
+
+/**
+ * The cover and title of a video in a note (`./videoPreviews`), shared
+ * and remembered by the video: a video linked from three cards on a page
+ * is asked about once, and a card seen before draws its cover on the
+ * first frame. `null` — no video — asks nothing.
+ *
+ * Refreshed on every mount, as every shared answer is, and when the
+ * server answers an ask for this video's cover — which is how a cover
+ * made some seconds after its note was saved reaches a card that first
+ * drew the chip. A video found with no cover is asked for
+ * (`askForCover`), whoever is reading.
+ */
+export const useVideoPreview = (video: NoteVideo | null) => {
+  const provider = video?.provider ?? null;
+  const id = video?.id ?? null;
+  const url = video?.url ?? null;
+  const fetcher = useCallback(
+    async () => {
+      if (!provider || !id) return NO_PREVIEW;
+      const found = await fetchVideoPreview(provider, id);
+      // No cover: the server is asked to make one (`askForCover` — once
+      // a video, and not waited for). Its answer brings this back.
+      // A video with an id has an address; the type cannot say so here.
+      if (!found) void askForCover(url as string);
+      return found;
+    },
+    [provider, id, url],
+  );
+  const preview = useSharedFetch(provider && id ? cacheKey('videopreview', `${provider}-${id}`) : null, fetcher, NO_PREVIEW);
+  const { reload, loading } = preview;
+  // Whether the server is being asked for this cover now — the author's
+  // ask on saving, or a reader's.
+  const subscribe = useCallback((onChange: () => void) => (url ? onCoverAnswer(url, onChange) : () => {}), [url]);
+  const asking = useSyncExternalStore(subscribe, () => (url ? coverBeingMade(url) : false));
+  // The answer is in: look for the row (`onCoverAnswer` has why the
+  // answer, and not a timer, is when). Between the answer and the row
+  // the cover is still on its way, and `making` goes on saying so — a
+  // card let go for that instant would draw the chip, then the cover.
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (!url) return undefined;
+    return onCoverAnswer(url, () => {
+      if (coverBeingMade(url)) return;
+      setSettling(true);
+      reload();
+    });
+  }, [url, reload]);
+  useEffect(() => { if (settling && !loading) setSettling(false); }, [settling, loading]);
+  return { ...preview, making: asking || settling };
 };
