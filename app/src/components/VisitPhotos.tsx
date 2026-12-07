@@ -56,6 +56,24 @@ export default function VisitPhotos({ photos, onView }: {
   return (
     <View style={s.row} testID="visit-photos">
       {photos.tiles.map((tile, i) => <PhotoTile key={tile.key} tile={tile} n={i + 1} photos={photos} box={box} onView={onView} />)}
+      {/* The camera before the library, its own tile rather than a menu
+          behind one (owner, 7 Dec 2026): one press to the shutter, and
+          the row is laid out for four tiles, which the two add tiles
+          never pass — at most two photos stand beside them. */}
+      {photos.room > 0 && photos.camera ? (
+        <PressableScale
+          onPress={() => { void photos.shoot(); }}
+          scaleTo={0.95}
+          haptic="selection"
+          contentStyle={[s.tile, box, s.add]}
+          accessibilityRole="button"
+          accessibilityLabel={t('Take a photo', 'Chụp ảnh', '写真を撮る', '拍照', '拍照')}
+          testID="visit-photos-shoot"
+        >
+          <Glyph name="camera-outline" size={ICON.action} color={colors.textSecondary} />
+          <Text style={s.addText}>{t('Camera', 'Chụp ảnh', 'カメラ', '相机', '相機')}</Text>
+        </PressableScale>
+      ) : null}
       {photos.room > 0 ? (
         <PressableScale
           onPress={() => { void photos.add(); }}

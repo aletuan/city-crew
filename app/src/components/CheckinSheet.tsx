@@ -122,9 +122,9 @@ export type SheetVisit = {
  *  is news. Under that a counter is a meter on a remark. */
 const COUNT_FROM = NOTE_MAX - 40;
 /** How far down the sheet starts its rise: its own height at most
- *  (head 44, field 96, control and gloss 74, button 52, the gaps and the
+ *  (head 44, field 96, control 48, button 52, the gaps and the
  *  insets), so it comes from under the screen's foot and not from mid-air. */
-const RISE = 360;
+const RISE = 334;
 /** The photo row adds its tile and the sheet's gap of 14 to that height. */
 const PHOTOS_RISE = TILE + 14;
 
@@ -221,6 +221,11 @@ function Body({ visit, onClose, withAudience, backRef }: {
   // control's own word; the line says the one thing the word does not.
   // Public's is what it can lead to. The rest — signed in, never the
   // hour — is the privacy policy's.
+  //
+  // Spoken now, not printed (owner, 7 Dec 2026): the line under the
+  // control went, the three words and their glyphs being enough to the
+  // eye, and it stays as what VoiceOver says with the chosen answer,
+  // where the glyph is not seen.
   const gloss = audience === 'public'
     ? t('Can appear in Featured check-ins.', 'Có thể lên Hoạt động nổi bật.', '注目のチェックインに載ることがあります。', '可能出现在精选动态中。', '可能出現在精選動態中。')
     : audience === 'friends'
@@ -301,7 +306,6 @@ function Body({ visit, onClose, withAudience, backRef }: {
                   said={gloss}
                   testID="checkin-sheet-seen"
                 />
-                <Text style={s.gloss} testID="checkin-sheet-gloss">{gloss}</Text>
               </View>
             ) : null}
 
@@ -381,5 +385,4 @@ const s = StyleSheet.create({
   input: { color: colors.text, fontSize: 16, lineHeight: 22, minHeight: 66, maxHeight: 88, padding: 0, textAlignVertical: 'top' },
   count: { alignSelf: 'flex-end', color: colors.textTertiary, fontSize: 12, marginTop: 4 },
   seen: { gap: 8 },
-  gloss: { color: colors.textTertiary, fontSize: 13, lineHeight: 18 },
 });

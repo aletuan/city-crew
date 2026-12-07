@@ -221,17 +221,20 @@ describe('CheckinSheet', () => {
   it('asks nothing about who sees the visit unless told to', () => {
     show(FRESH);
     expect(screen.queryByTestId('checkin-sheet-seen')).toBeNull();
-    expect(screen.queryByTestId('checkin-sheet-gloss')).toBeNull();
   });
 
-  it('opens on the answer it was given, and says what each answer means', () => {
+  // What each answer means is spoken with the chosen one, not printed
+  // under the control (owner, 7 Dec 2026).
+  it('opens on the answer it was given, and says what each answer means to VoiceOver alone', () => {
     show(FRESH, true);
     expect(screen.getByTestId('checkin-sheet-seen-friends').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByTestId('checkin-sheet-gloss').textContent).toBe('Your friends see it on your page.');
+    expect(screen.getByTestId('checkin-sheet-seen-friends').getAttribute('aria-label')).toBe('Friends, Your friends see it on your page.');
     fireEvent.click(screen.getByTestId('checkin-sheet-seen-private'));
     expect(screen.getByTestId('checkin-sheet-seen-private').getAttribute('aria-checked')).toBe('true');
     expect(screen.getByTestId('checkin-sheet-seen-friends').getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByTestId('checkin-sheet-gloss').textContent).toBe('Only you see it.');
+    expect(screen.getByTestId('checkin-sheet-seen-private').getAttribute('aria-label')).toBe('Only me, Only you see it.');
+    expect(screen.queryByText('Only you see it.')).toBeNull();
+    expect(screen.queryByText('Your friends see it on your page.')).toBeNull();
   });
 
   it('writes the answer with a fresh visit even unchanged and wordless: closing the sheet is the answer', async () => {
@@ -271,8 +274,9 @@ describe('CheckinSheet', () => {
     show(FRESH, true);
     fireEvent.click(screen.getByTestId('checkin-sheet-seen-public'));
     expect(screen.getByTestId('checkin-sheet-seen-public').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByTestId('checkin-sheet-gloss').textContent)
-      .toBe('Can appear in Featured check-ins.');
+    expect(screen.getByTestId('checkin-sheet-seen-public').getAttribute('aria-label'))
+      .toBe('Public, Can appear in Featured check-ins.');
+    expect(screen.queryByText('Can appear in Featured check-ins.')).toBeNull();
     await press('checkin-sheet-save');
     expect(data.saveCheckin).toHaveBeenLastCalledWith('k9', { note: null, audience: 'public' });
     expect(onClose).toHaveBeenLastCalledWith(true, true);
@@ -363,7 +367,7 @@ describe('CheckinSheet', () => {
       show(OLD);
       expect(screen.queryByTestId('visit-photos')).toBeNull();
       expect(pics.args).toEqual(['k1', false, true, undefined]);
-      expect(rise()).toBe(360);
+      expect(rise()).toBe(334);
       spring.mockRestore();
     });
 
@@ -374,7 +378,7 @@ describe('CheckinSheet', () => {
       expect(screen.getByTestId('visit-photos')).toBeTruthy();
       expect(pics.args).toEqual(['k1', true, true, undefined]);
       // Rises from its own, taller height: the tile and a gap more.
-      expect(rise()).toBe(360 + 72 + 14);
+      expect(rise()).toBe(334 + 72 + 14);
       cleanup();
       // A fresh visit has none to ask for.
       show(FRESH);

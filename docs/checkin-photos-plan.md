@@ -39,7 +39,7 @@ chứ không kiểm tên tệp, nên ai cũng dùng được làm hosting miễn
 3. **Thêm ảnh ở bảng check-in**, cả ngay sau khi chạm Check-in lẫn khi
    sửa một lần ghé cũ (`CheckinSheet`). Không có màn hình đăng riêng.
    **Không giới hạn thời gian** (chủ dự án, 24/11/2026): một lần ghé
-   ba tháng trước vẫn thêm ảnh được. Ảnh lấy từ thư viện, nên không xác
+   ba tháng trước vẫn thêm ảnh được. Ảnh lấy từ thư viện thì không xác
    minh được nó thuộc lần ghé đó dù thêm ngay hay thêm sau; thời hạn chỉ
    làm hẹp khoảng hở đó, mà cái giá là 142 lần ghé đã có (của 19 tài
    khoản, ngày 24/11) mãi không có ảnh. Swarm, app gần nhất về cách dùng
@@ -49,6 +49,15 @@ chứ không kiểm tên tệp, nên ai cũng dùng được làm hosting miễn
    Đã cân nhắc và bỏ: 7 ngày sau lần ghé (quy tắc khó hiểu, bỏ rơi lịch
    sử); chỉ nhận ảnh chụp đúng ngày ghé theo EXIF (sửa được, và ảnh chụp
    màn hình hay ảnh qua app chat mất thông tin này).
+   **Chụp ngay trong bảng** (chủ dự án, 7/12/2026): ô "Chụp ảnh" đứng
+   trước ô "Ảnh", một chạm tới màn trập, không có menu chọn nguồn. Ảnh
+   chụp đi đúng đường của ảnh thư viện (thu nhỏ, mã hoá lại nên mất EXIF
+   và GPS, rồi `upload-checkin-photo`). Không gắn nhãn "chụp tại chỗ":
+   ảnh thư viện vẫn được, và nhãn sẽ biến ảnh thư viện thành hạng hai.
+   Chỉ hiện trên binary từ build 54 (`CAMERA_FROM_BUILD`,
+   `lib/appinfo.ts`): câu xin quyền camera nằm trong binary, và tới build
+   53 nó chỉ nói "ảnh đại diện" — dùng camera cho check-in trên binary đó
+   là dùng sai mục đích đã khai (guideline 5.1.1).
 4. **Ảnh check-in không tự thành ảnh của địa điểm.** Đó là ảnh của người
    dùng, không phải giấy phép cho catalog. Nếu sau này muốn mời người
    dùng tặng ảnh cho địa điểm thì đó là một tính năng khác, có đồng ý
