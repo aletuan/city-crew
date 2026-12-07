@@ -41,6 +41,7 @@ import { PHOTOS_PER_VISIT, type CheckinPhoto, type PhotoRefusal } from '../lib/c
 import { fetchCheckinPhotos, removeCheckinPhoto, signCheckinPhotos } from '../lib/data';
 import { keepLinks, keptLink } from './useSignedPhotos';
 import { PHOTO_QUALITY, shrinkTo } from '../lib/guide';
+import { APP_INFO, visitCameraOn } from '../lib/appinfo';
 import { useI18n } from '../lib/i18n';
 import {
   dropVisitPhoto, onVisitUpload, retryVisitPhoto, sendVisitPhoto, uploadsFor, watchVisit,
@@ -59,7 +60,12 @@ export type VisitPhotos = {
   tiles: Tile[];
   /** How many more may be chosen. */
   room: number;
+  /** From the library, up to `room` at once. */
   add: () => Promise<void>;
+  /** Whether this binary may open the camera for it (`visitCameraOn`). */
+  camera: boolean;
+  /** One photo taken now. */
+  shoot: () => Promise<void>;
   retry: (tile: Tile) => void;
   remove: (tile: Tile) => void;
   /** Whether a photo went up or away while the sheet was open. */
@@ -80,6 +86,9 @@ export const refusalText = (t: T, why: Exclude<PhotoRefusal, 'other'>): string =
 
 export const couldNotAdd = (t: T) => t('Could not add your photo', 'Không thêm được ảnh', '写真を追加できませんでした', '无法添加你的照片', '無法新增你的照片');
 
+/** This binary's answer, read once: it does not change while it runs. */
+const VISIT_CAMERA = visitCameraOn(APP_INFO.build, __DEV__);
+
 let made = 0;
 const keyOf = () => `new-${(made += 1)}`;
 
@@ -96,7 +105,9 @@ const seeded = (seed: readonly CheckinPhoto[]): Tile[] => seed.map((photo) => ({
   key: photo.id, photo, uri: keptLink(photo.path), state: 'done',
 }));
 
-export function useVisitPhotos(visitId: string, on: boolean, known: boolean, seed: readonly CheckinPhoto[] = []): VisitPhotos {
+export function useVisitPhotos(
+  visitId: string, on: boolean, known: boolean, seed: readonly CheckinPhoto[] = [], camera = VISIT_CAMERA,
+): VisitPhotos {
   const { t } = useI18n();
   const [tiles, setTiles] = useState<Tile[]>(() => (on ? [...seeded(seed), ...going(visitId)] : []));
   const changed = useRef(false);
@@ -145,13 +156,8 @@ export function useVisitPhotos(visitId: string, on: boolean, known: boolean, see
 
   const room = PHOTOS_PER_VISIT - tiles.length;
 
-  const add = async () => {
-    if (room <= 0) return;
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true,
-    });
-    if (picked.canceled) return;
-    for (const asset of picked.assets.slice(0, room)) {
+  const send = async (assets: readonly ImagePicker.ImagePickerAsset[]) => {
+    for (const asset of assets.slice(0, room)) {
       const key = keyOf();
       setTiles((all) => [...all, { key, uri: asset.uri, state: 'sending' }]);
       const resize = shrinkTo(asset.width, asset.height);
@@ -165,6 +171,32 @@ export function useVisitPhotos(visitId: string, on: boolean, known: boolean, see
       }
       sendVisitPhoto({ key, visitId, uri: asset.uri, image: shrunk.base64 });
     }
+  };
+
+  const add = async () => {
+    if (room <= 0) return;
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true,
+    });
+    if (!picked.canceled) await send(picked.assets);
+  };
+
+  // The camera, beside the library (owner, 7 Dec 2026): a visit's photo
+  // is most often taken there and then, and leaving the sheet for the
+  // Camera app and back was the long way round. Asked for here, unlike
+  // the library — PHPicker runs outside the app and needs nothing, the
+  // camera does (`AvatarPicker` says the same). The photo takes the
+  // library's road from here: shrunk and re-encoded, which drops its
+  // EXIF and the GPS in it, then up through `upload-checkin-photo`.
+  const shoot = async () => {
+    if (room <= 0 || !camera) return;
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(couldNotAdd(t), t('Camera access is off in Settings.', 'Quyền dùng máy ảnh đang tắt trong Cài đặt.', '設定でカメラへのアクセスが無効です。', '相机权限已在设置中关闭。', '相機許可權已在設定中關閉。'));
+      return;
+    }
+    const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+    if (!shot.canceled) await send(shot.assets);
   };
 
   const retry = (tile: Tile) => {
@@ -196,5 +228,5 @@ export function useVisitPhotos(visitId: string, on: boolean, known: boolean, see
     );
   };
 
-  return { tiles, room, add, retry, remove, changed: () => changed.current };
+  return { tiles, room, add, camera, shoot, retry, remove, changed: () => changed.current };
 }

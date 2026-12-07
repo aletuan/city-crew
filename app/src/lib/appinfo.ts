@@ -73,6 +73,30 @@ export const APP_INFO: AppInfo = describeApp(
   Updates,
 );
 
+/**
+ * The first build whose camera purpose string names a visit's photo as
+ * well as a profile photo (owner, 7 Dec 2026). The string is in the
+ * binary's Info.plist and an OTA cannot change it, while the code that
+ * opens the camera for a check-in travels by OTA to every build: shown on
+ * a build that still says "so you can take a profile photo", the camera
+ * would be used for a purpose its prompt does not name — guideline 5.1.1,
+ * and the prompt a reader sees once and decides on. Build 53 (1.0.21,
+ * 3 Dec 2026) is the last cut before the string changed, read off the
+ * TestFlight workflow's log ("Incremented buildNumber from 52 to 53").
+ * By build number, not version: two builds of 1.0.21 already exist with
+ * the old string.
+ */
+export const CAMERA_FROM_BUILD = 54;
+
+/** Whether this binary may open the camera for a visit's photo: a release
+ *  build from `CAMERA_FROM_BUILD` on, and a development build always (it is
+ *  made from the tree, so it carries the tree's string). Unknown is no. */
+export function visitCameraOn(build: string | null, dev: boolean): boolean {
+  if (dev) return true;
+  const n = Number(build);
+  return Number.isInteger(n) && n >= CAMERA_FROM_BUILD;
+}
+
 /** "1.0.4 (22)", the way TestFlight writes it; null when unknown. */
 export function versionLabel(info: AppInfo): string | null {
   if (!info.version) return null;

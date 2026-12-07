@@ -41,12 +41,14 @@ import { isWatched, resetVisitUploads, uploadsFor, uploadsGoing, uploadsSettled 
 
 const alert = vi.spyOn(Alert, 'alert').mockImplementation(() => {});
 const picker = vi.mocked(ImagePicker.launchImageLibraryAsync);
+const camera = vi.mocked(ImagePicker.launchCameraAsync);
+const asked = vi.mocked(ImagePicker.requestCameraPermissionsAsync);
 const shrink = vi.mocked(manipulateAsync);
 
 let hook: Photos;
 const viewed = vi.fn();
-function Harness({ on = true, known = true, id = 'k1', seed }: { on?: boolean; known?: boolean; id?: string; seed?: CheckinPhoto[] }) {
-  const photos = useVisitPhotos(id, on, known, seed);
+function Harness({ on = true, known = true, id = 'k1', seed, camera }: { on?: boolean; known?: boolean; id?: string; seed?: CheckinPhoto[]; camera?: boolean }) {
+  const photos = useVisitPhotos(id, on, known, seed, camera);
   useEffect(() => { hook = photos; });
   return <VisitPhotos photos={photos} onView={viewed} />;
 }
@@ -211,6 +213,55 @@ describe('adding', () => {
     expect(hook.changed()).toBe(true);
     expect(hook.room).toBe(1);
   });
+  // The camera beside the library (owner, 7 Dec 2026), on a binary
+  // whose purpose string names it (`visitCameraOn`).
+  it('offers the camera only where the binary may open it, before the library', async () => {
+    await show();
+    expect(screen.queryByTestId('visit-photos-shoot')).toBeNull();
+    // This suite's binary is a release of unknown build: shut.
+    expect(hook.camera).toBe(false);
+    await act(() => hook.shoot());
+    expect(asked).not.toHaveBeenCalled();
+    cleanup();
+    await show({ camera: true });
+    const shoot = screen.getByTestId('visit-photos-shoot');
+    expect(shoot.getAttribute('aria-label')).toBe('Take a photo');
+    expect(shoot.compareDocumentPosition(screen.getByTestId('visit-photos-add')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('asks for the camera, sends what it took down the library’s road, and says so when refused', async () => {
+    await show({ camera: true });
+    asked.mockResolvedValueOnce({ granted: false } as never);
+    fireEvent.click(screen.getByTestId('visit-photos-shoot'));
+    await flush();
+    expect(camera).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenLastCalledWith('Could not add your photo', 'Camera access is off in Settings.');
+
+    asked.mockResolvedValueOnce({ granted: true } as never);
+    camera.mockResolvedValueOnce({ canceled: true, assets: [] } as never);
+    fireEvent.click(screen.getByTestId('visit-photos-shoot'));
+    await flush();
+    expect(camera).toHaveBeenCalledWith({ mediaTypes: ['images'], quality: 1 });
+    expect(states()).toEqual([]);
+
+    asked.mockResolvedValueOnce({ granted: true } as never);
+    camera.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file://shot.jpg', width: 4032, height: 3024 }] } as never);
+    fireEvent.click(screen.getByTestId('visit-photos-shoot'));
+    await flush();
+    // Shrunk and re-encoded, as a photo from the roll is: its EXIF goes.
+    expect(shrink).toHaveBeenLastCalledWith('file://shot.jpg', [{ resize: { width: 1200 } }], { compress: 0.74, format: 'jpeg', base64: true });
+    await act(() => uploadsSettled());
+    expect(states()).toEqual(['visit-photo-done']);
+  });
+
+  it('opens no camera once three are there', async () => {
+    data.fetchCheckinPhotos.mockResolvedValueOnce([...STORED, { id: 'p3', path: 'u1/k1/p3.jpg', width: 10, height: 10 }]);
+    await show({ camera: true });
+    expect(screen.queryByTestId('visit-photos-shoot')).toBeNull();
+    await act(() => hook.shoot());
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it('hides the add tile once three are there, and adds nothing past them', async () => {
     data.fetchCheckinPhotos.mockResolvedValueOnce([...STORED, { id: 'p3', path: 'u1/k1/p3.jpg', width: 10, height: 10 }]);
     await show();

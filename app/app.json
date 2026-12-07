@@ -15,8 +15,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "City Crew uses your location once to pick the nearest city for you.",
-        "NSPhotoLibraryUsageDescription": "City Crew needs your photo library so you can pick a profile photo.",
-        "NSCameraUsageDescription": "City Crew needs the camera so you can take a profile photo.",
+        "NSPhotoLibraryUsageDescription": "City Crew uses your photo library so you can pick a profile photo, a cover or photos for a check-in.",
+        "NSCameraUsageDescription": "City Crew uses the camera so you can take a profile photo or a photo of a place you check in at.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.aletuan.citycrew"
@@ -44,8 +44,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "City Crew needs your photo library so you can pick a profile photo.",
-          "cameraPermission": "City Crew needs the camera so you can take a profile photo."
+          "photosPermission": "City Crew uses your photo library so you can pick a profile photo, a cover or photos for a check-in.",
+          "cameraPermission": "City Crew uses the camera so you can take a profile photo or a photo of a place you check in at."
         }
       ],
       "@react-native-community/datetimepicker",

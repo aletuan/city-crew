@@ -15,7 +15,7 @@ vi.mock('expo-updates', () => ({
   isEmbeddedLaunch: false,
 }));
 
-import { APP_INFO, describeApp, shortUpdateId, updateDate, versionLabel } from './appinfo';
+import { APP_INFO, CAMERA_FROM_BUILD, describeApp, shortUpdateId, updateDate, versionLabel, visitCameraOn } from './appinfo';
 
 const RELEASE = {
   channel: 'production', runtimeVersion: '57.0.0',
@@ -84,6 +84,24 @@ describe('versionLabel', () => {
 
   it('has nothing to say without a version', () => {
     expect(versionLabel({ ...info, version: null })).toBeNull();
+  });
+});
+
+describe('visitCameraOn', () => {
+  // The camera's purpose string is the binary's: only a build cut after
+  // it changed may open the camera for a visit (7 Dec 2026).
+  it('opens from the first build that says what the camera is for, not the one before', () => {
+    expect(CAMERA_FROM_BUILD).toBe(54);
+    expect(visitCameraOn('54', false)).toBe(true);
+    expect(visitCameraOn('120', false)).toBe(true);
+    expect(visitCameraOn('53', false)).toBe(false);
+  });
+
+  it('stays shut on a build it cannot read, and opens on a development build', () => {
+    expect(visitCameraOn(null, false)).toBe(false);
+    expect(visitCameraOn('', false)).toBe(false);
+    expect(visitCameraOn('54.1', false)).toBe(false);
+    expect(visitCameraOn(null, true)).toBe(true);
   });
 });
 
