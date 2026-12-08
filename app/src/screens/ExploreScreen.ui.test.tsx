@@ -2084,6 +2084,19 @@ describe('the map’s quick filters, said aloud', () => {
     expect(toast()).toBe('Opening-hours filter off.');
   });
 
+  // Owner, 9 Dec 2026: beside the pill, three cells left it 22 characters.
+  it('says it on a line of its own under the pill, across the map and centred, not in the pill’s row', async () => {
+    state.places.data = [place('a', { lat: 21, lng: 105, opening_hours: week('Open 24 hours') })];
+    render(<ExploreScreen navigation={nav()} />);
+    await waitFor(() => expect(screen.getByTestId('places-map')).toBeTruthy());
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /opening hours/i })); });
+    const line = screen.getByTestId('explore-map-toast').parentElement!;
+    expect(line.contains(screen.getByRole('button', { name: /opening hours/i }))).toBe(false);
+    const css = getComputedStyle(line);
+    expect([css.position, css.top, css.left, css.right, css.alignItems, css.pointerEvents])
+      .toEqual(['absolute', '82px', '22px', '22px', 'center', 'none']);
+  });
+
   it('says Bookmarked only on, and the filter going off, for a signed-in reader', async () => {
     state.uid = 'u1';
     state.places.data = [place('a', { lat: 21, lng: 105 }), place('b', { lat: 21.1, lng: 105.1 })];

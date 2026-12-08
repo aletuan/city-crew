@@ -218,12 +218,20 @@ export function ExploreMap({
               </>
             ) : null}
           </View>
-          {/* Beside the pill rather than centred or at the foot:
-              the reader's eyes are on the cell they just pressed,
-              and the foot of the map is spoken for — the selected
-              place's strip and the tab bar both live there. Read as
-              the pill's caption, which is what it is for two
-              seconds. */}
+        </View>
+        {/* Under the pill and across the map, not beside it (owner, 9
+            Dec 2026). Beside it was right for two cells: with the
+            Visited cell the row left the words about 150pt on his
+            phone — 22 characters, where all six Vietnamese sentences
+            run 28 to 32 — and "Bỏ lọc theo điểm đã che…" is what he
+            read. A line of its own takes the longest sentence in every
+            language. Centred, and a line of text lower than the pill's
+            edge, both his choice from three drawings: hard under the
+            pill at the left it read as cramped against it. Not the
+            middle of the screen: that is where the pins are, and the
+            pins are what the press changed. Still not the foot, which
+            is the selected place's and the tab bar's. */}
+        <View style={s.mapSaid}>
           <Toast note={note} testID="explore-map-toast" />
         </View>
         <PlacesMap
