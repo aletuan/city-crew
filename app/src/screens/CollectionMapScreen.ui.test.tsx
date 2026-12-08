@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   map: null as Record<string, unknown> | null,
   deck: null as Record<string, unknown> | null,
   cards: [] as Record<string, unknown>[],
+  row: null as Record<string, unknown> | null,
 }));
 
 vi.mock('../lib/i18n', () => ({
@@ -42,6 +43,13 @@ vi.mock('../components/ui', async () => {
       p.children),
     EmptyState: (p: { title: string; body: string; testID: string }) => R.createElement('div', { 'data-testid': p.testID }, `${p.title}|${p.body}`),
     useTabBarClearance: () => 100,
+    UnderlineChoice: (p: { items: { key: string; label: string; icon?: string }[]; chosen: string | null; onPick: (k: string | null) => void; all: string; testID: string }) => {
+      state.row = p as unknown as Record<string, unknown>;
+      return R.createElement('div', { 'data-testid': p.testID },
+        [{ key: null as string | null, label: p.all }, ...p.items].map((i) => R.createElement('button', {
+          key: String(i.key), type: 'button', 'data-testid': `kind-${i.key ?? 'all'}`, 'aria-pressed': p.chosen === i.key, onClick: () => p.onPick(i.key),
+        }, i.label)));
+    },
   };
 });
 vi.mock('../components/PlacesMap', async () => {
@@ -100,7 +108,7 @@ beforeEach(() => {
   state.col = list(STARBUCKS, NYNA, NOWHERE, TERRA);
   state.lang = 'en';
   state.fix = 'denied';
-  state.map = null; state.deck = null; state.cards = [];
+  state.map = null; state.deck = null; state.cards = []; state.row = null;
 });
 
 describe('the map', () => {
@@ -321,5 +329,87 @@ describe('the crosshair', () => {
     const first = toast();
     await locate();
     expect(toast()).toBe(first);
+  });
+});
+
+// Owner, 8 Dec 2026: the list's kinds under its name, to narrow the map by.
+describe('the kinds', () => {
+  const kinded = (slug: string, lat: number, lng: number, categories: string[]) => ({ slug, name_en: slug, lat, lng, categories }) as unknown as Place;
+  // "Góc học bài Sài Gòn" in small: every place a café, some for study, one for the night.
+  const THIBA = kinded('thiba', 10.7921, 106.7013, ['cafes', 'focus']);
+  const SUU = kinded('suu', 10.7901, 106.6969, ['cafes']);
+  const WORKSHOP = kinded('workshop', 10.7735, 106.7056, ['cafes', 'focus']);
+  const MAY = kinded('may', 10.8084, 106.7292, ['cafes', 'nightlife']);
+  const mixed = () => { state.places = [THIBA, SUU, WORKSHOP, MAY]; state.col = list(THIBA, SUU, WORKSHOP, MAY); };
+  const pick = (k: string) => act(async () => { fireEvent.click(screen.getByTestId(`kind-${k}`)); });
+  const shownSlugs = () => mapProps().places.map((p) => p.slug);
+  const pressed = (k: string) => screen.getByTestId(`kind-${k}`).getAttribute('aria-pressed');
+
+  it('has no row for a list of one kind', () => {
+    show();
+    expect(screen.queryByTestId('collection-map-kinds')).toBeNull();
+  });
+
+  it('offers All and the list’s own kinds, most places first, with nothing narrowed', () => {
+    mixed();
+    show();
+    expect([...screen.getByTestId('collection-map-kinds').querySelectorAll('button')].map((b) => b.textContent))
+      .toEqual(['All', 'Cafés', 'Focus', 'Nightlife']);
+    expect((state.row as { items: { icon: string }[] }).items.map((i) => i.icon)).toEqual(['cafe-outline', 'book-outline', 'wine-outline']);
+    expect(pressed('all')).toBe('true');
+    expect(shownSlugs()).toEqual(['thiba', 'suu', 'workshop', 'may']);
+    expect(mapProps().categories).toEqual([]);
+  });
+
+  it('narrows the pins and the cards to a kind, in the list’s order, in the kind’s colour — and All brings them back', async () => {
+    mixed();
+    show();
+    await pick('focus');
+    expect(pressed('focus')).toBe('true');
+    expect(shownSlugs()).toEqual(['thiba', 'workshop']);
+    expect(mapProps().categories).toEqual(['focus']);
+    expect((state.deck as { places: Place[] }).places.map((p) => p.slug)).toEqual(['thiba', 'workshop']);
+    expect(state.cards.at(-1)!.kind).toBe('focus');
+    await pick('all');
+    expect(shownSlugs()).toEqual(['thiba', 'suu', 'workshop', 'may']);
+    expect(mapProps().categories).toEqual([]);
+  });
+
+  it('keeps the open place when the kind still holds it', async () => {
+    mixed();
+    show();
+    expect(mapProps().selectedSlug).toBe('thiba');
+    await pick('focus');
+    expect(mapProps().selectedSlug).toBe('thiba');
+  });
+
+  it('opens the first of what is left when the open place is narrowed away — one card, with one place left', async () => {
+    mixed();
+    show();
+    await choose('suu');
+    await pick('nightlife');
+    expect(mapProps().selectedSlug).toBe('may');
+    expect(screen.queryByTestId('deck')).toBeNull();
+    expect(screen.getByTestId('card-may')).toBeTruthy();
+  });
+
+  it('opens no card for a reader who had put it away', async () => {
+    mixed();
+    show();
+    await choose(null);
+    await pick('focus');
+    expect(mapProps().selectedSlug).toBeNull();
+    expect(shownSlugs()).toEqual(['thiba', 'workshop']);
+  });
+
+  it('is no kind chosen, not an empty map, once the list has lost the kind', async () => {
+    mixed();
+    const { rerender } = render(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await pick('nightlife');
+    expect(shownSlugs()).toEqual(['may']);
+    state.places = [THIBA, SUU, WORKSHOP]; state.col = list(THIBA, SUU, WORKSHOP);
+    await act(async () => { rerender(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />); });
+    expect(shownSlugs()).toEqual(['thiba', 'suu', 'workshop']);
+    expect(pressed('all')).toBe('true');
   });
 });

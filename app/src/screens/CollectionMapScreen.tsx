@@ -19,6 +19,10 @@
 // with the places and the cards say how far each is. The crosshair asks
 // the same again. `lib/listMap` has the rule and the reasons.
 //
+// Under the name, the kinds the list's places are, to narrow the map by
+// (owner, 8 Dec 2026) — Explore's row, one kind at a time, over the same
+// pins. See `useKind`.
+//
 // The cards at the foot are the list's places in the list's order, to be
 // swiped through: the order is the curator's, and it is the only thing
 // here that says "this one, then that one". The pins do not carry it.
@@ -35,9 +39,10 @@ import MapPlaceCard from '../components/MapPlaceCard';
 import MapStrip from '../components/MapStrip';
 import PlacesMap from '../components/PlacesMap';
 import { Toast, type ToastNote } from '../components/Toast';
-import { EmptyState, Screen, useTabBarClearance } from '../components/ui';
+import { EmptyState, Screen, UnderlineChoice, useTabBarClearance } from '../components/ui';
 import { usePlaces } from '../lib/catalog';
-import { chosenKind } from '../lib/categories';
+import { CATEGORIES, categoryLabel, chosenKind } from '../lib/categories';
+import { derivedKinds, narrowTo } from '../lib/collectionKinds';
 import { useCity } from '../lib/city';
 import type { Place } from '../lib/data';
 import { distanceKm } from '../lib/geo';
@@ -105,6 +110,30 @@ function useFindMe(pins: readonly Spot[]) {
   return { here, note, findMe };
 }
 
+/**
+ * The one kind the map is narrowed to, and the places that leaves.
+ *
+ * The kinds are the list's own, in the order its page gives them
+ * (`derivedKinds`: most places first). One at a time, as on Explore's
+ * row: a list is a few dozen places, and two kinds at once is nearly all
+ * of them again. A list of one kind has no row — there is nothing to
+ * narrow to. A kind every place carries is still offered: it shows what
+ * "All" shows, and leaving it out would make the row disagree with the
+ * list's page, where it is the first kind named.
+ *
+ * Not kept: the map opens on the whole list each time, which is what the
+ * button on the list's page says it opens.
+ */
+function useKind<P extends Place>(pins: readonly P[]) {
+  const kinds = useMemo(() => derivedKinds(pins), [pins]);
+  const [picked, setKind] = useState<string | null>(null);
+  // A kind the list has lost — a place removed while the map was up — is
+  // no kind chosen, not an empty map.
+  const kind = picked && kinds.includes(picked) ? picked : null;
+  const shown = useMemo(() => (kind ? narrowTo(pins, [kind]) : pins), [pins, kind]);
+  return { kinds: kinds.length > 1 ? kinds : [], kind, setKind, shown, chosen: kind ? [kind] : NO_KINDS };
+}
+
 export default function CollectionMapScreen({ navigation, route }: {
   navigation: Nav;
   route: RootRoute<'CollectionMap'>;
@@ -115,6 +144,7 @@ export default function CollectionMapScreen({ navigation, route }: {
   const { city } = useCity();
   // The list's places that have somewhere to stand, in the list's order.
   const pins = useMemo(() => (col ? pinnable(membersOf(col, places)) : []), [col, places]);
+  const { kinds, kind, setKind, shown, chosen } = useKind(pins);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   // The list's first place is open when the map comes up (owner, 8 Dec
   // 2026). A map of pins with nothing chosen showed where the places are
@@ -140,13 +170,23 @@ export default function CollectionMapScreen({ navigation, route }: {
   }, [first]);
   const { here, note, findMe } = useFindMe(pins);
   const tabClearance = useTabBarClearance();
-  const selected = pins.find((p) => p.slug === selectedSlug) ?? null;
+  const selected = shown.find((p) => p.slug === selectedSlug) ?? null;
+  // The open place, narrowed away, hands over to the first of what is
+  // left — a card for a pin no longer on the map would be the one thing
+  // on the screen the row had not answered. With no card open there is
+  // none to hand over: the reader put it away.
+  const pickKind = (k: string | null) => {
+    setKind(k);
+    if (!selectedSlug) return;
+    const left = k ? narrowTo(pins, [k]) : pins;
+    if (!left.some((p) => p.slug === selectedSlug)) setSelectedSlug(left[0]?.slug ?? null);
+  };
 
   const card = (place: Place, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => (
     <MapPlaceCard
       place={place}
       distanceKm={here && place.lat != null && place.lng != null ? distanceKm(here.lat, here.lng, place.lat, place.lng) : null}
-      kind={chosenKind(place, NO_KINDS)}
+      kind={chosenKind(place, chosen)}
       now={new Date()}
       onPress={() => navigation.navigate('PlaceDetail', { slug: place.slug })}
       swipe={swipe}
@@ -172,39 +212,52 @@ export default function CollectionMapScreen({ navigation, route }: {
           testID="collection-map-empty"
         />
       ) : (
-        <View style={s.body} testID="collection-map">
-          <View style={s.said}><Toast note={note} testID="collection-map-toast" /></View>
-          <PlacesMap
-            places={pins}
-            selectedSlug={selectedSlug}
-            onSelect={setSelectedSlug}
-            categories={NO_KINDS}
-            origin={here}
-            fallback={fallback}
-            cities={NO_CITIES}
-            onPickCity={noCity}
-            onLocate={findMe}
-            locateOnOpen
-            // The header is the screen's own, above the map's box, so the
-            // top is breathing room; the foot clears the card and the tab
-            // bar under it — Explore's figures, for the same card.
-            edgePadding={{ top: 24, right: 64, bottom: tabClearance + 124, left: 40 }}
-          />
-          <MapStrip style={[s.strip, { bottom: tabClearance + 12 }]} onGone={() => setSelectedSlug(null)}>
-            {selected ? (
-              pins.length > 1 ? (
-                <MapDeck
-                  // One deck for the list: its order is the list's.
-                  key={`${pins[0].slug}:${pins.length}`}
-                  places={pins}
-                  selectedSlug={selected.slug}
-                  onSwipe={setSelectedSlug}
-                  renderCard={(place, swipe) => card(place, swipe, false)}
-                />
-              ) : card(selected)
-            ) : null}
-          </MapStrip>
-        </View>
+        <>
+          {kinds.length ? (
+            <UnderlineChoice
+              items={kinds.map((k) => ({ key: k, label: categoryLabel(k, t), icon: CATEGORIES[k]?.icon }))}
+              chosen={kind}
+              onPick={pickKind}
+              all={t('All', 'Tất cả', 'すべて', '全部', '全部')}
+              testID="collection-map-kinds"
+            />
+          ) : null}
+          <View style={s.body} testID="collection-map">
+            <View style={s.said}><Toast note={note} testID="collection-map-toast" /></View>
+            <PlacesMap
+              places={shown}
+              selectedSlug={selectedSlug}
+              onSelect={setSelectedSlug}
+              // Under a kind every pin wears the kind's colour, as on Explore.
+              categories={chosen}
+              origin={here}
+              fallback={fallback}
+              cities={NO_CITIES}
+              onPickCity={noCity}
+              onLocate={findMe}
+              locateOnOpen
+              // The header is the screen's own, above the map's box, so the
+              // top is breathing room; the foot clears the card and the tab
+              // bar under it — Explore's figures, for the same card.
+              edgePadding={{ top: 24, right: 64, bottom: tabClearance + 124, left: 40 }}
+            />
+            <MapStrip style={[s.strip, { bottom: tabClearance + 12 }]} onGone={() => setSelectedSlug(null)}>
+              {selected ? (
+                shown.length > 1 ? (
+                  <MapDeck
+                    // One deck for the list, or for what a kind leaves of
+                    // it: its order is the list's.
+                    key={`${shown[0].slug}:${shown.length}`}
+                    places={shown}
+                    selectedSlug={selected.slug}
+                    onSwipe={setSelectedSlug}
+                    renderCard={(place, swipe) => card(place, swipe, false)}
+                  />
+                ) : card(selected)
+              ) : null}
+            </MapStrip>
+          </View>
+        </>
       )}
     </Screen>
   );
