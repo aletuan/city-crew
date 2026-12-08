@@ -214,13 +214,15 @@ export default function CollectionMapScreen({ navigation, route }: {
       ) : (
         <>
           {kinds.length ? (
-            <UnderlineChoice
-              items={kinds.map((k) => ({ key: k, label: categoryLabel(k, t), icon: CATEGORIES[k]?.icon }))}
-              chosen={kind}
-              onPick={pickKind}
-              all={t('All', 'Tất cả', 'すべて', '全部', '全部')}
-              testID="collection-map-kinds"
-            />
+            <View style={s.kinds} testID="collection-map-kinds-row">
+              <UnderlineChoice
+                items={kinds.map((k) => ({ key: k, label: categoryLabel(k, t), icon: CATEGORIES[k]?.icon }))}
+                chosen={kind}
+                onPick={pickKind}
+                all={t('All', 'Tất cả', 'すべて', '全部', '全部')}
+                testID="collection-map-kinds"
+              />
+            </View>
           ) : null}
           <View style={s.body} testID="collection-map">
             <View style={s.said}><Toast note={note} testID="collection-map-toast" /></View>
@@ -264,6 +266,14 @@ export default function CollectionMapScreen({ navigation, route }: {
 }
 
 const s = StyleSheet.create({
+  // The kinds' row, stood where Explore's stands (owner, 8 Dec 2026, from
+  // his 22:07 screenshot against Explore's of 18:12): 38pt under the
+  // title's baseline there and 48 here, and 13pt of ground under the
+  // underline there and none here — the chosen kind's underline lay on
+  // the map's edge and read as a line of the map. So 10 up, and Explore's
+  // 14 below (`explore/styles` › `FILTER_PAD_BOTTOM`). Measured off
+  // screenshots at 3px to the point, good to a point or two.
+  kinds: { marginTop: -10, paddingBottom: 14 },
   body: { flex: 1 },
   // Over the map's top left, clear of the controls in the other corner
   // (42 wide and a 10pt gap, as on Explore's map); the row around the
