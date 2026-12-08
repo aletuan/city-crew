@@ -1,6 +1,6 @@
 // What the map's bubbles and its corner buttons need, kept out of `PlacesMap`.
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import MapControls from './MapControls';
 import { CATEGORIES } from '../lib/categories';
 import { hueOf, type ClusterTint } from '../lib/cluster';
@@ -38,19 +38,27 @@ const READER_ZOOM = 15;
  * together, so finding yourself never costs the places you were looking
  * at. Whether the reader is near enough for that is the screen's
  * question; far, it answers null.
+ *
+ * `atOpen` asks the same question once without the press, when it first
+ * turns true — the map drawn (owner, 8 Dec 2026: a reader could not know
+ * the crosshair was where a collection's distances were kept). `onLocate`
+ * is told it was not asked for (`true`), so that it can keep quiet about
+ * a reader it does not find.
  */
-export function MapCorner({ map, still, onLocate, around, edgePadding }: {
+export function MapCorner({ map, still, onLocate, around, edgePadding, atOpen }: {
   map: React.RefObject<any>;
   still: boolean;
   /** The reader's position, or null when there is none. */
-  onLocate?: () => Promise<{ lat: number; lng: number; join?: boolean } | null>;
+  onLocate?: (unasked?: boolean) => Promise<{ lat: number; lng: number; join?: boolean } | null>;
+  /** Ask once, unasked, when this turns true. */
+  atOpen?: boolean;
   /** The map's places: what a reader who asks to `join` is shown with. */
   around?: readonly { lat: number; lng: number }[];
   edgePadding?: { top: number; right: number; bottom: number; left: number };
 }) {
-  const goToReader = () => {
+  const goToReader = (unasked?: boolean) => {
     void (async () => {
-      const here = await onLocate?.();
+      const here = await onLocate?.(unasked);
       if (!here) return;
       if (here.join && around?.length) {
         map.current?.fitToCoordinates(
@@ -66,5 +74,13 @@ export function MapCorner({ map, still, onLocate, around, edgePadding }: {
       );
     })();
   };
-  return <MapControls onLocate={onLocate ? goToReader : undefined} />;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!atOpen || opened.current) return;
+    opened.current = true;
+    goToReader(true);
+  // Once, on the turn to true: what it asks with is the render's own.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atOpen]);
+  return <MapControls onLocate={onLocate ? () => goToReader() : undefined} />;
 }

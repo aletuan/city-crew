@@ -34,7 +34,7 @@ describe('reachOf', () => {
     expect(reach.km).toBeGreaterThan(0.2);
     expect(reach.km).toBeLessThan(0.4);
   });
-  it('is near up to five kilometres and far past it', () => {
+  it('is near up to ten kilometres and far past it', () => {
     const north = (km: number) => ({ lat: LIST[6].lat + km / 111.19, lng: LIST[6].lng });
     expect(reachOf(north(NEAR_KM - 0.05), LIST)!.near).toBe(true);
     expect(reachOf(north(NEAR_KM + 0.05), LIST)!.near).toBe(false);
@@ -53,11 +53,12 @@ describe('reachOf', () => {
 describe('farKm', () => {
   it('is whole kilometres', () => {
     expect(farKm(12.4)).toBe(12);
+    expect(NEAR_KM).toBe(10);
     expect(farKm(1049.6)).toBe(1050);
   });
   it('never says the distance at which the reader would have been near', () => {
-    expect(farKm(5.2)).toBe(6);
-    expect(farKm(5.01)).toBe(6);
-    expect(farKm(6.4)).toBe(6);
+    expect(farKm(10.2)).toBe(11);
+    expect(farKm(10.01)).toBe(11);
+    expect(farKm(11.4)).toBe(11);
   });
 });

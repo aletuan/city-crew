@@ -334,6 +334,24 @@ describe('PlacesMap', () => {
     expect(gone.getAttribute('data-icon')).toBe(String(pinImage(b, 'heritage', false)));
   });
 
+  // A collection's map (owner, 8 Dec 2026): the question the crosshair
+  // asks, put by the map itself — when there is a map to put the answer on.
+  it('asks where the reader is once the map is drawn, when told to, and not before', async () => {
+    const onLocate = vi.fn(async () => null);
+    render(<PlacesMap places={[place('a', 21, 105)]} selectedSlug={null} onSelect={() => {}} categories={[]} origin={null} cities={[]} onPickCity={() => {}} fallback={HANOI} onLocate={onLocate} locateOnOpen />);
+    await act(async () => {});
+    expect(onLocate).not.toHaveBeenCalled();
+    await act(async () => { markMapReady(); });
+    expect(onLocate).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('does not ask unasked on a map that was not told to (Explore\'s)', async () => {
+    const onLocate = vi.fn(async () => null);
+    render(<PlacesMap places={[place('a', 21, 105)]} selectedSlug={null} onSelect={() => {}} categories={[]} origin={null} cities={[]} onPickCity={() => {}} fallback={HANOI} onLocate={onLocate} />);
+    await act(async () => { markMapReady(); });
+    expect(onLocate).not.toHaveBeenCalled();
+  });
+
   // The crosshair (owner, 27 Nov 2026) is the corner's one button: only
   // with pins on the map and something to answer it.
   it('has the crosshair when there are pins and a position to ask for, and puts the map on it', async () => {

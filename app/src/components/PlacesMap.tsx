@@ -215,9 +215,21 @@ function openingRegion(
 }
 
 /** `edgePadding`'s default — see the note on that prop. */
+/** What is drawn on the bubbles, as one string: which cells and how many
+ *  in each, and the other cities with their counts. */
+function shapeOf(
+  clusters: readonly { key: string; slugs: readonly string[] }[],
+  cities: readonly { id: string; count: number | null }[],
+): string {
+  return [
+    clusters.map((c) => `${c.key}x${c.slugs.length}`).join('|'),
+    cities.map((c) => `${c.id}:${c.count ?? ''}`).join('|'),
+  ].join('/');
+}
+
 const DEFAULT_PADDING = { top: 80, right: 40, bottom: 160, left: 40 };
 
-export default function PlacesMap({ places, selectedSlug, onSelect, categories, origin, fallback, cities, onPickCity, edgePadding = DEFAULT_PADDING, onLocate }: {
+export default function PlacesMap({ places, selectedSlug, onSelect, categories, origin, fallback, cities, onPickCity, edgePadding = DEFAULT_PADDING, onLocate, locateOnOpen }: {
   places: readonly Place[];
   selectedSlug: string | null;
   /** A pin chosen, or — null — the map's empty ground tapped, which lets
@@ -262,7 +274,9 @@ export default function PlacesMap({ places, selectedSlug, onSelect, categories, 
   /** The reader's position for the crosshair. With `join`, the map is
    *  fitted to the reader and its pins together and does not go to the
    *  reader (`MapCorner`): for a map of a few chosen places. */
-  onLocate?: () => Promise<{ lat: number; lng: number; join?: boolean } | null>;
+  onLocate?: (unasked?: boolean) => Promise<{ lat: number; lng: number; join?: boolean } | null>;
+  /** Ask `onLocate` once, unasked, when the map is drawn (`MapCorner`). */
+  locateOnOpen?: boolean;
 }) {
   const { t } = useI18n();
   const { scheme, look } = useScheme();
@@ -305,10 +319,7 @@ export default function PlacesMap({ places, selectedSlug, onSelect, categories, 
   // What is drawn on a bubble: which cell, and how many in it. The
   // ground and the figure follow from the count, so nothing else has to
   // be listed here — a frozen marker keeps what it was frozen with.
-  const shape = [
-    clusters.map((c) => `${c.key}x${c.slugs.length}`).join('|'),
-    cities.map((c) => `${c.id}:${c.count ?? ''}`).join('|'),
-  ].join('/');
+  const shape = shapeOf(clusters, cities);
   // `ready` is in here, not only `shape`: the countdown must start when
   // the native map exists, or on a slow first launch it can run out
   // before a bubble has ever been drawn, which is the blank marker this
@@ -504,7 +515,7 @@ export default function PlacesMap({ places, selectedSlug, onSelect, categories, 
           </Marker>
         ))}
       </MapView>
-      {pins.length ? <MapCorner map={ref} onLocate={onLocate} still={still} around={pins} edgePadding={edgePadding} /> : null}
+      {pins.length ? <MapCorner map={ref} onLocate={onLocate} still={still} around={pins} edgePadding={edgePadding} atOpen={locateOnOpen && ready} /> : null}
     </MapBoundary>
   );
 }

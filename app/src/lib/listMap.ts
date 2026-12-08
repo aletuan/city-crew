@@ -3,12 +3,18 @@
 // them.
 //
 // The map is the places' and never the reader's. It opens fitted to the
-// pins, wherever the reader is and whether or not they have said where
-// that is. The crosshair asks; what happens next is `reachOf`'s answer:
+// pins; and then asks, once and unasked, where the reader is (owner, 8
+// Dec 2026, the evening of the day it shipped: with the question kept
+// behind the crosshair, nobody could know that was where the distances
+// were). A reader never asked is asked by iOS then, over the drawn map;
+// one who has refused is not asked again by anything, and the map says
+// nothing. The crosshair asks the same, and answers aloud. What happens
+// next is `reachOf`'s answer:
 //
 //   - near: the map widens just enough to hold the reader and every pin,
 //     and each place's card says how far it is;
-//   - far: the map stays on the places and says how far away they are.
+//   - far: the map stays on the places, and — to a reader who pressed
+//     the crosshair — says how far away they are.
 //
 // Why a far reader is not put on the map. The list the feature was drawn
 // from (seven cafés around Hoàn Kiếm, 8 Dec 2026) is 1.5 km by 1.2 km. A
@@ -23,11 +29,13 @@ import { distanceKm } from './geo';
 /**
  * How far the nearest place may be for the reader to count as there.
  *
- * Five kilometres: about what "I could stop by" still means inside a
- * city. A PROPOSAL — the owner agreed to the number, no measurement
- * stands behind it. One constant so it is one edit.
+ * Ten kilometres (owner, 8 Dec 2026; five until that evening, and he was
+ * 4.8 km off when he tried it): across a city, not only "I could stop
+ * by". NOT MEASURED — what a frame ten kilometres wider does to a small
+ * list's pins is the heap described above, and nobody has looked at how
+ * bad it is at the edge. One constant so it is one edit.
  */
-export const NEAR_KM = 5;
+export const NEAR_KM = 10;
 
 type Spot = { lat: number; lng: number };
 type MaybeSpot = { lat?: number | null; lng?: number | null };
@@ -49,7 +57,7 @@ export function reachOf(here: Spot, pins: readonly Spot[]): { km: number; near: 
 
 /**
  * A far distance as it is said: whole kilometres, and never fewer than
- * the threshold that made it far — 5.2 km must not be told as "about 5",
+ * the threshold that made it far — 10.2 km must not be told as "about 10",
  * which is the distance at which the map would have shown the reader.
  */
 export function farKm(km: number): number {
