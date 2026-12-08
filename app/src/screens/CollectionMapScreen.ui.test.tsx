@@ -108,13 +108,12 @@ describe('the map', () => {
     show();
     expect(screen.getByTestId('title').textContent).toBe('Study around Hoan Kiem');
     expect(mapProps().places.map((p) => p.slug)).toEqual(['starbucks', 'nyna', 'terra']);
-    // Each pin what its place is; no other city to go to; nothing chosen.
+    // Each pin what its place is; no other city to go to.
     expect(mapProps().categories).toEqual([]);
     expect(mapProps().cities).toEqual([]);
     // The map asks for somewhere to send a tap on another city; with none
     // drawn there is no such tap, and the answer does nothing.
     expect(() => mapProps().onPickCity('dalat')).not.toThrow();
-    expect(mapProps().selectedSlug).toBeNull();
     // It opens on the places, not on the reader: no position is handed over.
     expect(mapProps().origin).toBeNull();
     expect(mapProps().fallback).toMatchObject({ lat: STARBUCKS.lat, lng: STARBUCKS.lng });
@@ -146,9 +145,42 @@ describe('the map', () => {
 });
 
 describe('the cards at the foot', () => {
+  // Owner, 8 Dec 2026: a map of pins with nothing chosen said nothing
+  // about any of them.
+  it('open on the list’s first place that stands somewhere, without being asked', async () => {
+    state.col = list(NOWHERE, NYNA, STARBUCKS);
+    show();
+    await act(async () => {});
+    expect(mapProps().selectedSlug).toBe('nyna');
+    expect(state.deck!.selectedSlug).toBe('nyna');
+    expect((state.deck!.places as Place[]).map((p) => p.slug)).toEqual(['nyna', 'starbucks']);
+  });
+
+  it('open once the places arrive, for a screen that was there first', async () => {
+    state.places = [];
+    const r = render(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await act(async () => {});
+    expect(screen.getByTestId('collection-map-empty')).toBeTruthy();
+    state.places = [STARBUCKS, NYNA, TERRA, NOWHERE];
+    r.rerender(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await act(async () => {});
+    expect(mapProps().selectedSlug).toBe('starbucks');
+  });
+
+  it('are not handed back to a reader who put them away, when the list changes under them', async () => {
+    const r = render(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await act(async () => {});
+    await choose(null);
+    expect(mapProps().selectedSlug).toBeNull();
+    // A new first place: the list was put in another order.
+    state.col = list(TERRA, STARBUCKS, NYNA);
+    r.rerender(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await act(async () => {});
+    expect(mapProps().selectedSlug).toBeNull();
+  });
+
   it('are the list’s places in the list’s order, opened at the pin that was tapped', async () => {
     show();
-    expect(screen.queryByTestId('deck')).toBeNull();
     await choose('terra');
     expect((state.deck!.places as Place[]).map((p) => p.slug)).toEqual(['starbucks', 'nyna', 'terra']);
     expect(state.deck!.selectedSlug).toBe('terra');
@@ -177,6 +209,7 @@ describe('the cards at the foot', () => {
     await choose('terra');
     await choose(null);
     expect(screen.queryByTestId('deck')).toBeNull();
+    expect(mapProps().selectedSlug).toBeNull();
     await choose('nyna');
     fireEvent.click(screen.getByTestId('strip-gone'));
     expect(mapProps().selectedSlug).toBeNull();

@@ -137,9 +137,6 @@ export const s = StyleSheet.create({
   byline: { flexDirection: 'row', alignItems: 'center', gap: 6, height: BYLINE_LINE },
   // The meta size and grey, as the word after it: one line, one ink.
   bylineText: { color: colors.textTertiary, ...type.meta, lineHeight: BYLINE_LINE },
-  // The pin and its figure: 3 between them, as they stood in the kinds'
-  // row — one mark, not two items of the line.
-  bylineCount: { flexDirection: 'row', alignItems: 'center', gap: 3 },
 
   // Full width at the foot of the list, in the page's margins, with the
   // room the dashed slot it replaced kept above it.
