@@ -24,9 +24,8 @@
 
 import React, { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
-import { Glyph, ICON } from '../../components/ui/glyph';
-import { PressableScale, useReducedMotion } from '../../components/ui';
-import { statusLabel } from '../../components/ExploreFilterSheet';
+import { useReducedMotion } from '../../components/ui';
+import { MapQuickFilters, MapSaid } from '../../components/MapQuickFilters';
 import { Toast } from '../../components/Toast';
 import PlacesMap from '../../components/PlacesMap';
 import type { useCity } from '../../lib/city';
@@ -140,100 +139,22 @@ export function ExploreMap({
           nothing is added to the figure it reports. */}
       <View style={[s.mapBody, { marginTop: leaving ? 0 : barH }]}>
         {/* Two of the sheet's questions, answerable without opening
-            it — the two a person standing on a street asks. They
-            write to what is applied, which is why nothing has to be
-            synchronised: the badge, the sheet and this row read the
-            same state. Sort stays in the sheet; a cycling button for
-            three sorts is a slot machine. */}
-        <View style={s.mapQuick}>
-          {/* One pill, not two discs. Each disc wore the look's
-              elevated ground, which is within a few points of the
-              map's land colour in every look: 1.2:1 on Sand against
-              Google's land tint, 1.1:1 on the white looks, 1.04:1
-              on Midnight against its own night land (measured 13
-              Oct 2026). On Sand the discs read as two faint rings
-              on the tiles. A ground the same colour cannot be made
-              to stand off the map by colour, so the pill stands off it the way
-              the place card at the map's foot does — by shadow and
-              a real border — and stays the look's own material,
-              which is what the Profile's theme choice promises.
-              The cells sit inside it as a segmented control does:
-              the one that is on gets the accent wash the bar's
-              chips wear, inset so nothing needs clipping and the
-              shadow survives (iOS draws shadows outside bounds). */}
-          <View style={[s.mapPill, { shadowOpacity: light ? 0.14 : 0.35 }]}>
-            <PressableScale
-              onPress={pickStatus}
-              haptic="selection"
-              accessibilityRole="button"
-              accessibilityLabel={`${t('Opening hours', 'Giờ mở cửa', '営業時間', '营业时间', '營業時間')}: ${statusLabel(appliedFilters.status, t, appliedFilters.window)}`}
-              accessibilityState={{ selected: appliedFilters.status !== 'any' }}
-              hitSlop={4}
-              contentStyle={[s.mapCell, appliedFilters.status !== 'any' && s.mapCellOn]}
-            >
-              <Glyph
-                name={appliedFilters.status === 'closed' ? 'time' : 'time-outline'}
-                size={ICON.action}
-                color={appliedFilters.status !== 'any' ? colors.accent : colors.textSecondary}
-              />
-            </PressableScale>
-            <View style={s.mapRule} />
-            <PressableScale
-              onPress={pickSaved}
-              haptic="selection"
-              accessibilityRole="button"
-              accessibilityLabel={t('Bookmarked only', 'Chỉ nơi đã lưu', 'ブックマークのみ', '仅看已保存', '僅看已儲存')}
-              accessibilityState={{ selected: appliedFilters.savedOnly }}
-              hitSlop={4}
-              contentStyle={[s.mapCell, appliedFilters.savedOnly && s.mapCellOn]}
-            >
-              <Glyph
-                name={appliedFilters.savedOnly ? 'bookmark' : 'bookmark-outline'}
-                size={ICON.action}
-                color={appliedFilters.savedOnly ? colors.accent : colors.textSecondary}
-              />
-            </PressableScale>
-            {/* The third question a person on a street asks — "have
-                I been here?" — with the Check-in pill's own ring,
-                and behind the same flag as the sheet's row. */}
-            {checkinOn ? (
-              <>
-                <View style={s.mapRule} />
-                <PressableScale
-                  onPress={pickVisited}
-                  haptic="selection"
-                  testID="map-visited"
-                  accessibilityRole="button"
-                  accessibilityLabel={t('Visited only', 'Chỉ nơi đã check-in', '訪問済みのみ', '仅看已打卡', '僅看已打卡')}
-                  accessibilityState={{ selected: appliedFilters.visitedOnly }}
-                  hitSlop={4}
-                  contentStyle={[s.mapCell, appliedFilters.visitedOnly && s.mapCellOn]}
-                >
-                  <Glyph
-                    name={appliedFilters.visitedOnly ? 'checkmark-circle' : 'checkmark-circle-outline'}
-                    size={ICON.action}
-                    color={appliedFilters.visitedOnly ? colors.accent : colors.textSecondary}
-                  />
-                </PressableScale>
-              </>
-            ) : null}
-          </View>
-        </View>
-        {/* Under the pill and across the map, not beside it (owner, 9
-            Dec 2026). Beside it was right for two cells: with the
-            Visited cell the row left the words about 150pt on his
-            phone — 22 characters, where all six Vietnamese sentences
-            run 28 to 32 — and "Bỏ lọc theo điểm đã che…" is what he
-            read. A line of its own takes the longest sentence in every
-            language. Centred, and a line of text lower than the pill's
-            edge, both his choice from three drawings: hard under the
-            pill at the left it read as cramped against it. Not the
-            middle of the screen: that is where the pins are, and the
-            pins are what the press changed. Still not the foot, which
-            is the selected place's and the tab bar's. */}
-        <View style={s.mapSaid}>
-          <Toast note={note} testID="explore-map-toast" />
-        </View>
+            it — the two a person standing on a street asks — and a
+            third. They write to what is applied, which is why nothing
+            has to be synchronised: the badge, the sheet and this row
+            read the same state. Sort stays in the sheet; a cycling
+            button for three sorts is a slot machine. The pill itself,
+            and the line its toast is said on, are `MapQuickFilters`:
+            a collection's map wears the same (owner, 9 Dec 2026). */}
+        <MapQuickFilters
+          t={t} light={light}
+          status={appliedFilters.status} window={appliedFilters.window}
+          savedOnly={appliedFilters.savedOnly} visitedOnly={appliedFilters.visitedOnly}
+          onStatus={pickStatus} onSaved={pickSaved}
+          // Behind the same flag as the sheet's row.
+          onVisited={checkinOn ? pickVisited : undefined}
+        />
+        <MapSaid><Toast note={note} testID="explore-map-toast" /></MapSaid>
         <PlacesMap
           places={shown}
           selectedSlug={selectedSlug}

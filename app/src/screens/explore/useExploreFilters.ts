@@ -15,6 +15,7 @@ import type { Place, PlaceIndexRow } from '../../lib/data';
 import { filterExplorePlaces, type ExploreFilters, type ExploreOrigin } from '../../lib/exploreFilters';
 import { cycleStatus } from '../../lib/exploreView';
 import { distanceKm } from '../../lib/geo';
+import { savedSaid, statusSaid, visitedSaid } from '../../lib/quickFilters';
 import { readerFix } from '../../lib/readerFix';
 import type { useI18n } from '../../lib/i18n';
 import { useMyCheckins } from '../../lib/checkins';
@@ -226,22 +227,14 @@ export function useExploreFilters({ t, places, city, cities, signedIn, askToSign
    * question at the moment it is asked. See `Toast` for why it is a
    * report and not a state.
    *
-   * One plain sentence, and no count. It said "Open now · 12 places",
-   * which is two answers where the question was one, and the owner asked
-   * for the plainer "only showing places open now". Switching off is said
-   * as the filter going, not as "all places": the other disc, and the
-   * category chips, may well still be narrowing the map.
+   * The sentences are `lib/quickFilters`, with why they are worded so.
    */
   const [note, setNote] = useState<ToastNote | null>(null);
   const say = (text: string) => setNote((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
   const pickStatus = () => {
     const next = cycleStatus(appliedFilters.status);
     setAppliedFilters({ ...appliedFilters, status: next });
-    say(next === 'open'
-      ? t('Showing only places open now.', 'Chỉ hiện những điểm đang mở.', '営業中のスポットのみ表示します。', '仅显示正在营业的地点。', '僅顯示正在營業的地點。')
-      : next === 'closed'
-        ? t('Showing only places closed now.', 'Chỉ hiện những điểm đã đóng cửa.', '営業時間外のスポットのみ表示します。', '仅显示当前已打烊的地点。', '僅顯示目前已打烊的地點。')
-        : t('Opening-hours filter off.', 'Bỏ lọc theo giờ mở cửa.', '営業時間の絞り込みを解除しました。', '已取消营业时间筛选。', '已取消營業時間篩選。'));
+    say(statusSaid(next, t));
   };
   const pickSavedRef = useRef<() => void>(() => {});
   const pickSaved = () => {
@@ -251,9 +244,7 @@ export function useExploreFilters({ t, places, city, cities, signedIn, askToSign
     if (!signedIn) { askToSignIn('saved', () => pickSavedRef.current()); return; }
     const on = !appliedFilters.savedOnly;
     setAppliedFilters({ ...appliedFilters, savedOnly: on });
-    say(on
-      ? t('Showing only places you saved.', 'Chỉ hiện những điểm lưu lại.', '保存したスポットのみ表示します。', '仅显示你保存的地点。', '僅顯示你儲存的地點。')
-      : t('Saved-places filter off.', 'Bỏ lọc theo điểm đã lưu.', '保存済みの絞り込みを解除しました。', '已取消已保存筛选。', '已取消已儲存篩選。'));
+    say(savedSaid(on, t));
   };
   pickSavedRef.current = pickSaved;
   // The sheet's Visited row, as a cell: same door for a guest, same
@@ -263,9 +254,7 @@ export function useExploreFilters({ t, places, city, cities, signedIn, askToSign
     if (!signedIn) { askToSignIn('saved', () => pickVisitedRef.current()); return; }
     const on = !appliedFilters.visitedOnly;
     setAppliedFilters({ ...appliedFilters, visitedOnly: on });
-    say(on
-      ? t('Showing only places you checked in at.', 'Chỉ hiện những điểm đã check-in.', 'チェックインしたスポットのみ表示します。', '仅显示你打过卡的地点。', '僅顯示你打過卡的地點。')
-      : t('Visited-places filter off.', 'Bỏ lọc theo điểm đã check-in.', '訪問済みの絞り込みを解除しました。', '已取消已打卡筛选。', '已取消已打卡篩選。'));
+    say(visitedSaid(on, t));
   };
   pickVisitedRef.current = pickVisited;
 

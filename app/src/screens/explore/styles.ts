@@ -169,34 +169,6 @@ export const s = StyleSheet.create({
     width: 36, height: 36, borderRadius: 18,
     alignItems: 'center', justifyContent: 'center',
   },
-  // Map tiles are light in both schemes, so a disc that reads fine over
-  // the hero's dark scrim goes nearly invisible over them — it needs a
-  // ground of its own rather than the glass surface the rest of the row wears.
-  // The map's own quick filters. Opaque elevated ground, never the glass
-  // the rest of the row wears: the tiles under it are busy with lines and
-  // labels, and glass over them is noise. Lift is the place card's
-  // (`MapPlaceCard`), not the nudge's: the pill is a small control, and
-  // the nudge's 18-point blur under a 42-point object reads as a smear.
-  mapPill: {
-    flexDirection: 'row', alignItems: 'center',
-    padding: 3, borderRadius: radius.pill,
-    backgroundColor: colors.bgElevated,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlass,
-    shadowColor: '#000', shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
-  // 40 wide, not 36: the pill has no gap between cells, so the extra
-  // four points are what keeps two neighbouring glyphs from reading as
-  // one. The radius is the pill's minus its padding, so an on-cell's
-  // wash follows the pill's curve at the ends instead of cutting across it.
-  mapCell: {
-    width: 40, height: 36, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  mapCellOn: { backgroundColor: colors.accentSoft },
-  // Between cells, a rule the height of the glyph rather than the cell:
-  // full height would carve the pill into boxes.
-  mapRule: { width: StyleSheet.hairlineWidth, height: 18, backgroundColor: colors.borderGlass },
   // The slot pushes it to the end of the heading row; the pill itself is
   // the thing that gets pressed, which is why the two are separate — see
   // `PressableScale` on where a width has to live.
@@ -302,23 +274,4 @@ export const s = StyleSheet.create({
 
   mapBody: { flex: 1 },
   mapStrip: { position: 'absolute', left: 0, right: 0 },
-  // Top-left of the map, in the same discs as the sort control: the
-  // reader has already learned what that disc means.
-  // `pointerEvents` as a style, not a prop: the prop form is deprecated in
-  // this React Native, and a style travels with the element it is on.
-  // Its right edge stops short of the zoom controls in the other corner
-  // (`MapControls`, 42 wide) and a 10pt gap. It held the toast until 9
-  // Dec 2026, which is what both edges were for — see `mapSaid`.
-  mapQuick: {
-    position: 'absolute', left: space.page, right: space.page + 52, top: 12, zIndex: 5,
-    flexDirection: 'row', alignItems: 'center', gap: 10, pointerEvents: 'box-none',
-  },
-  // The toast's own line: under the pill (12 down, 42 tall), the 8 the
-  // app puts between two things that belong together, and a line of the
-  // toast's 14pt words more (20) at the owner's asking. Page margins
-  // either side for it to shrink inside; nothing in it takes a touch.
-  mapSaid: {
-    position: 'absolute', left: space.page, right: space.page, top: 12 + 42 + 8 + 20, zIndex: 5,
-    alignItems: 'center', pointerEvents: 'none',
-  },
 });

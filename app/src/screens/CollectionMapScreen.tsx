@@ -23,6 +23,9 @@
 // (owner, 8 Dec 2026) — Explore's row, one kind at a time, over the same
 // pins. See `useKind`.
 //
+// On the map, Explore's pill of three questions — open now, saved, been
+// here (owner, 9 Dec 2026) — narrowing what the kind left. See `useQuick`.
+//
 // The cards at the foot are the list's places in the list's order, to be
 // swiped through: the order is the curator's, and it is the only thing
 // here that says "this one, then that one". The pins do not carry it.
@@ -36,6 +39,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native';
 import MapDeck from '../components/MapDeck';
 import MapPlaceCard from '../components/MapPlaceCard';
+import { MapQuickFilters, MapSaid } from '../components/MapQuickFilters';
 import MapStrip from '../components/MapStrip';
 import PlacesMap from '../components/PlacesMap';
 import { Toast, type ToastNote } from '../components/Toast';
@@ -43,15 +47,23 @@ import { EmptyState, Screen, UnderlineChoice, useTabBarClearance } from '../comp
 import { usePlaces } from '../lib/catalog';
 import { CATEGORIES, categoryLabel, chosenKind } from '../lib/categories';
 import { derivedKinds, narrowTo } from '../lib/collectionKinds';
+import { useSession } from '../lib/auth';
+import { useMyCheckins } from '../lib/checkins';
 import { useCity } from '../lib/city';
+import { cityTz } from '../lib/clock';
 import type { Place } from '../lib/data';
+import { filterExplorePlaces, type ExploreStatus } from '../lib/exploreFilters';
+import { cycleStatus } from '../lib/exploreView';
 import { distanceKm } from '../lib/geo';
 import { useI18n } from '../lib/i18n';
 import { farKm, pinnable, reachOf } from '../lib/listMap';
 import { membersOf } from '../lib/place';
 import { useReadableList } from '../lib/readableList';
+import { noneSaid, savedSaid, statusSaid, visitedSaid } from '../lib/quickFilters';
 import { readerFix } from '../lib/readerFix';
-import { space } from '../theme';
+import { useSavedSlugs, useSaveActions } from '../lib/save';
+import { useFlag } from '../lib/useFlag';
+import { useScheme } from '../lib/theme';
 import type { Nav, RootRoute } from '../nav';
 
 // No kind is chosen here: each pin wears what its place is.
@@ -70,12 +82,9 @@ type Spot = { lat: number; lng: number };
  * nothing: "allow location access" over a map just opened is a
  * complaint about a question they never put.
  */
-function useFindMe(pins: readonly Spot[]) {
+function useFindMe(pins: readonly Spot[], say: (text: string) => void) {
   const { t } = useI18n();
   const [here, setHere] = useState<Spot | null>(null);
-  const [note, setNote] = useState<ToastNote | null>(null);
-  const said = useRef(0);
-  const say = useCallback((text: string) => { said.current += 1; setNote({ id: said.current, text }); }, []);
   const findMe = useCallback(async (unasked?: boolean): Promise<(Spot & { join: true }) | null> => {
     const fix = await readerFix();
     if (fix === 'denied' || fix === 'unread') {
@@ -107,7 +116,7 @@ function useFindMe(pins: readonly Spot[]) {
     // To be fitted in with the places, not gone to (`MapCorner`).
     return { ...fix, join: true };
   }, [pins, say, t]);
-  return { here, note, findMe };
+  return { here, findMe };
 }
 
 /**
@@ -134,6 +143,94 @@ function useKind<P extends Place>(pins: readonly P[]) {
   return { kinds: kinds.length > 1 ? kinds : [], kind, setKind, shown, chosen: kind ? [kind] : NO_KINDS };
 }
 
+/** The map's one caption: whoever speaks, the latest word is what shows. */
+function useSaid() {
+  const [note, setNote] = useState<ToastNote | null>(null);
+  const said = useRef(0);
+  const say = useCallback((text: string) => { said.current += 1; setNote({ id: said.current, text }); }, []);
+  return { note, say };
+}
+
+type Quick = { status: ExploreStatus; savedOnly: boolean; visitedOnly: boolean };
+const NO_QUICK: Quick = { status: 'any', savedOnly: false, visitedOnly: false };
+
+/**
+ * Explore's three quick questions, asked of a list: open now (or closed),
+ * saved, been here. They narrow what the kind left, by Explore's own rule
+ * (`filterExplorePlaces`) — a place open on Explore's map and shut on
+ * this one would be two clocks — and keep the list's order.
+ *
+ * Its own state, not Explore's: a reader who narrows this list to what
+ * is open has not asked the city's map anything, and finding that map
+ * narrowed later would be a filter nobody remembers setting. Not kept,
+ * as the kind is not.
+ *
+ * Saved and visited are a signed-in reader's; a guest is shown the door
+ * and the press is finished on their return, as on Explore. The visited
+ * cell is behind check-in's flag.
+ *
+ * What a press says is said after the render that shows its result
+ * (`asked`), because the result decides the words: a press that leaves
+ * no place on the map says that, not what it would have shown.
+ */
+function useQuick<P extends Place>(from: readonly P[], say: (text: string) => void) {
+  const { t } = useI18n();
+  const { cities } = useCity();
+  const { session } = useSession();
+  const { askToSignIn } = useSaveActions();
+  const checkinOn = useFlag('place_checkin');
+  const [quick, setQuick] = useState<Quick>(NO_QUICK);
+  const saved = useSavedSlugs(quick.savedOnly);
+  const visits = useMyCheckins();
+  const visited = useMemo(() => new Set(visits.data.map((v) => v.place_slug)), [visits.data]);
+  const shown = useMemo(() => {
+    if (quick === NO_QUICK) return from;
+    const keep = new Set(filterExplorePlaces(from, {
+      ...quick, sort: 'recommended', categories: [], origin: null,
+      isSaved: (slug) => saved.has(slug),
+      isVisited: (slug) => visited.has(slug),
+      now: new Date(),
+      tz: (id) => cityTz(cities, id),
+    }).map((p) => p.slug));
+    return from.filter((p) => keep.has(p.slug));
+  }, [from, quick, saved, visited, cities]);
+
+  // What was pressed, waiting for the render that shows what it left.
+  const [asked, setAsked] = useState<{ id: number; text: string | null } | null>(null);
+  const ask = (text: string | null) => setAsked((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
+  const left = shown.length;
+  useEffect(() => {
+    if (!asked) return;
+    if (!left) say(noneSaid(t));
+    else if (asked.text) say(asked.text);
+  // On the press, with what that render left.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+
+  const set = (next: Quick, text: string) => {
+    setQuick(next.status === 'any' && !next.savedOnly && !next.visitedOnly ? NO_QUICK : next);
+    ask(text);
+  };
+  const pickStatus = () => {
+    const status = cycleStatus(quick.status);
+    set({ ...quick, status }, statusSaid(status, t));
+  };
+  // Through refs, for the render that knows the guest has signed in — see `lib/resume`.
+  const pickSavedRef = useRef<() => void>(() => {});
+  const pickSaved = () => {
+    if (!session) { askToSignIn('saved', () => pickSavedRef.current()); return; }
+    set({ ...quick, savedOnly: !quick.savedOnly }, savedSaid(!quick.savedOnly, t));
+  };
+  pickSavedRef.current = pickSaved;
+  const pickVisitedRef = useRef<() => void>(() => {});
+  const pickVisited = () => {
+    if (!session) { askToSignIn('saved', () => pickVisitedRef.current()); return; }
+    set({ ...quick, visitedOnly: !quick.visitedOnly }, visitedSaid(!quick.visitedOnly, t));
+  };
+  pickVisitedRef.current = pickVisited;
+  return { quick, shown, pickStatus, pickSaved, pickVisited: checkinOn ? pickVisited : undefined, ask };
+}
+
 export default function CollectionMapScreen({ navigation, route }: {
   navigation: Nav;
   route: RootRoute<'CollectionMap'>;
@@ -144,7 +241,10 @@ export default function CollectionMapScreen({ navigation, route }: {
   const { city } = useCity();
   // The list's places that have somewhere to stand, in the list's order.
   const pins = useMemo(() => (col ? pinnable(membersOf(col, places)) : []), [col, places]);
-  const { kinds, kind, setKind, shown, chosen } = useKind(pins);
+  const { kinds, kind, setKind, shown: ofKind, chosen } = useKind(pins);
+  const { note, say } = useSaid();
+  const { quick, shown, pickStatus, pickSaved, pickVisited, ask } = useQuick(ofKind, say);
+  const light = useScheme().scheme === 'light';
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   // The list's first place is open when the map comes up (owner, 8 Dec
   // 2026). A map of pins with nothing chosen showed where the places are
@@ -168,19 +268,23 @@ export default function CollectionMapScreen({ navigation, route }: {
     opened.current = true;
     setSelectedSlug(first);
   }, [first]);
-  const { here, note, findMe } = useFindMe(pins);
+  const { here, findMe } = useFindMe(pins, say);
   const tabClearance = useTabBarClearance();
   const selected = shown.find((p) => p.slug === selectedSlug) ?? null;
-  // The open place, narrowed away, hands over to the first of what is
-  // left — a card for a pin no longer on the map would be the one thing
-  // on the screen the row had not answered. With no card open there is
-  // none to hand over: the reader put it away.
-  const pickKind = (k: string | null) => {
-    setKind(k);
-    if (!selectedSlug) return;
-    const left = k ? narrowTo(pins, [k]) : pins;
-    if (!left.some((p) => p.slug === selectedSlug)) setSelectedSlug(left[0]?.slug ?? null);
-  };
+  // The open place, narrowed away — by a kind or by a cell — hands over
+  // to the first of what is left: a card for a pin no longer on the map
+  // would be the one thing on the screen the press had not answered. With
+  // no card open there is none to hand over: the reader put it away. An
+  // effect, not the press: what is left is known a render later (the
+  // saved set is read only once its cell is on).
+  useEffect(() => {
+    if (selectedSlug && !shown.some((p) => p.slug === selectedSlug)) setSelectedSlug(shown[0]?.slug ?? null);
+  // What is shown changing is the occasion; a pin chosen is always one shown.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+  // A kind says nothing — the row shows it — unless, with a cell on, it
+  // leaves nothing.
+  const pickKind = (k: string | null) => { setKind(k); ask(null); };
 
   const card = (place: Place, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => (
     <MapPlaceCard
@@ -225,7 +329,14 @@ export default function CollectionMapScreen({ navigation, route }: {
             </View>
           ) : null}
           <View style={s.body} testID="collection-map">
-            <View style={s.said}><Toast note={note} testID="collection-map-toast" /></View>
+            <MapQuickFilters
+              t={t} light={light}
+              status={quick.status} savedOnly={quick.savedOnly} visitedOnly={quick.visitedOnly}
+              onStatus={pickStatus} onSaved={pickSaved} onVisited={pickVisited}
+            />
+            {/* Explore's line (owner, 9 Dec 2026): the crosshair's words
+                were at the top left, where the pill now is. */}
+            <MapSaid><Toast note={note} testID="collection-map-toast" /></MapSaid>
             <PlacesMap
               places={shown}
               selectedSlug={selectedSlug}
@@ -275,12 +386,5 @@ const s = StyleSheet.create({
   // screenshots at 3px to the point, good to a point or two.
   kinds: { marginTop: -10, paddingBottom: 14 },
   body: { flex: 1 },
-  // Over the map's top left, clear of the controls in the other corner
-  // (42 wide and a 10pt gap, as on Explore's map); the row around the
-  // toast stays the map's to pan.
-  said: {
-    position: 'absolute', left: space.page, right: space.page + 52, top: 12, zIndex: 5,
-    flexDirection: 'row', alignItems: 'center', pointerEvents: 'box-none',
-  },
   strip: { position: 'absolute', left: 0, right: 0 },
 });
