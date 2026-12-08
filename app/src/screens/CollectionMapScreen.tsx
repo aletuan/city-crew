@@ -13,10 +13,11 @@
 // A pushed page with the list's name over it is also the motion a reader
 // already knows for "the same thing, another way".
 //
-// It opens fitted to the places — wherever the reader is, and without
-// asking where that is. The crosshair asks, and what follows depends on
-// how far off they are: `lib/listMap` has the rule and the reasons.
-// Its first place is already open (see `opened`, below).
+// It opens fitted to the places, with the first of them open (see
+// `opened`, below) — and, once drawn, asks where the reader is without
+// being asked to (`locateOnOpen`): a reader who is near is put on the map
+// with the places and the cards say how far each is. The crosshair asks
+// the same again. `lib/listMap` has the rule and the reasons.
 //
 // The cards at the foot are the list's places in the list's order, to be
 // swiped through: the order is the curator's, and it is the only thing
@@ -56,9 +57,13 @@ const noCity = () => {};
 type Spot = { lat: number; lng: number };
 
 /**
- * The crosshair's question and its three answers (`lib/listMap`): near,
- * the reader's position, for the map to fit in and the cards to measure
- * from; far, or no position, a word on the map and nothing moved.
+ * Where the reader is, asked by the crosshair or by the map itself once
+ * it is drawn, and the three answers (`lib/listMap`): near, the reader's
+ * position, for the map to fit in and the cards to measure from; far, or
+ * no position, nothing moved — and a word on the map about why, for a
+ * reader who pressed. One who did not press asked nothing, and is told
+ * nothing: "allow location access" over a map just opened is a
+ * complaint about a question they never put.
  */
 function useFindMe(pins: readonly Spot[]) {
   const { t } = useI18n();
@@ -66,10 +71,10 @@ function useFindMe(pins: readonly Spot[]) {
   const [note, setNote] = useState<ToastNote | null>(null);
   const said = useRef(0);
   const say = useCallback((text: string) => { said.current += 1; setNote({ id: said.current, text }); }, []);
-  const findMe = useCallback(async (): Promise<(Spot & { join: true }) | null> => {
+  const findMe = useCallback(async (unasked?: boolean): Promise<(Spot & { join: true }) | null> => {
     const fix = await readerFix();
     if (fix === 'denied' || fix === 'unread') {
-      say(t(
+      if (!unasked) say(t(
         'Allow location access, or try again in a moment, to find yourself on the map.',
         'Hãy cho phép truy cập vị trí, hoặc thử lại sau giây lát, để thấy mình trên bản đồ.',
         '地図で現在地を見るには、位置情報を許可するか、しばらくしてからもう一度お試しください。',
@@ -82,7 +87,7 @@ function useFindMe(pins: readonly Spot[]) {
       // Far: the places keep the map, and the cards lose their distances
       // — "1,050 km away" on each is true and no use.
       setHere(null);
-      if (reach) {
+      if (reach && !unasked) {
         const km = farKm(reach.km);
         say(t(
           `These places are about ${km} km from you.`,
@@ -179,6 +184,7 @@ export default function CollectionMapScreen({ navigation, route }: {
             cities={NO_CITIES}
             onPickCity={noCity}
             onLocate={findMe}
+            locateOnOpen
             // The header is the screen's own, above the map's box, so the
             // top is breathing room; the foot clears the card and the tab
             // bar under it — Explore's figures, for the same card.

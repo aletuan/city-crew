@@ -67,6 +67,32 @@ describe('MapCorner', () => {
     expect(cam.animateCamera).not.toHaveBeenCalled();
   });
 
+  // Owner, 8 Dec 2026: a map that asks by itself once it is drawn.
+  describe('asked at opening', () => {
+    it('asks once when the map is drawn, saying it was not pressed, and moves as a press does', async () => {
+      const cam = camera();
+      const onLocate = vi.fn(async () => ({ lat: 10.8, lng: 106.7 }));
+      const { rerender } = render(<MapCorner map={{ current: cam }} still={false} onLocate={onLocate} atOpen={false} />);
+      await act(async () => {});
+      expect(onLocate).not.toHaveBeenCalled();
+      await act(async () => { rerender(<MapCorner map={{ current: cam }} still={false} onLocate={onLocate} atOpen />); });
+      expect(onLocate).toHaveBeenCalledExactlyOnceWith(true);
+      expect(cam.animateCamera).toHaveBeenCalledTimes(1);
+      await act(async () => { rerender(<MapCorner map={{ current: cam }} still={false} onLocate={onLocate} atOpen={false} />); });
+      await act(async () => { rerender(<MapCorner map={{ current: cam }} still={false} onLocate={onLocate} atOpen />); });
+      expect(onLocate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask a map that was not told to, and a press is not "unasked"', async () => {
+      const onLocate = vi.fn(async () => null);
+      render(<MapCorner map={{ current: camera() }} still={false} onLocate={onLocate} />);
+      await act(async () => {});
+      expect(onLocate).not.toHaveBeenCalled();
+      await press();
+      expect(onLocate).toHaveBeenCalledExactlyOnceWith(undefined);
+    });
+  });
+
   it('has no crosshair without something to ask', () => {
     render(<MapCorner map={{ current: null }} still={false} />);
     expect(screen.queryByRole('button', { name: 'My location' })).toBeNull();

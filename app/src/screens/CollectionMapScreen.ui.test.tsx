@@ -89,7 +89,7 @@ const show = (navigation = nav()) => {
 };
 const mapProps = () => state.map as {
   places: Place[]; selectedSlug: string | null; onSelect: (s: string | null) => void; categories: string[];
-  origin: unknown; fallback: unknown; cities: unknown[]; onPickCity: (id: string) => void; onLocate: () => Promise<unknown>; edgePadding: Record<string, number>;
+  origin: unknown; fallback: unknown; cities: unknown[]; onPickCity: (id: string) => void; onLocate: (unasked?: boolean) => Promise<unknown>; locateOnOpen?: boolean; edgePadding: Record<string, number>;
 };
 const choose = (slug: string | null) => act(async () => { mapProps().onSelect(slug); });
 const locate = async () => { let got: unknown; await act(async () => { got = await mapProps().onLocate(); }); return got; };
@@ -248,12 +248,12 @@ describe('the crosshair', () => {
     expect(screen.getByTestId('card-terra').textContent).toBe('no distance');
   });
 
-  it('far by a little: says six, never the five at which it would have shown the reader', async () => {
+  it('far by a little: says eleven, never the ten at which it would have shown the reader', async () => {
     state.lang = 'vi';
-    state.fix = { lat: STARBUCKS.lat! + 5.2 / 111.19, lng: STARBUCKS.lng };
+    state.fix = { lat: STARBUCKS.lat! + 10.2 / 111.19, lng: STARBUCKS.lng };
     show();
     expect(await locate()).toBeNull();
-    expect(toast()).toBe('Các địa điểm này cách bạn khoảng 6 km.');
+    expect(toast()).toBe('Các địa điểm này cách bạn khoảng 11 km.');
   });
 
   it('takes back the distances of a reader who was near and has gone far', async () => {
@@ -274,6 +274,45 @@ describe('the crosshair', () => {
     expect(await locate()).toBeNull();
     expect(toast()).toBe('Allow location access, or try again in a moment, to find yourself on the map.');
     expect(mapProps().origin).toBeNull();
+  });
+
+  // Owner, 8 Dec 2026: the map asks by itself once it is drawn.
+  describe('asked by the map, not by a press', () => {
+    const unasked = async () => { let got: unknown; await act(async () => { got = await mapProps().onLocate(true); }); return got; };
+
+    it('has the map ask on opening', () => {
+      show();
+      expect(mapProps().locateOnOpen).toBe(true);
+    });
+
+    it('near: the same as a press — the reader to fit in, and the distances', async () => {
+      state.fix = BY_THE_LAKE;
+      show();
+      expect(await unasked()).toEqual({ ...BY_THE_LAKE, join: true });
+      expect(mapProps().origin).toEqual(BY_THE_LAKE);
+      expect(screen.getByTestId('card-starbucks').textContent).toBe('0.38 km');
+    });
+
+    it('near at 4.8 km, which five kilometres was too close to (the owner\'s own try)', async () => {
+      state.fix = { lat: STARBUCKS.lat! + 4.8 / 111.19, lng: STARBUCKS.lng };
+      show();
+      expect(await unasked()).not.toBeNull();
+    });
+
+    it('far: nothing moved and nothing said', async () => {
+      state.fix = { lat: 11.9427, lng: 108.4369 };
+      show();
+      expect(await unasked()).toBeNull();
+      expect(mapProps().origin).toBeNull();
+      expect(toast()).toBeNull();
+    });
+
+    it.each([['denied'], ['unread']])('no position (%s): nothing said', async (why) => {
+      state.fix = why;
+      show();
+      expect(await unasked()).toBeNull();
+      expect(toast()).toBeNull();
+    });
   });
 
   it('says it again when asked again', async () => {

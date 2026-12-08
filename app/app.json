@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "City Crew uses your location once to pick the nearest city for you.",
+        "NSLocationWhenInUseUsageDescription": "City Crew uses your location to pick the nearest city for you and to show how far places are from you.",
         "NSPhotoLibraryUsageDescription": "City Crew uses your photo library so you can pick a profile photo, a cover or photos for a check-in.",
         "NSCameraUsageDescription": "City Crew uses the camera so you can take a profile photo or a photo of a place you check in at.",
         "ITSAppUsesNonExemptEncryption": false
@@ -38,7 +38,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "City Crew uses your location once to pick the nearest city for you."
+          "locationWhenInUsePermission": "City Crew uses your location to pick the nearest city for you and to show how far places are from you."
         }
       ],
       [
