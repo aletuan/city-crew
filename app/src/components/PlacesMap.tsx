@@ -259,7 +259,10 @@ export default function PlacesMap({ places, selectedSlug, onSelect, categories, 
   /** The screen that measures its header passes what it measured;
    *  `DEFAULT_PADDING` otherwise. */
   edgePadding?: { top: number; right: number; bottom: number; left: number };
-  onLocate?: () => Promise<{ lat: number; lng: number } | null>;
+  /** The reader's position for the crosshair. With `join`, the map is
+   *  fitted to the reader and its pins together and does not go to the
+   *  reader (`MapCorner`): for a map of a few chosen places. */
+  onLocate?: () => Promise<{ lat: number; lng: number; join?: boolean } | null>;
 }) {
   const { t } = useI18n();
   const { scheme, look } = useScheme();
@@ -501,7 +504,7 @@ export default function PlacesMap({ places, selectedSlug, onSelect, categories, 
           </Marker>
         ))}
       </MapView>
-      {pins.length ? <MapCorner map={ref} onLocate={onLocate} still={still} /> : null}
+      {pins.length ? <MapCorner map={ref} onLocate={onLocate} still={still} around={pins} edgePadding={edgePadding} /> : null}
     </MapBoundary>
   );
 }

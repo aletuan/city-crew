@@ -142,6 +142,10 @@ export type RootStackParamList = {
    *  "View activity ›". By slug, like the page it opens from: the row is
    *  already in memory among your own lists, so only the key travels. */
   CollectionActivity: { slug: string };
+  /** A list's places on a map (owner, 8 Dec 2026) — the card's "Map"
+   *  button. By slug, for the reason `CollectionActivity` is; in every
+   *  stack that has `CollectionDetail`, where its door is. */
+  CollectionMap: { slug: string };
   /** A subject's thread of comments (C3 of `docs/comments-plan.md`) — a
    *  screen of its own, not a sheet: a nested thread and a keyboard want
    *  the height, and Activity's "replied to you" needs somewhere to land.

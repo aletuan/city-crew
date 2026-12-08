@@ -92,10 +92,12 @@ function ageTextOf(col: Collection | null | undefined, lang: string, t: ReturnTy
 
 /** Whose list this is, and the line under the name. */
 export function ListCurator({
-  col, owned, profile, curatorAvatar, holdForFace, found, seen, seenWord, onWhoSees, navigation,
+  col, owned, profile, curatorAvatar, holdForFace, found, seen, seenWord, onWhoSees, navigation, count,
 }: {
   col: Collection | null | undefined;
   owned: boolean;
+  /** How many places the list holds, for the line under the handle. */
+  count: number;
   /** Your own profile, for your own list's head. */
   profile: { handle?: string | null; avatar_url?: string | null } | null | undefined;
   /** The curator's face when there is one, and whether to keep its place
@@ -271,11 +273,40 @@ export function ListCurator({
   const readerSees = readerMark(col, owned);
   const sharedMark = readerSees ? <ReaderSeen kind={readerSees} /> : null;
   const seenOnLine = visibility ?? sharedMark;
-  const byline = ageText || seenOnLine ? (
+  /* ── how many places, last on the line (owner, 8 Dec 2026) ──
+     A pin and the figure: "4h · 🌐 · 📍 7". It stood at the end of the
+     kinds' row, with its word since 29 Nov; that place is the Map
+     button's now (`KindRow`), and the owner put the figure here, beside
+     the globe — the line that already holds what the list is rather
+     than what is in it. The figure alone again: a word here would be
+     the longest thing on a line of marks, and the pin is the mark the
+     shelves' cards count places with. A screen reader hears the word.
+     Weighed against "Map · 7" on the button, which reads as seven pins
+     on the map and is wrong the day a place has no position; and
+     against dropping it, when a list of thirty cannot be counted off
+     its grid. No places, no figure — "Nothing here yet" is the card's
+     whole answer, as it was. */
+  const placesWord = t(count === 1 ? 'place' : 'places', 'địa điểm', 'スポット', '个地点', '個地點');
+  const tally = count > 0 ? (
+    <View style={s.bylineCount} accessible accessibilityLabel={`${count} ${placesWord}`} testID="collection-count">
+      <Glyph name="location-outline" size={ICON.meta} color={colors.textTertiary} />
+      <Text style={s.bylineText}>{count}</Text>
+    </View>
+  ) : null;
+  const onLine = [
+    ageText ? <Text style={s.bylineText}>{ageText}</Text> : null,
+    seenOnLine,
+    tally,
+  ].filter((part): part is React.ReactElement => !!part);
+  const byline = onLine.length ? (
     <View style={s.byline} testID="collection-meta">
-      {ageText ? <Text style={s.bylineText}>{ageText}</Text> : null}
-      {ageText && seenOnLine ? <Text style={s.bylineText}>·</Text> : null}
-      {seenOnLine}
+      {onLine.map((part, i) => (
+        // The parts are fixed in their order, so the place is the key.
+        <React.Fragment key={i}>
+          {i > 0 ? <Text style={s.bylineText}>·</Text> : null}
+          {part}
+        </React.Fragment>
+      ))}
     </View>
   ) : null;
 
@@ -301,7 +332,7 @@ export function ListCurator({
         // The whole head is the press, both lines with the face, as a
         // post's is — so VoiceOver hears both lines too, not the handle
         // alone. A visitor's line holds no control to be swallowed.
-        accessibilityLabel={[faceName, ageText, readerWord(readerSees, t)].filter(Boolean).join(', ')}
+        accessibilityLabel={[faceName, ageText, readerWord(readerSees, t), count > 0 ? `${count} ${placesWord}` : null].filter(Boolean).join(', ')}
         testID="collection-curator"
       >
         {curatorFace}

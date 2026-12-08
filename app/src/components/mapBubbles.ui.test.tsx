@@ -71,4 +71,56 @@ describe('MapCorner', () => {
     render(<MapCorner map={{ current: null }} still={false} />);
     expect(screen.queryByRole('button', { name: 'My location' })).toBeNull();
   });
+
+  // A collection's map (8 Dec 2026): the places are what the reader came
+  // for, and finding yourself must not cost them.
+  describe('with places the reader is to be shown with', () => {
+    const PAD = { top: 24, right: 64, bottom: 220, left: 40 };
+    const around = [{ lat: 21.029, lng: 105.85 }, { lat: 21.019, lng: 105.848 }];
+    const fitting = () => ({ ...camera(), fitToCoordinates: vi.fn() });
+
+    it('fits the reader in with them, and does not go to the reader', async () => {
+      const cam = fitting();
+      render(<MapCorner map={{ current: cam }} still={false} onLocate={async () => ({ lat: 21.0268, lng: 105.8528, join: true })} around={around} edgePadding={PAD} />);
+      await press();
+      expect(cam.fitToCoordinates).toHaveBeenCalledExactlyOnceWith(
+        [{ latitude: 21.029, longitude: 105.85 }, { latitude: 21.019, longitude: 105.848 }, { latitude: 21.0268, longitude: 105.8528 }],
+        { edgePadding: PAD, animated: true },
+      );
+      expect(cam.animateCamera).not.toHaveBeenCalled();
+      expect(cam.getCamera).not.toHaveBeenCalled();
+    });
+
+    it('lands at once for a reader who asked for less motion', async () => {
+      const cam = fitting();
+      render(<MapCorner map={{ current: cam }} still onLocate={async () => ({ lat: 21, lng: 105, join: true })} around={around} edgePadding={PAD} />);
+      await press();
+      expect(cam.fitToCoordinates.mock.calls[0][1]).toEqual({ edgePadding: PAD, animated: false });
+    });
+
+    it('does not move with no position — a reader too far away is the screen’s to tell', async () => {
+      const cam = fitting();
+      render(<MapCorner map={{ current: cam }} still={false} onLocate={async () => null} around={around} edgePadding={PAD} />);
+      await press();
+      expect(cam.fitToCoordinates).not.toHaveBeenCalled();
+      expect(cam.animateCamera).not.toHaveBeenCalled();
+    });
+
+    // Explore's map hands its pins over too, and never asks to join.
+    it('goes to the reader as ever when the position does not ask to join', async () => {
+      const cam = fitting();
+      render(<MapCorner map={{ current: cam }} still={false} onLocate={async () => ({ lat: 1, lng: 2 })} around={around} edgePadding={PAD} />);
+      await press();
+      expect(cam.fitToCoordinates).not.toHaveBeenCalled();
+      expect(cam.animateCamera).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes to the reader when there are no places to join', async () => {
+      const cam = fitting();
+      render(<MapCorner map={{ current: cam }} still={false} onLocate={async () => ({ lat: 1, lng: 2, join: true })} around={[]} />);
+      await press();
+      expect(cam.fitToCoordinates).not.toHaveBeenCalled();
+      expect(cam.animateCamera).toHaveBeenCalledTimes(1);
+    });
+  });
 });

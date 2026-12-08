@@ -6,7 +6,6 @@
 // review were (F1, F5): the reasoning moved with the code, unchanged.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Location from 'expo-location';
 import type { ToastNote } from '../../components/Toast';
 import { categoriesOf, presentCategories } from '../../lib/categories';
 import type { useCity } from '../../lib/city';
@@ -16,6 +15,7 @@ import type { Place, PlaceIndexRow } from '../../lib/data';
 import { filterExplorePlaces, type ExploreFilters, type ExploreOrigin } from '../../lib/exploreFilters';
 import { cycleStatus } from '../../lib/exploreView';
 import { distanceKm } from '../../lib/geo';
+import { readerFix } from '../../lib/readerFix';
 import type { useI18n } from '../../lib/i18n';
 import { useMyCheckins } from '../../lib/checkins';
 import { bestFirst } from '../../lib/rank';
@@ -180,11 +180,9 @@ export function useExploreFilters({ t, places, city, cities, signedIn, askToSign
    * and a refusal is one string rather than two.
    */
   const locate = useCallback(async (): Promise<{ origin: ExploreOrigin } | { refused: string }> => {
-    const held = await Location.getForegroundPermissionsAsync();
-    const permission = held.status === 'granted'
-      ? held
-      : await Location.requestForegroundPermissionsAsync();
-    if (permission.status !== 'granted') {
+    // Asked the app's one way (`lib/readerFix`).
+    const fix = await readerFix();
+    if (fix === 'denied') {
       return { refused: t(
         'Allow location access to sort places by distance.',
         'Hãy cho phép truy cập vị trí để sắp xếp địa điểm theo khoảng cách.',
@@ -192,9 +190,7 @@ export function useExploreFilters({ t, places, city, cities, signedIn, askToSign
         '允许访问位置信息后，才能按距离排序。', '允許存取位置資訊後，才能按距離排序。',
       ) };
     }
-    const position = await Location.getLastKnownPositionAsync()
-      ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }).catch(() => null);
-    if (!position) {
+    if (fix === 'unread') {
       return { refused: t(
         "Couldn't read your location. Try again in a moment.",
         'Không thể xác định vị trí của bạn. Hãy thử lại sau giây lát.',
@@ -202,9 +198,8 @@ export function useExploreFilters({ t, places, city, cities, signedIn, askToSign
         '无法获取你的位置，请稍后再试。', '無法取得你的位置，請稍後再試。',
       ) };
     }
-    const origin = { lat: position.coords.latitude, lng: position.coords.longitude };
-    setSortOrigin(origin);
-    return { origin };
+    setSortOrigin(fix);
+    return { origin: fix };
   }, [t]);
 
   const applyFilters = useCallback(async (next: ExploreFilters): Promise<string | null> => {

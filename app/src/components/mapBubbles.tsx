@@ -31,17 +31,34 @@ const READER_ZOOM = 15;
  * puts the map on it, at the neighbourhood zoom — or as it is, if it
  * already shows more. No position, no move: `onLocate` has told the reader
  * why. Without `onLocate` there is no crosshair.
+ *
+ * A position that asks to `join` — a map that is its places' and not the
+ * reader's (a collection's, 8 Dec 2026) — does not take the map to the
+ * reader: the map is fitted to `around`, its places, and the reader
+ * together, so finding yourself never costs the places you were looking
+ * at. Whether the reader is near enough for that is the screen's
+ * question; far, it answers null.
  */
-export function MapCorner({ map, still, onLocate }: {
+export function MapCorner({ map, still, onLocate, around, edgePadding }: {
   map: React.RefObject<any>;
   still: boolean;
   /** The reader's position, or null when there is none. */
-  onLocate?: () => Promise<{ lat: number; lng: number } | null>;
+  onLocate?: () => Promise<{ lat: number; lng: number; join?: boolean } | null>;
+  /** The map's places: what a reader who asks to `join` is shown with. */
+  around?: readonly { lat: number; lng: number }[];
+  edgePadding?: { top: number; right: number; bottom: number; left: number };
 }) {
   const goToReader = () => {
     void (async () => {
       const here = await onLocate?.();
       if (!here) return;
+      if (here.join && around?.length) {
+        map.current?.fitToCoordinates(
+          [...around, here].map((p) => ({ latitude: p.lat, longitude: p.lng })),
+          { edgePadding, animated: !still },
+        );
+        return;
+      }
       const zoom = (await map.current?.getCamera?.())?.zoom ?? 0;
       map.current?.animateCamera(
         { center: { latitude: here.lat, longitude: here.lng }, zoom: Math.max(zoom, READER_ZOOM) },

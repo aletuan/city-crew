@@ -183,6 +183,9 @@ vi.mock('../lib/crew', () => ({
     mutual: {},
   }),
 }));
+// Whether this binary can draw a map: the Map button's condition.
+const mapState = vi.hoisted(() => ({ canDrawMap: true }));
+vi.mock('../components/MiniMap', () => ({ get canDrawMap() { return mapState.canDrawMap; } }));
 vi.mock('../components/reportFlow', () => ({
   useReport: () => ({ report: spies.report, canReport: spies.canReport, node: null }),
 }));
@@ -669,10 +672,12 @@ describe('your own list', () => {
     // list — only the way to its activity, which is yours to open.
     // The state's mark alone, with no word (owner, 17 Nov 2026): the
     // padlock, named Private for VoiceOver.
-    expect(screen.getByTestId('collection-meta').textContent).toBe('');
+    // After it, since 8 Dec 2026, how many places: the pin and the figure.
+    expect(screen.getByTestId('collection-meta').textContent).toBe('·3');
     expect(screen.getByTestId('collection-meta').querySelector('[data-icon="lock-closed-outline"]')).toBeTruthy();
     expect(screen.getByTestId('collection-activity').textContent).toBe('Activity');
-    expect(screen.getByTestId('collection-count').textContent).toBe('3 places');
+    expect(screen.getByTestId('collection-count').textContent).toBe('3');
+    expect(screen.getByTestId('collection-count').getAttribute('aria-label')).toBe('3 places');
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
     expect(screen.queryByText('Public')).toBeNull();
     // No self-credit and no heart on your own list.
@@ -869,7 +874,7 @@ describe('your own list', () => {
     expect(screen.queryByTestId('collection-desc')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Write a few lines about this collection' }));
     const card = screen.getByTestId('collection-desc-empty');
-    expect(card.textContent).toMatch(/^andyWrite a few lines about this collection/);
+    expect(card.textContent).toMatch(/^andy·3Write a few lines about this collection/);
     // As the empty bio is drawn (21 Nov 2026): the words faint and in
     // italic, then a small pencil in the gold — not a sentence that could
     // pass for the description, and not one more accent button.
@@ -1099,28 +1104,29 @@ describe('publishing', () => {
   // 2026), and nothing else there on a list with no age to tell — no
   // word and no chevron since 17 Nov: a mark of how the list stands, the
   // place to change it being Share at the card's foot.
-  it('draws the padlock or the globe under the handle, alone: no word, no chevron, no count', () => {
+  it('draws the padlock or the globe under the handle with no word and no chevron, the count after it', () => {
     show();
     let line = screen.getByTestId('collection-meta');
-    expect([...line.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['lock-closed-outline']);
-    expect(line.textContent).toBe('');
+    expect([...line.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['lock-closed-outline', 'location-outline']);
+    expect(line.textContent).toBe('·3');
     cleanup();
     // The globe, after a day without one (owner, 18 Nov 2026: small,
     // after the time, as a public post wears it).
     state.mine = [collection({ is_public: true })];
     show();
     line = screen.getByTestId('collection-meta');
-    expect([...line.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['globe-outline']);
-    expect(line.textContent).toBe('');
+    expect([...line.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['globe-outline', 'location-outline']);
+    expect(line.textContent).toBe('·3');
     cleanup();
     // After the time, a dot between.
     state.mine = [collection({ is_public: true, created_at: '2020-01-01T00:00:00Z' })];
     show();
     line = screen.getByTestId('collection-meta');
-    expect([...line.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['globe-outline']);
-    expect(line.textContent).toContain('·');
-    expect(line.lastElementChild!.contains(screen.getByTestId('collection-visibility'))
-      || line.lastElementChild === screen.getByTestId('collection-visibility')).toBe(true);
+    expect([...line.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['globe-outline', 'location-outline']);
+    // The age, who can see it, how many: in that order.
+    expect(line.textContent).toMatch(/^.+··3$/);
+    expect(line.lastElementChild).toBe(screen.getByTestId('collection-count'));
+    expect(screen.getByTestId('collection-visibility').compareDocumentPosition(screen.getByTestId('collection-count')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // On your own public list the heart stays in the activity row, where
@@ -2589,7 +2595,7 @@ describe('a friend’s list, shared with you', () => {
   it('credits the friend whose list it is, says it is shared with you, and offers its heart', () => {
     show();
     expect(screen.getByTestId('collection-handle').textContent).toBe('lan');
-    expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you');
+    expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you·3');
     // The activity row holds the heart and the way to the list's activity.
     const row = screen.getByTestId('collection-activity');
     expect(row.textContent).toBe('Activity');
@@ -2697,7 +2703,7 @@ describe('the description, for a visitor', () => {
     expect(screen.getByTestId('collection-desc').textContent).toContain('Where we eat.');
     // The face says whose words, so the note glyph gives way to it.
     expect(screen.getByTestId('collection-desc').querySelector('[data-icon="document-text-outline"]')).toBeNull();
-    expect(screen.getByTestId('collection-desc').textContent).toMatch(/^hanoicrewWhere we eat\./);
+    expect(screen.getByTestId('collection-desc').textContent).toMatch(/^hanoicrew·3Where we eat\./);
     expect(screen.queryByRole('button', { name: 'Edit description' })).toBeNull();
   });
 
@@ -2785,54 +2791,92 @@ describe('the chips', () => {
     expect(screen.queryByTestId('collection-kinds')).toBeNull();
   });
 
-  // The count at the end of the kinds' row (owner, 13 Nov 2026): fixed to
-  // the right, the kinds wrapping in the column to its left, and the
-  // list's whole count whatever a chip has narrowed it to.
-  it('fixes the count to the right of the kinds, which wrap in their own column', () => {
-    eatery();
-    state.mine = [collection({}, four)];
-    show();
-    const count = screen.getByTestId('collection-count');
-    const line = count.parentElement!;
-    const kindsColumn = screen.getByTestId('collection-kinds').parentElement!;
-    // One row: the kinds' column, then the count, and nothing after it.
-    expect([...line.children]).toEqual([kindsColumn, count]);
-    expect(viewStyleOf(line).flexDirection).toBe('row');
-    expect(viewStyleOf(line).alignItems).toBe('flex-start');
-    // The column takes the rest and the kinds wrap inside it; the count keeps its width.
-    expect(viewStyleOf(kindsColumn).flex).toBe(1);
-    expect(viewStyleOf(screen.getByTestId('collection-kinds')).flexWrap).toBe('wrap');
-    expect(viewStyleOf(count).flexShrink).toBe(0);
-    // Across the card, not in the face's row beside the ⋯: the row the ⋯
-    // stands in does not hold the count.
-    expect(screen.getByTestId('collection-desc').contains(line)).toBe(true);
-    let moreRow: HTMLElement | null = screen.getByTestId('collection-more');
-    while (moreRow && viewStyleOf(moreRow).flexDirection !== 'row') moreRow = moreRow.parentElement;
-    expect(moreRow).toBeTruthy();
-    expect(moreRow!.contains(count)).toBe(false);
-    expect(count.textContent).toBe('4 places');
-    expect(count.querySelector('[data-icon="location-outline"]')).toBeTruthy();
-    // A filter row's box, so its first line and the count are one height.
-    expect(viewStyleOf(count).paddingVertical).toBe(4);
-    expect(viewStyleOf(count).borderBottomWidth).toBe(2);
+  // "Map" at the end of the kinds' row (owner, 8 Dec 2026), where the
+  // count stood: fixed to the right, the kinds wrapping in the column to
+  // its left.
+  describe('the way to the list’s map', () => {
+    const AT = [{ lat: 21.0292532, lng: 105.8502676 }, { lat: 21.0229327, lng: 105.855407 }];
+    const pinned = () => ['pho', 'cafe', 'museum', 'bun'].map((sl, i) => place(sl, sl, (AT[i] ?? {}) as Partial<Place>));
+    // The catalog's own rows are what the page draws: two of the four stand somewhere.
+    const stand = () => { state.places = (state.places as Place[]).map((p, i) => ({ ...p, ...(AT[i] ?? {}) }) as Place); };
+    const door = () => screen.queryByTestId('collection-map-door');
+    afterEach(() => { mapState.canDrawMap = true; });
+
+    it('is a pill at the row’s end, Explore’s own, and opens the map of this list', () => {
+      eatery(); stand();
+      state.mine = [collection({}, pinned())];
+      const { raw } = show();
+      const pill = door()!;
+      expect(pill.getAttribute('role')).toBe('button');
+      expect(pill.getAttribute('aria-label')).toBe('Map');
+      expect(pill.textContent).toBe('Map');
+      expect(pill.querySelector('[data-icon="map-outline"]')).toBeTruthy();
+      // One row: the kinds' column, then the pill, and nothing after it.
+      const kindsColumn = screen.getByTestId('collection-kinds').parentElement!;
+      const line = kindsColumn.parentElement!;
+      expect(line.firstElementChild).toBe(kindsColumn);
+      expect(line.lastElementChild!.contains(pill)).toBe(true);
+      expect(line.children).toHaveLength(2);
+      expect(viewStyleOf(line)).toMatchObject({ flexDirection: 'row', alignItems: 'flex-start', gap: 12 });
+      expect(viewStyleOf(kindsColumn).flex).toBe(1);
+      expect(viewStyleOf(screen.getByTestId('collection-kinds')).flexWrap).toBe('wrap');
+      // A chip's height, and never squeezed by a long row of kinds.
+      const drawn = propsWhere((p) => p.testID === 'collection-map-door').contentStyle as Record<string, unknown>;
+      expect(drawn).toMatchObject({ height: 32, flexShrink: 0, backgroundColor: colors.surfaceGlassStrong });
+      fireEvent.click(pill);
+      expect(raw.navigate).toHaveBeenCalledExactlyOnceWith('CollectionMap', { slug: 'old-quarter' });
+    });
+
+    it('is there for a visitor too, and says its word in the reader’s language', () => {
+      eatery(); stand();
+      state.mine = [];
+      state.cols = [theirs({}, pinned())];
+      state.lang = 'vi';
+      show();
+      expect(door()!.textContent).toBe('Bản đồ');
+    });
+
+    it('stands alone where the places carry no kind', () => {
+      const plain = place('plain', 'Plain', AT[0] as Partial<Place>);
+      state.places = [plain];
+      state.mine = [collection({}, [plain])];
+      show();
+      expect(screen.queryByTestId('collection-kinds')).toBeNull();
+      expect(door()).toBeTruthy();
+    });
+
+    it('is not offered with no place to put on a map', () => {
+      eatery();
+      state.mine = [collection({}, four)];
+      show();
+      expect(door()).toBeNull();
+      // The kinds are still a row.
+      expect(screen.getByTestId('collection-kinds')).toBeTruthy();
+    });
+
+    it('is not offered where this binary draws no map', () => {
+      mapState.canDrawMap = false;
+      eatery(); stand();
+      state.mine = [collection({}, pinned())];
+      show();
+      expect(door()).toBeNull();
+    });
   });
 
-  // A faint upright rule between the kinds and the count (owner, 13 Nov
-  // 2026): inside the count's box, before the pin, so it sits on the
-  // count's line; 12 from the kinds, 12 to the pin.
-  it('stands a faint rule between the kinds and the count', () => {
+  // The count went to the line under the handle the same day: a pin and
+  // the figure, the list's whole count whatever a chip has narrowed it to.
+  it('counts the places under the handle, and no longer in the kinds’ row', () => {
     eatery();
     state.mine = [collection({}, four)];
     show();
     const count = screen.getByTestId('collection-count');
-    const rule = screen.getByTestId('collection-count-rule');
-    expect(count.firstElementChild).toBe(rule);
-    expect(viewStyleOf(rule)).toMatchObject({
-      width: StyleSheet.hairlineWidth, height: 14, backgroundColor: colors.borderGlass, marginRight: 9,
-    });
-    expect(viewStyleOf(count).gap).toBe(3);
-    expect(viewStyleOf(count.parentElement!).gap).toBe(12);
-    expect(count.textContent).toBe('4 places');
+    expect(screen.getByTestId('collection-meta').lastElementChild).toBe(count);
+    expect(count.textContent).toBe('4');
+    expect(count.getAttribute('aria-label')).toBe('4 places');
+    expect(count.querySelector('[data-icon="location-outline"]')).toBeTruthy();
+    expect(viewStyleOf(count)).toMatchObject({ flexDirection: 'row', gap: 3 });
+    expect(screen.getByTestId('collection-kinds').parentElement!.parentElement!.contains(count)).toBe(false);
+    expect(screen.queryByTestId('collection-count-rule')).toBeNull();
   });
 
   it('keeps the list\u2019s whole count while a chip narrows it', () => {
@@ -2841,19 +2885,16 @@ describe('the chips', () => {
     show();
     fireEvent.click(chip('heritage'));
     expect(screen.getByTestId('collection-filter-count').textContent).toBe('1 of 4 places');
-    expect(screen.getByTestId('collection-count').textContent).toBe('4 places');
+    expect(screen.getByTestId('collection-count').textContent).toBe('4');
   });
 
-  it('draws the count alone where the places carry no kind', () => {
+  it('says one place as one, to a listener', () => {
     state.places = [place('plain', 'Plain')];
     state.mine = [collection({}, [place('plain', 'Plain')])];
     show();
     expect(screen.queryByTestId('collection-kinds')).toBeNull();
-    expect(screen.getByTestId('collection-count').textContent).toBe('1 place');
-    // Nothing beside it to be told apart from, so no rule.
-    expect(screen.queryByTestId('collection-count-rule')).toBeNull();
-    // No filter, so no rule to match.
-    expect(viewStyleOf(screen.getByTestId('collection-count')).paddingVertical).toBeUndefined();
+    expect(screen.getByTestId('collection-count').textContent).toBe('1');
+    expect(screen.getByTestId('collection-count').getAttribute('aria-label')).toBe('1 place');
   });
 
   it('narrows to one chosen kind, says how many, and clears in one tap', () => {
@@ -2999,7 +3040,7 @@ describe('the chips', () => {
     state.cols = [theirs({ desc_en: null }, four)];
     show();
     const card = screen.getByTestId('collection-desc');
-    expect(card.textContent).toBe('hanoicrewEatsCafésCultureNightlife4 placesActivity');
+    expect(card.textContent).toBe('hanoicrew·4EatsCafésCultureNightlifeActivity');
     expect(screen.getByLabelText('4 places')).toBeTruthy();
     expect(card.querySelector('[data-icon="document-text-outline"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit description' })).toBeNull();
@@ -3088,7 +3129,7 @@ describe('the introduction card', () => {
     expect(row).not.toBe(words);
     expect(row.contains(screen.getByTestId('collection-more'))).toBe(true);
     expect(row.contains(screen.getByTestId('collection-meta'))).toBe(true);
-    expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you');
+    expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you·3');
     expect(row.nextElementSibling).toBe(words);
   });
 
@@ -3126,7 +3167,9 @@ describe('the introduction card', () => {
 
   it('leaves a visitor\u2019s header with the title alone', () => {
     show();
-    expect(screen.queryByText(/·/)).toBeNull();
+    // One dot on the page: the one before the count, under the handle.
+    expect(screen.getAllByText(/·/)).toHaveLength(1);
+    expect(screen.getByTestId('collection-meta').contains(screen.getByText(/·/))).toBe(true);
     expect(screen.getAllByText('hanoicrew')).toHaveLength(1);
   });
 
@@ -3231,7 +3274,7 @@ describe('the introduction card', () => {
     state.mine = [collection({ curator_handle: '@old-handle' })];
     show();
     const row = screen.getByTestId('collection-curator');
-    expect(row.textContent).toBe('andy');
+    expect(row.textContent).toBe('andy·3');
     expect(row.getAttribute('role')).not.toBe('button');
     expect(row.querySelector('img[src="https://img/me.jpg"]')).toBeTruthy();
     const card = screen.getByTestId('collection-desc');
@@ -3350,7 +3393,7 @@ describe('the likes a list kept', () => {
     state.myLikes = ['c1'];
     state.likes = { 'old-quarter': 12 };
     show();
-    expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you');
+    expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you·3');
     expect(kept()).toBeNull();
     const h = button('Unlike');
     expect(h.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('heart');
@@ -3627,10 +3670,10 @@ describe('the head of the card', () => {
   it('says your list’s age, then who can see it, on your own', () => {
     state.mine = [collection({ created_at: ago(2 * HOUR) })];
     show();
-    expect(meta().textContent).toBe('2h·');
+    expect(meta().textContent).toBe('2h··3');
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
     const order = [...meta().children].map((c) => c.getAttribute('data-testid') ?? c.textContent);
-    expect(order).toEqual(['2h', '·', 'collection-visibility']);
+    expect(order).toEqual(['2h', '·', 'collection-visibility', '·', 'collection-count']);
     expect(screen.getByTestId('collection-curator').contains(meta())).toBe(true);
   });
 
@@ -3670,11 +3713,12 @@ describe('the head of the card', () => {
     state.mine = [];
     state.cols = [theirs({ created_at: ago(5 * MIN) })];
     show();
-    expect(meta().textContent).toBe('5m·');
+    expect(meta().textContent).toBe('5m··3');
     expect(screen.queryByText('Public')).toBeNull();
     expect(screen.queryByTestId('collection-visibility')).toBeNull();
     const mark = screen.getByTestId('collection-public');
-    expect(meta().lastElementChild).toBe(mark);
+    expect([...meta().children].map((c) => c.getAttribute('data-testid') ?? c.textContent))
+      .toEqual(['5m', '·', 'collection-public', '·', 'collection-count']);
     expect(mark.getAttribute('aria-label')).toBe('Public');
     expect(mark.getAttribute('role')).toBeNull();
     const g = mark.querySelector('[data-icon]')!;
@@ -3690,14 +3734,14 @@ describe('the head of the card', () => {
     const press = screen.getByTestId('collection-curator');
     expect(press.getAttribute('role')).toBe('button');
     expect(press.contains(meta())).toBe(true);
-    expect(press.getAttribute('aria-label')).toBe('hanoicrew, 5m, Public');
+    expect(press.getAttribute('aria-label')).toBe('hanoicrew, 5m, Public, 3 places');
   });
 
   it('says the age and "Shared with you", with two heads and no control, on a friend’s list', () => {
     state.mine = [];
     state.shared = [collection({ owner_id: 'lan-id', curator_handle: 'lan', created_at: new Date(2026, 10, 12, 9).toISOString() })];
     show();
-    expect(meta().textContent).toBe('12 Nov·Shared with you');
+    expect(meta().textContent).toBe('12 Nov·Shared with you·3');
     const mark = screen.getByTestId('collection-shared');
     expect([...mark.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'))).toEqual(['people-outline']);
     expect(mark.querySelector('[data-icon]')?.getAttribute('data-color')).toBe(String(colors.textTertiary));
@@ -3709,7 +3753,7 @@ describe('the head of the card', () => {
     spies.profileLookup.mockImplementation(() => ({ data: { id: 'lan-id', full_name: 'Lan', avatar_url: '' }, loading: false }));
     show();
     expect(screen.getByTestId('collection-shared').closest('[role="button"]')).toBe(screen.getByTestId('collection-curator'));
-    expect(screen.getByTestId('collection-curator').getAttribute('aria-label')).toBe('lan, 12 Nov, Shared with you');
+    expect(screen.getByTestId('collection-curator').getAttribute('aria-label')).toBe('lan, 12 Nov, Shared with you, 3 places');
   });
 
   it('says it in the reader’s language', () => {
@@ -3717,17 +3761,18 @@ describe('the head of the card', () => {
     state.mine = [];
     state.shared = [collection({ owner_id: 'lan-id', curator_handle: 'lan', created_at: ago(5 * MIN) })];
     show();
-    expect(meta().textContent).toBe('5p·Được chia sẻ với bạn');
+    expect(meta().textContent).toBe('5p·Được chia sẻ với bạn·3');
   });
 
   // The editorial lists share one `created_at`, the instant the column was
   // added: no owner, no age, and with nothing else to say no line at all.
-  it('draws no line on a list with no owner, whatever its stamp', () => {
+  it('says only how many places on a list with no owner, whatever its stamp', () => {
     state.mine = [];
     state.cols = [theirs({ owner_id: null, created_at: ago(400 * 24 * HOUR) })];
     show();
-    expect(screen.queryByTestId('collection-meta')).toBeNull();
-    expect(screen.getByTestId('collection-curator').textContent).toBe('hanoicrew');
+    // No age and no mark of who sees it; the count alone, with no dot.
+    expect(meta().textContent).toBe('3');
+    expect(screen.getByTestId('collection-curator').textContent).toBe('hanoicrew3');
     // Nobody behind an editorial handle: words to read, not a press.
     expect(screen.getByTestId('collection-curator').getAttribute('role')).not.toBe('button');
   });
@@ -3735,9 +3780,10 @@ describe('the head of the card', () => {
   it('keeps who can see it on a list of yours with no age', () => {
     state.mine = [collection({ created_at: null })];
     show();
-    expect(meta().textContent).toBe('');
-    expect([...meta().children]).toEqual([screen.getByTestId('collection-visibility')]);
-    expect(within(meta()).queryByText('·')).toBeNull();
+    expect(meta().textContent).toBe('·3');
+    // No age, so no dot before the mark; one before the count.
+    expect([...meta().children].map((c) => c.getAttribute('data-testid') ?? c.textContent))
+      .toEqual(['collection-visibility', '·', 'collection-count']);
   });
 
   // The owner's table, as the line prints it.
