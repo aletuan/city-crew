@@ -5,7 +5,7 @@
 // Out of `ExploreScreen` on 25 Nov 2026, as the screens of the 22 Nov code
 // review were (F1, F5): the reasoning moved with the code, unchanged.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, type SectionList, useWindowDimensions } from 'react-native';
 import { useScrollToTop, type ParamListBase } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -13,7 +13,7 @@ import type { EdgeInsets } from 'react-native-safe-area-context';
 import { useDockOffer } from '../../components/DockSlot';
 import { useSignupTour } from '../../components/SignupTour';
 import { useDuckOnScroll, useTabBarDuck } from '../../components/tabBarDuck';
-import { useOwnedStatusBar } from '../../components/ui';
+import { useOwnedStatusBar, useReducedMotion } from '../../components/ui';
 import { fetchPlaceIndex, type Place, type PlaceIndexRow } from '../../lib/data';
 import type { ExploreView } from '../../lib/exploreView';
 import { goTo, type Nav } from '../../nav';
@@ -39,6 +39,17 @@ import type { ExploreFiltering } from './useExploreFilters';
  * ever reaching the end of it.
  */
 const DEEP_AFTER = 2;
+
+/**
+ * How long the list is given to slide its Places row up under the clock
+ * before the map comes over it.
+ *
+ * The slide is the system's own animated scroll, which takes no
+ * duration; iOS runs one in about three tenths of a second. NOT MEASURED
+ * on a phone: if the map is seen to arrive while the row is still
+ * moving, or after a pause, this is the number.
+ */
+export const SLIDE_MS = 300;
 
 export function useExploreScroll({ navigation, mapMode, pickView, insets, shown, holding, locate, setCityIndex }: {
   navigation: Nav;
@@ -309,6 +320,33 @@ export function useExploreScroll({ navigation, mapMode, pickView, insets, shown,
       goTo('Ideas', { screen: 'IdeasHome' });
     }
   }, [tour, holding, headerH, shown, navigation, mapMode, pickView, insets.top]);
+  /**
+   * The switch between the list and the map, as the bar's button asks
+   * for it (owner, 8 Dec 2026).
+   *
+   * The map's bar floats under the clock; the list's own copy is
+   * wherever the reader has scrolled it to. Asked for mid-page, the map
+   * used to come up with its bar at the top while the list's stood half
+   * way down: the heading jumped, in the same hundred milliseconds as
+   * the fade, and the owner's recording shows the two as one flash. So
+   * the list first slides its row up to where the map's will be, and
+   * the map comes over a heading that is already there. A list already
+   * that far down has nothing to slide, and neither has one whose
+   * heading has not been measured.
+   *
+   * Back to the list is at once here; the map's own fade is the motion
+   * (`useMapLeaving`). Less motion asked for: at once, both ways.
+   */
+  const still = useReducedMotion();
+  const sliding = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const switchView = useCallback((v: ExploreView) => {
+    if (sliding.current) { clearTimeout(sliding.current); sliding.current = null; }
+    const to = pinAtRef.current;
+    if (v !== 'map' || still || to <= 0 || pinnedRef.current) { pickView(v); return; }
+    listRef.current?.getScrollResponder()?.scrollTo({ y: to, animated: true });
+    sliding.current = setTimeout(() => { sliding.current = null; pickView('map'); }, SLIDE_MS);
+  }, [pickView, still]);
+  useEffect(() => () => { if (sliding.current) clearTimeout(sliding.current); }, []);
   // The floating bar's own measured height, in map mode: there the bar
   // stands in permanently for the list's scrolled-away copy, and the map
   // beneath it has to start clear of it rather than guess its height.
@@ -319,6 +357,6 @@ export function useExploreScroll({ navigation, mapMode, pickView, insets, shown,
   pinAtRef.current = headerH > 0 ? headerH + FILTER_PAD - insets.top : 0;
   return {
     scrollY, heroH, veilOpacity, listRef, onViewable, viewabilityConfig, pinned, onScroll, nudge,
-    setHeaderH, barH, setBarH,
+    setHeaderH, barH, setBarH, switchView,
   };
 }

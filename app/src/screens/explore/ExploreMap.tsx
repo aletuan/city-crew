@@ -6,16 +6,23 @@
 // map comes up over it on the page's own ground, fading in over
 // `MAP_IN_MS`. The fade is for the map's first moments — its tiles
 // arrive a beat after its box does, and a hard cut showed that beat as a
-// grey flash. Going back is a cut: the list underneath is already
-// drawn, so there is nothing to wait for and nothing to cover. Rejected:
-// the map rising from the foot like a sheet, which says a swipe down
-// closes it when a swipe on a map moves the map. A reader who asked for
-// less motion gets the cut both ways.
+// grey flash.
+//
+// Going back is the same fade the other way (owner, 8 Dec 2026). It was
+// a cut — "the list underneath is already drawn, so there is nothing to
+// wait for" — and the owner's recording of that day shows what a cut
+// one way and a fade the other is: two screens, not two views of one
+// list. Only the map's body fades out: the heading and the chips over it
+// are the list's own from the press on (`useMapLeaving`), so they stand
+// still while what is under them changes. Rejected: the map rising from
+// the foot like a sheet, which says a swipe down closes it when a swipe
+// on a map moves the map. A reader who asked for less motion gets the
+// cut both ways.
 //
 // Out of `ExploreScreen` on 25 Nov 2026, as the screens of the 22 Nov code
 // review were (F1, F5): the reasoning moved with the code, unchanged.
 
-import React, { useEffect, useRef, type ReactElement } from 'react';
+import React, { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { PressableScale, useReducedMotion } from '../../components/ui';
@@ -37,8 +44,31 @@ type City = NonNullable<ReturnType<typeof useCity>['city']>;
  *  press still feels answered at once. */
 export const MAP_IN_MS = 200;
 
+/**
+ * Whether the map is on its way out: true from the press that asks for
+ * the list until the map has faded (`ExploreMap` calls `gone`). The
+ * screen keeps the map drawn for that long, over a list that already
+ * takes touches again.
+ *
+ * Set while rendering, as `KeptUnder` sets what it remembers: an effect
+ * would let one frame through with the map simply gone, which is the cut
+ * this is here to replace.
+ */
+export function useMapLeaving(mapMode: boolean): { leaving: boolean; gone: () => void } {
+  const still = useReducedMotion();
+  const [leaving, setLeaving] = useState(false);
+  const was = useRef(mapMode);
+  if (was.current !== mapMode) {
+    was.current = mapMode;
+    const next = !mapMode && !still;
+    if (next !== leaving) setLeaving(next);
+  }
+  const gone = useRef(() => setLeaving(false)).current;
+  return { leaving, gone };
+}
+
 export function ExploreMap({
-  t, navigation, bar, barH, light, checkinOn, city, setCity, tabClearance, filters,
+  t, navigation, bar, barH, light, checkinOn, city, setCity, tabClearance, filters, leaving = false, onGone,
 }: {
   t: ReturnType<typeof useI18n>['t'];
   navigation: Nav;
@@ -51,6 +81,11 @@ export function ExploreMap({
   setCity: ReturnType<typeof useCity>['setCity'];
   tabClearance: number;
   filters: ExploreFiltering;
+  /** On its way out (`useMapLeaving`): fading, untouchable, unspoken, and
+   *  without its bar — the list's own is under the clock again. */
+  leaving?: boolean;
+  /** The fade out has finished. */
+  onGone?: () => void;
 }) {
   const {
     appliedFilters, pickStatus, pickSaved, pickVisited, note, say, locate, shown, selectedSlug, pickPin, picked,
@@ -70,24 +105,40 @@ export function ExploreMap({
   };
   const still = useReducedMotion();
   const shownAs = useRef(new Animated.Value(still ? 1 : 0)).current;
+  // In as the map comes up, out when it is leaving — and in again if it
+  // is asked back before it has gone: the same map, part faded, would
+  // otherwise stand there at whatever it had faded to.
   useEffect(() => {
-    if (still) return;
-    Animated.timing(shownAs, { toValue: 1, duration: MAP_IN_MS, useNativeDriver: true }).start();
-  // Once, as the map comes up.
+    if (still) return undefined;
+    const fade = Animated.timing(shownAs, { toValue: leaving ? 0 : 1, duration: MAP_IN_MS, useNativeDriver: true });
+    // Out: finished or cut short, the screen is told — a fade that never
+    // ended must not leave a map nobody can see or touch over the list.
+    fade.start(leaving ? () => onGone?.() : undefined);
+    return () => fade.stop();
+  // The crossings, and the first frame.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [leaving]);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, opacity: shownAs }]} testID="explore-map">
+    <Animated.View
+      // Leaving, it starts under the bar's height: that strip is the
+      // list's own heading again, drawn where this one was.
+      style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, opacity: shownAs }, leaving ? { top: barH } : null]}
+      pointerEvents={leaving ? 'none' : 'auto'}
+      aria-hidden={leaving || undefined}
+      accessibilityElementsHidden={leaving}
+      importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
+      testID={leaving ? 'explore-map-leaving' : 'explore-map'}
+    >
       {/* The bar's in-list copy has nothing to scroll away with
           here, so the floating copy stands in for it permanently:
           heading, switch, chips, all clear of the clock. */}
-      {bar}
+      {leaving ? null : bar}
       {/* `marginTop`, not padding: the map fills its parent with
           `absoluteFill`, and an absolutely placed child ignores the
           parent's padding — it would sit under the opaque bar. The
           bar measures itself (it already carries `insets.top`), so
           nothing is added to the figure it reports. */}
-      <View style={[s.mapBody, { marginTop: barH }]}>
+      <View style={[s.mapBody, { marginTop: leaving ? 0 : barH }]}>
         {/* Two of the sheet's questions, answerable without opening
             it — the two a person standing on a street asks. They
             write to what is applied, which is why nothing has to be
