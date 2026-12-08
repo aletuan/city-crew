@@ -1,0 +1,253 @@
+// @vitest-environment jsdom
+//
+// A collection's places on a map (owner, 8 Dec 2026): which places are
+// pinned, what the crosshair does for a reader who is near, far or
+// nowhere, and the cards at the foot in the list's order.
+//
+// The map, the card and the deck are stood in for by what they are handed
+// — each is tested on its own — so what is under test is this screen's
+// wiring of them.
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '../uitest/render';
+import type { Nav, RootRoute } from '../nav';
+import type { Collection, Place } from '../lib/data';
+
+const state = vi.hoisted(() => ({
+  col: null as unknown,
+  places: [] as unknown[],
+  lang: 'en' as 'en' | 'vi',
+  fix: 'denied' as unknown,
+  map: null as Record<string, unknown> | null,
+  deck: null as Record<string, unknown> | null,
+  cards: [] as Record<string, unknown>[],
+}));
+
+vi.mock('../lib/i18n', () => ({
+  useI18n: () => ({ lang: state.lang, t: (en: string, vi_: string) => (state.lang === 'vi' ? vi_ : en) }),
+}));
+vi.mock('../lib/readableList', () => ({ useReadableList: () => ({ col: state.col, me: null, owned: false, loading: false }) }));
+vi.mock('../lib/catalog', () => ({ usePlaces: () => ({ data: state.places }) }));
+vi.mock('../lib/city', () => ({ useCity: () => ({ city: { center_lat: 21.03, center_lng: 105.85 } }) }));
+vi.mock('../lib/place', () => ({
+  membersOf: (c: { slugs: string[] }, places: { slug: string }[]) => c.slugs.map((sl) => places.find((p) => p.slug === sl)).filter(Boolean),
+}));
+vi.mock('../lib/readerFix', () => ({ readerFix: async () => state.fix }));
+vi.mock('../components/ui', async () => {
+  const R = await import('react');
+  return {
+    Screen: (p: { title: string; onBack: () => void; children: React.ReactNode }) => R.createElement('div', null,
+      R.createElement('h1', { 'data-testid': 'title' }, p.title),
+      R.createElement('button', { type: 'button', 'data-testid': 'back', onClick: p.onBack }, 'back'),
+      p.children),
+    EmptyState: (p: { title: string; body: string; testID: string }) => R.createElement('div', { 'data-testid': p.testID }, `${p.title}|${p.body}`),
+    useTabBarClearance: () => 100,
+  };
+});
+vi.mock('../components/PlacesMap', async () => {
+  const R = await import('react');
+  return { default: (p: Record<string, unknown>) => { state.map = p; return R.createElement('div', { 'data-testid': 'places-map' }); } };
+});
+vi.mock('../components/MapStrip', async () => {
+  const R = await import('react');
+  return { default: (p: { children: React.ReactNode; onGone: () => void }) => R.createElement('div', { 'data-testid': 'strip' },
+    R.createElement('button', { type: 'button', 'data-testid': 'strip-gone', onClick: p.onGone }, 'gone'), p.children) };
+});
+vi.mock('../components/MapDeck', async () => {
+  const R = await import('react');
+  return { default: (p: { places: Place[]; renderCard: (pl: Place, swipe: object) => React.ReactNode } & Record<string, unknown>) => {
+    state.deck = p;
+    return R.createElement('div', { 'data-testid': 'deck' }, p.places.map((pl) => R.createElement('div', { key: pl.slug }, p.renderCard(pl, { next: () => {} }))));
+  } };
+});
+vi.mock('../components/MapPlaceCard', async () => {
+  const R = await import('react');
+  return { default: (p: { place: Place; distanceKm: number | null; onPress: () => void } & Record<string, unknown>) => {
+    state.cards.push(p);
+    return R.createElement('button', { type: 'button', 'data-testid': `card-${p.place.slug}`, onClick: p.onPress },
+      p.distanceKm == null ? 'no distance' : `${p.distanceKm.toFixed(2)} km`);
+  } };
+});
+
+import CollectionMapScreen from './CollectionMapScreen';
+
+// The list the feature was drawn from, in its own order (live, 8 Dec 2026).
+const cafe = (slug: string, lat: number | null, lng: number | null) => ({ slug, name_en: slug, lat, lng, categories: ['cafes'] }) as unknown as Place;
+const STARBUCKS = cafe('starbucks', 21.0292532, 105.8502676);
+const NYNA = cafe('nyna', 21.0229327, 105.855407);
+const TERRA = cafe('terra', 21.0252843, 105.8551073);
+const NOWHERE = cafe('nowhere', null, null);
+const list = (...members: Place[]) => ({
+  slug: 'ho-guom', title_en: 'Study around Hoan Kiem', title_vi: 'Học bài & làm việc quanh Hồ Gươm', title_ja: null,
+  slugs: members.map((m) => m.slug),
+}) as unknown as Collection;
+
+const nav = () => ({ navigate: vi.fn(), goBack: vi.fn() });
+const show = (navigation = nav()) => {
+  render(<CollectionMapScreen navigation={navigation as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+  return navigation;
+};
+const mapProps = () => state.map as {
+  places: Place[]; selectedSlug: string | null; onSelect: (s: string | null) => void; categories: string[];
+  origin: unknown; fallback: unknown; cities: unknown[]; onPickCity: (id: string) => void; onLocate: () => Promise<unknown>; edgePadding: Record<string, number>;
+};
+const choose = (slug: string | null) => act(async () => { mapProps().onSelect(slug); });
+const locate = async () => { let got: unknown; await act(async () => { got = await mapProps().onLocate(); }); return got; };
+const toast = () => screen.queryByTestId('collection-map-toast')?.textContent ?? null;
+
+beforeEach(() => {
+  state.places = [STARBUCKS, NYNA, TERRA, NOWHERE];
+  state.col = list(STARBUCKS, NYNA, NOWHERE, TERRA);
+  state.lang = 'en';
+  state.fix = 'denied';
+  state.map = null; state.deck = null; state.cards = [];
+});
+
+describe('the map', () => {
+  it('is the list’s own places that stand somewhere, in the list’s order, under the list’s name', () => {
+    show();
+    expect(screen.getByTestId('title').textContent).toBe('Study around Hoan Kiem');
+    expect(mapProps().places.map((p) => p.slug)).toEqual(['starbucks', 'nyna', 'terra']);
+    // Each pin what its place is; no other city to go to; nothing chosen.
+    expect(mapProps().categories).toEqual([]);
+    expect(mapProps().cities).toEqual([]);
+    // The map asks for somewhere to send a tap on another city; with none
+    // drawn there is no such tap, and the answer does nothing.
+    expect(() => mapProps().onPickCity('dalat')).not.toThrow();
+    expect(mapProps().selectedSlug).toBeNull();
+    // It opens on the places, not on the reader: no position is handed over.
+    expect(mapProps().origin).toBeNull();
+    expect(mapProps().fallback).toMatchObject({ lat: STARBUCKS.lat, lng: STARBUCKS.lng });
+    // The foot clears the card and the tab bar under it.
+    expect(mapProps().edgePadding).toEqual({ top: 24, right: 64, bottom: 224, left: 40 });
+  });
+
+  it('says its name in the reader’s language, and goes back', () => {
+    state.lang = 'vi';
+    const navigation = show();
+    expect(screen.getByTestId('title').textContent).toBe('Học bài & làm việc quanh Hồ Gươm');
+    fireEvent.click(screen.getByTestId('back'));
+    expect(navigation.goBack).toHaveBeenCalledOnce();
+  });
+
+  it('says there is nothing to put on a map where no place stands anywhere, and draws none', () => {
+    state.col = list(NOWHERE);
+    show();
+    expect(screen.getByTestId('collection-map-empty').textContent).toBe('Nothing to put on a map yet|None of this collection’s places has a location.');
+    expect(screen.queryByTestId('places-map')).toBeNull();
+  });
+
+  it('draws nothing, and does not fall over, for a list it cannot find', () => {
+    state.col = null;
+    show();
+    expect(screen.getByTestId('title').textContent).toBe('');
+    expect(screen.getByTestId('collection-map-empty')).toBeTruthy();
+  });
+});
+
+describe('the cards at the foot', () => {
+  it('are the list’s places in the list’s order, opened at the pin that was tapped', async () => {
+    show();
+    expect(screen.queryByTestId('deck')).toBeNull();
+    await choose('terra');
+    expect((state.deck!.places as Place[]).map((p) => p.slug)).toEqual(['starbucks', 'nyna', 'terra']);
+    expect(state.deck!.selectedSlug).toBe('terra');
+    expect(mapProps().selectedSlug).toBe('terra');
+  });
+
+  it('move the choice as they are swiped, and open the place when pressed', async () => {
+    const navigation = show();
+    await choose('starbucks');
+    await act(async () => { (state.deck!.onSwipe as (s: string) => void)('nyna'); });
+    expect(mapProps().selectedSlug).toBe('nyna');
+    fireEvent.click(screen.getByTestId('card-nyna'));
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith('PlaceDetail', { slug: 'nyna' });
+  });
+
+  it('are one card, with no row to swipe, for a list of one', async () => {
+    state.col = list(TERRA);
+    show();
+    await choose('terra');
+    expect(screen.queryByTestId('deck')).toBeNull();
+    expect(screen.getByTestId('card-terra')).toBeTruthy();
+  });
+
+  it('go when the map is tapped away from every pin, or the strip lets go', async () => {
+    show();
+    await choose('terra');
+    await choose(null);
+    expect(screen.queryByTestId('deck')).toBeNull();
+    await choose('nyna');
+    fireEvent.click(screen.getByTestId('strip-gone'));
+    expect(mapProps().selectedSlug).toBeNull();
+  });
+
+  it('say no distance until the reader is found', async () => {
+    show();
+    await choose('terra');
+    expect(screen.getByTestId('card-terra').textContent).toBe('no distance');
+  });
+});
+
+describe('the crosshair', () => {
+  // By the lake: 0.3 km from the nearest.
+  const BY_THE_LAKE = { lat: 21.0268, lng: 105.8528 };
+
+  it('near: hands the map the reader to fit in with the places, and the cards say how far', async () => {
+    state.fix = BY_THE_LAKE;
+    show();
+    await choose('terra');
+    expect(await locate()).toEqual({ ...BY_THE_LAKE, join: true });
+    expect(mapProps().origin).toEqual(BY_THE_LAKE);
+    expect(toast()).toBeNull();
+    expect(screen.getByTestId('card-terra').textContent).toBe('0.29 km');
+    expect(screen.getByTestId('card-starbucks').textContent).toBe('0.38 km');
+  });
+
+  it('far: leaves the map on the places, says how far away they are, and the cards say nothing', async () => {
+    // Đà Lạt's market.
+    state.fix = { lat: 11.9427, lng: 108.4369 };
+    show();
+    await choose('terra');
+    expect(await locate()).toBeNull();
+    expect(mapProps().origin).toBeNull();
+    expect(toast()).toBe('These places are about 1046 km from you.');
+    expect(screen.getByTestId('card-terra').textContent).toBe('no distance');
+  });
+
+  it('far by a little: says six, never the five at which it would have shown the reader', async () => {
+    state.lang = 'vi';
+    state.fix = { lat: STARBUCKS.lat! + 5.2 / 111.19, lng: STARBUCKS.lng };
+    show();
+    expect(await locate()).toBeNull();
+    expect(toast()).toBe('Các địa điểm này cách bạn khoảng 6 km.');
+  });
+
+  it('takes back the distances of a reader who was near and has gone far', async () => {
+    state.fix = BY_THE_LAKE;
+    show();
+    await choose('terra');
+    await locate();
+    expect(screen.getByTestId('card-terra').textContent).toBe('0.29 km');
+    state.fix = { lat: 11.9427, lng: 108.4369 };
+    await locate();
+    expect(mapProps().origin).toBeNull();
+    expect(screen.getByTestId('card-terra').textContent).toBe('no distance');
+  });
+
+  it.each([['denied'], ['unread']])('no position (%s): says why, and moves nothing', async (why) => {
+    state.fix = why;
+    show();
+    expect(await locate()).toBeNull();
+    expect(toast()).toBe('Allow location access, or try again in a moment, to find yourself on the map.');
+    expect(mapProps().origin).toBeNull();
+  });
+
+  it('says it again when asked again', async () => {
+    show();
+    await locate();
+    const first = toast();
+    await locate();
+    expect(toast()).toBe(first);
+  });
+});

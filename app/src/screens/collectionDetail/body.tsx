@@ -13,7 +13,7 @@ import ActionSheet, { SheetRows, type SheetAction } from '../../components/Actio
 import { DockOffer, DockSlot } from '../../components/DockSlot';
 import { AddPill } from '../../components/add';
 import { KindPills } from '../../components/KindPill';
-import { Empty } from '../../components/ui';
+import { Empty, PressableScale } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import type { useListDrag } from '../../components/useListDrag';
 import { categoriesOf } from '../../lib/categories';
@@ -29,58 +29,48 @@ import type { useKindFilter } from './useKindFilter';
 type Drag = ReturnType<typeof useListDrag>;
 type Kinds = ReturnType<typeof useKindFilter>;
 
-/** The kinds a list holds, its count, and "4 of 11 · Clear" while a chip narrows it. */
-export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept, setPicked }: {
+/** The kinds a list holds, the way to its map, and "4 of 11 · Clear" while a chip narrows it. */
+export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept, setPicked, onMap }: {
   members: Place[];
+  /** Open the list's map; absent where there is nothing to open. */
+  onMap?: () => void;
 } & Pick<Kinds, 'kinds' | 'filters' | 'chosen' | 'narrowed' | 'pick' | 'kept' | 'setPicked'>) {
   const { t } = useI18n();
-  /* ── the count, at the end of the kinds' row (owner, 13 Nov 2026) ──
-     How many places, beside what kinds they are: the two say what is in
-     the list, so they share a row, the count fixed at its right edge and
-     the kinds wrapping in the column to its left — a fourth kind goes to
-     a second line under the first, never under the count. One place for
-     the figure, for the owner and a visitor alike: it had been the foot's
-     on somebody else's list and the "Add place" cell's corner on yours,
-     and the foot is now the activity row, the heart and, on your own
-     list, the way to its activity (`activity`).
+  /* ── "Map", at the end of the kinds' row (owner, 8 Dec 2026) ──
+     The list's places on a map (`CollectionMapScreen`): what is near
+     what, which the grid of covers cannot say.
 
-     The list's whole count, whatever a chip has narrowed it to: the grid
-     shows what the chip kept, and the line under the row says "4 of 11"
-     while one is chosen. Its box is a pill's box — the same rule, clear,
-     when the kinds are a filter — so the figure sits on the first line's
-     baseline by construction rather than by a guessed offset.
+     Where the count stood from 13 Nov — fixed at the row's right edge,
+     the kinds wrapping in the column to its left, so a fourth kind goes
+     under the first and never under this. The count went to the line
+     under the curator's handle (`ListCurator`), and with it the hairline
+     that told a figure from a kind: a pill is not mistaken for a word.
 
-     Its pin and figure, never the word (owner, 31 Oct 2026); a screen
-     reader hears the word. On a list with no places there is no count:
-     "Nothing here yet" is the card's whole answer.
+     Explore's own switch to its map, in the same pill — glyph, word,
+     pale ground, hairline, a chip's height — so the two say one thing.
+     Never its filled form: that one says "you are on the map", and this
+     page never is. First drawn as the count itself made pressable
+     ("7 places"); a line of information among kinds is not something a
+     reader thinks to press.
 
-     A faint upright hairline before the pin, while there are kinds
-     beside it (owner, 13 Nov 2026). The kinds say what is in the list
-     and, with two or more, are a filter; the figure counts and is not
-     pressed. Air alone left the figure reading as one more kind once the
-     kinds reached across the row. The rule is a place card's own
-     separator ("4.5 ★ | $$ | 1.2 km"), not the "·" this card uses to
-     join two of a kind ("12/11 · Private", "4 of 11 · Clear"), which
-     would have made the count one more item of the kinds. Inside the
-     count's own box, so it centres on the count's line — the kinds'
-     first — however many lines the kinds wrap to; and not drawn when
-     the count stands alone, with nothing to be told apart from. */
-  const placesWord = t(members.length === 1 ? 'place' : 'places', 'địa điểm', 'スポット', '个地点', '個地點');
-  const placeCount = members.length > 0 ? (
-    <View
-      style={[s.placeCount, filters && s.placeCountRule]}
-      accessible
-      accessibilityLabel={`${members.length} ${placesWord}`}
-      testID="collection-count"
+     Not on a list with nothing to pin, nor where the binary draws no
+     map: the screen decides, and hands no `onMap`. */
+  const mapDoor = onMap ? (
+    <PressableScale
+      onPress={onMap}
+      scaleTo={0.94}
+      haptic="selection"
+      hitSlop={6}
+      contentStyle={s.mapDoor}
+      accessibilityRole="button"
+      accessibilityLabel={t('Map', 'Bản đồ', '地図', '地图', '地圖')}
+      testID="collection-map-door"
     >
-      {kinds.length > 0 ? <View style={s.countRule} testID="collection-count-rule" /> : null}
-      <Glyph name="location-outline" size={ICON.meta} color={colors.textSecondary} />
-      {/* The figure and its word (owner's reference, 29 Nov 2026): it was
-          the figure alone beside the pin, in the tertiary grey. */}
-      <Text style={s.placeCountText}>{`${members.length} ${placesWord}`}</Text>
-    </View>
+      <Glyph name="map-outline" size={ICON.text} color={colors.text} />
+      <Text style={s.mapDoorText}>{t('Map', 'Bản đồ', '地図', '地图', '地圖')}</Text>
+    </PressableScale>
   ) : null;
-  return kinds.length > 0 || placeCount ? (
+  return kinds.length > 0 || mapDoor ? (
     <View style={s.kindsBlock}>
       <View style={s.kindsLine}>
         <View style={s.kindsLeft}>
@@ -94,7 +84,7 @@ export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept,
             />
           ) : null}
         </View>
-        {placeCount}
+        {mapDoor}
       </View>
       {narrowed ? (
         <View style={s.filterCount}>

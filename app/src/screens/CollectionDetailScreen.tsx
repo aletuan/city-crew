@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { canDrawMap } from '../components/MiniMap';
+import { pinnable } from '../lib/listMap';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmbientWarmth, Empty, RoundIconButton, Screen, useTabBarClearance } from '../components/ui';
@@ -73,11 +75,18 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   const desc = col ? t(col.desc_en, col.desc_vi, col.desc_ja) : '';
   // The list's chips and the one the reader has narrowed to: `useKindFilter`.
   const { kinds, filters, chosen, narrowed, pick, kept, setPicked } = useKindFilter(members);
-  // The kinds, the count, and "4 of 11 · Clear" under them: `KindRow`.
+  // The kinds, the way to the map, and "4 of 11 · Clear" under them:
+  // `KindRow`. No map button where there is nothing to put on one, or no
+  // map to put it on (`canDrawMap`).
+  const slug = col?.slug;
+  const openMap = useMemo(
+    () => (slug && canDrawMap && pinnable(members).length > 0 ? () => navigation.navigate('CollectionMap', { slug }) : undefined),
+    [slug, members, navigation],
+  );
   const kindRow = (
     <KindRow
       members={members} kinds={kinds} filters={filters} chosen={chosen}
-      narrowed={narrowed} pick={pick} kept={kept} setPicked={setPicked}
+      narrowed={narrowed} pick={pick} kept={kept} setPicked={setPicked} onMap={openMap}
     />
   );
   // Whether the ⋯'s sheet is up — see `menuSheet`.
@@ -249,6 +258,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
         <ListCurator
           col={col} owned={owned} profile={profile} curatorAvatar={curatorAvatar} holdForFace={holdForFace}
           found={found} seen={seen} seenWord={seenWord} onWhoSees={() => setWhoSees(true)} navigation={navigation}
+          count={members.length}
         />
       )}
       foot={(

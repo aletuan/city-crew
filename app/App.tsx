@@ -56,6 +56,7 @@ import CollectionsScreen from './src/screens/CollectionsScreen';
 import CollectionFormScreen from './src/screens/CollectionFormScreen';
 import CollectionDetailScreen from './src/screens/CollectionDetailScreen';
 import CollectionActivityScreen from './src/screens/CollectionActivityScreen';
+import CollectionMapScreen from './src/screens/CollectionMapScreen';
 import CommentsScreen from './src/screens/CommentsScreen';
 import CollectionStatsScreen from './src/screens/CollectionStatsScreen';
 import PersonScreen from './src/screens/PersonScreen';
@@ -185,6 +186,7 @@ function ExploreStack() {
           your own list only, and your own public list is on this shelf
           too. */}
       <Stack.Screen name="CollectionActivity" component={CollectionActivityScreen} />
+      <Stack.Screen name="CollectionMap" component={CollectionMapScreen} />
       {/* And the statistics its activity page opens, for the same reason. */}
       <Stack.Screen name="CollectionStats" component={CollectionStatsScreen} />
       {/* A list's thread of comments: its door is on the list's page, so
@@ -210,6 +212,7 @@ function CollectionsStack() {
       {/* Who liked and copied a list of yours: its card's "View activity",
           and the figures that page's "Statistics" opens. */}
       <Stack.Screen name="CollectionActivity" component={CollectionActivityScreen} />
+      <Stack.Screen name="CollectionMap" component={CollectionMapScreen} />
       <Stack.Screen name="CollectionStats" component={CollectionStatsScreen} />
       {/* A list's thread of comments: its door is on the list's page, so
           it is in every stack that page is. */}
@@ -254,6 +257,7 @@ function ProfileStack() {
       <Stack.Screen name="CollectionDetail" component={CollectionDetailScreen} options={detailOptions} />
       <Stack.Screen name="CollectionForm" component={CollectionFormScreen} />
       <Stack.Screen name="CollectionActivity" component={CollectionActivityScreen} />
+      <Stack.Screen name="CollectionMap" component={CollectionMapScreen} />
       <Stack.Screen name="CollectionStats" component={CollectionStatsScreen} />
       {/* A list's thread of comments: its door is on the list's page, so
           it is in every stack that page is. */}

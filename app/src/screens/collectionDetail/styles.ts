@@ -137,34 +137,29 @@ export const s = StyleSheet.create({
   byline: { flexDirection: 'row', alignItems: 'center', gap: 6, height: BYLINE_LINE },
   // The meta size and grey, as the word after it: one line, one ink.
   bylineText: { color: colors.textTertiary, ...type.meta, lineHeight: BYLINE_LINE },
+  // The pin and its figure: 3 between them, as they stood in the kinds'
+  // row — one mark, not two items of the line.
+  bylineCount: { flexDirection: 'row', alignItems: 'center', gap: 3 },
 
   // Full width at the foot of the list, in the page's margins, with the
   // room the dashed slot it replaced kept above it.
   // The chips and, while something is chosen, the count line under them.
   kindsBlock: { gap: 10 },
-  // The kinds in a column that wraps, the count fixed to its right. 12
-  // from the last kind to the rule and 12 from the rule to the pin (its
-  // 9 and the count's own 3): the rule midway, and each side under the
-  // 18 between two kinds, so the rule and the count read as the row's
-  // end rather than one more kind. It was 16 with no rule.
+  // The kinds in a column that wraps, the Map button fixed to its right,
+  // 12 from the last kind.
   kindsLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   kindsLeft: { flex: 1 },
-  // A bare kind's box — 13pt medium in the tertiary grey, the pin at the
-  // word's size — so the figure is a kind's equal in weight and quieter
-  // in ink: it counts, it does not name. 3 between pin and figure, not a
-  // kind's 6 between dot and word: the pin's own bearings make up the
-  // rest (measured in ink, see `activityRow`).
-  placeCount: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
-  placeCountText: { color: colors.textSecondary, fontSize: 13, fontWeight: font.medium },
-  // The rule before the count: the thinnest line the screen draws, in the
-  // card's hairline ink but the firmer of the two (`borderGlass`, not the
-  // `borderGlassSoft` the hairline across the card uses) — a third of a
-  // point upright and 14 tall reads as nothing in the softer one. 14:
-  // the 13pt figure's line, no taller than the words it stands between.
-  countRule: { width: StyleSheet.hairlineWidth, height: 14, backgroundColor: colors.borderGlass, marginRight: 9 },
-  // `KindPill`'s rule, clear: 4 above and below and a 2pt border, so a
-  // filter row's first line and the count are one height.
-  placeCountRule: { paddingVertical: 4, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  // Explore's switch to its map, to the figure (`explore/styles` ›
+  // `viewBtn`): a chip's height, and the 6pt slop makes the target 44.
+  // `flexShrink: 0` so a long row of kinds wraps beside it and never
+  // squeezes the word.
+  mapDoor: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0,
+    paddingHorizontal: 14, height: CHIP_H, borderRadius: radius.pill,
+    backgroundColor: colors.surfaceGlassStrong,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlass,
+  },
+  mapDoorText: { color: colors.text, fontSize: 13, fontWeight: font.semibold },
   filterCount: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterCountText: { color: colors.textTertiary, fontSize: 13 },
   filterClear: { color: colors.accent, fontSize: 13, fontWeight: font.semibold },
