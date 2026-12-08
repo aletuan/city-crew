@@ -306,13 +306,19 @@ export const s = StyleSheet.create({
   // reader has already learned what that disc means.
   // `pointerEvents` as a style, not a prop: the prop form is deprecated in
   // this React Native, and a style travels with the element it is on.
-  // Both edges, so the toast in it has a width to shrink inside; the
-  // row between and around its children stays the map's to pan.
   // Its right edge stops short of the zoom controls in the other corner
-  // (`MapControls`, 42 wide) and a 10pt gap, so the toast that grows in
-  // it never runs under them.
+  // (`MapControls`, 42 wide) and a 10pt gap. It held the toast until 9
+  // Dec 2026, which is what both edges were for — see `mapSaid`.
   mapQuick: {
     position: 'absolute', left: space.page, right: space.page + 52, top: 12, zIndex: 5,
     flexDirection: 'row', alignItems: 'center', gap: 10, pointerEvents: 'box-none',
+  },
+  // The toast's own line: under the pill (12 down, 42 tall), the 8 the
+  // app puts between two things that belong together, and a line of the
+  // toast's 14pt words more (20) at the owner's asking. Page margins
+  // either side for it to shrink inside; nothing in it takes a touch.
+  mapSaid: {
+    position: 'absolute', left: space.page, right: space.page, top: 12 + 42 + 8 + 20, zIndex: 5,
+    alignItems: 'center', pointerEvents: 'none',
   },
 });
