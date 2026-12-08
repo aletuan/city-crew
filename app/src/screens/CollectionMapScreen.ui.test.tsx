@@ -22,6 +22,11 @@ const state = vi.hoisted(() => ({
   deck: null as Record<string, unknown> | null,
   cards: [] as Record<string, unknown>[],
   row: null as Record<string, unknown> | null,
+  uid: null as string | null,
+  saved: new Set<string>(),
+  visits: [] as { place_slug: string }[],
+  checkin: true,
+  askToSignIn: null as unknown as ReturnType<typeof vi.fn>,
 }));
 
 vi.mock('../lib/i18n', () => ({
@@ -29,7 +34,25 @@ vi.mock('../lib/i18n', () => ({
 }));
 vi.mock('../lib/readableList', () => ({ useReadableList: () => ({ col: state.col, me: null, owned: false, loading: false }) }));
 vi.mock('../lib/catalog', () => ({ usePlaces: () => ({ data: state.places }) }));
-vi.mock('../lib/city', () => ({ useCity: () => ({ city: { center_lat: 21.03, center_lng: 105.85 } }) }));
+vi.mock('../lib/city', () => ({ useCity: () => ({ city: { center_lat: 21.03, center_lng: 105.85 }, cities: [{ id: 'hanoi', tz: 'Asia/Ho_Chi_Minh' }] }) }));
+vi.mock('../lib/auth', () => ({ useSession: () => ({ session: state.uid ? { user: { id: state.uid } } : null }) }));
+vi.mock('../lib/save', () => ({
+  useSavedSlugs: (enabled: boolean) => (enabled ? state.saved : new Set<string>()),
+  useSaveActions: () => ({ askToSignIn: state.askToSignIn }),
+}));
+vi.mock('../lib/checkins', () => ({ useMyCheckins: () => ({ data: state.visits }) }));
+vi.mock('../lib/useFlag', () => ({ useFlag: () => state.checkin }));
+vi.mock('../lib/theme', () => ({ useScheme: () => ({ scheme: 'light' }) }));
+vi.mock('../components/MapQuickFilters', async () => {
+  const R = await import('react');
+  return {
+    MapQuickFilters: (p: { status: string; savedOnly: boolean; visitedOnly: boolean; light: boolean; onStatus: () => void; onSaved: () => void; onVisited?: () => void }) => R.createElement('div', { 'data-testid': 'quick', 'data-light': String(p.light) },
+      R.createElement('button', { type: 'button', 'data-testid': 'quick-status', 'data-on': p.status, onClick: p.onStatus }),
+      R.createElement('button', { type: 'button', 'data-testid': 'quick-saved', 'data-on': String(p.savedOnly), onClick: p.onSaved }),
+      p.onVisited ? R.createElement('button', { type: 'button', 'data-testid': 'quick-visited', 'data-on': String(p.visitedOnly), onClick: p.onVisited }) : null),
+    MapSaid: (p: { children: React.ReactNode }) => R.createElement('div', { 'data-testid': 'said' }, p.children),
+  };
+});
 vi.mock('../lib/place', () => ({
   membersOf: (c: { slugs: string[] }, places: { slug: string }[]) => c.slugs.map((sl) => places.find((p) => p.slug === sl)).filter(Boolean),
 }));
@@ -109,6 +132,7 @@ beforeEach(() => {
   state.lang = 'en';
   state.fix = 'denied';
   state.map = null; state.deck = null; state.cards = []; state.row = null;
+  state.uid = null; state.saved = new Set(); state.visits = []; state.checkin = true; state.askToSignIn = vi.fn();
 });
 
 describe('the map', () => {
@@ -420,5 +444,133 @@ describe('the kinds', () => {
     await act(async () => { rerender(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />); });
     expect(shownSlugs()).toEqual(['thiba', 'suu', 'workshop']);
     expect(pressed('all')).toBe('true');
+  });
+});
+
+// Owner, 9 Dec 2026: Explore's pill of three questions, on a list's map.
+describe('the quick filters', () => {
+  const week = (value: string) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => `${d}: ${value}`);
+  const at = (slug: string, lat: number, categories: string[], hours: string) => ({ slug, name_en: slug, lat, lng: 106.7, categories, city_id: 'hanoi', opening_hours: week(hours) }) as unknown as Place;
+  const ALWAYS = at('always', 10.79, ['cafes', 'focus'], 'Open 24 hours');
+  const NEVER = at('never', 10.78, ['cafes'], 'Closed');
+  const ALSO = at('also', 10.77, ['cafes'], 'Open 24 hours');
+  const three = () => { state.places = [ALWAYS, NEVER, ALSO]; state.col = list(ALWAYS, NEVER, ALSO); };
+  const press = (cell: 'status' | 'saved' | 'visited') => act(async () => { fireEvent.click(screen.getByTestId(`quick-${cell}`)); });
+  const on = (cell: 'status' | 'saved' | 'visited') => screen.getByTestId(`quick-${cell}`).getAttribute('data-on');
+  const shownSlugs = () => mapProps().places.map((p) => p.slug);
+  beforeEach(three);
+
+  it('are Explore’s pill, with nothing on, and its toast is said on Explore’s line', async () => {
+    show();
+    expect([on('status'), on('saved'), on('visited')]).toEqual(['any', 'false', 'false']);
+    expect(screen.getByTestId('quick').getAttribute('data-light')).toBe('true');
+    expect(shownSlugs()).toEqual(['always', 'never', 'also']);
+    expect(toast()).toBeNull();
+    await press('status');
+    expect(screen.getByTestId('said').contains(screen.getByTestId('collection-map-toast'))).toBe(true);
+  });
+
+  it('cycles opening hours — open, closed, off — narrowing pins and cards in the list’s order, and says each', async () => {
+    show();
+    await press('status');
+    expect(on('status')).toBe('open');
+    expect(shownSlugs()).toEqual(['always', 'also']);
+    expect((state.deck as { places: Place[] }).places.map((p) => p.slug)).toEqual(['always', 'also']);
+    expect(toast()).toBe('Showing only places open now.');
+    await press('status');
+    expect(on('status')).toBe('closed');
+    expect(shownSlugs()).toEqual(['never']);
+    expect(toast()).toBe('Showing only places closed now.');
+    await press('status');
+    expect(on('status')).toBe('any');
+    expect(shownSlugs()).toEqual(['always', 'never', 'also']);
+    expect(toast()).toBe('Opening-hours filter off.');
+  });
+
+  it('hands the open place over when a cell narrows it away', async () => {
+    show();
+    await choose('never');
+    await press('status');
+    expect(mapProps().selectedSlug).toBe('always');
+  });
+
+  it('shows a guest the door for saved and for visited, and finishes the press on their return', async () => {
+    const { rerender } = render(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await press('saved');
+    await press('visited');
+    expect(state.askToSignIn.mock.calls.map((c) => c[0])).toEqual(['saved', 'saved']);
+    expect([on('saved'), on('visited')]).toEqual(['false', 'false']);
+    expect(toast()).toBeNull();
+    state.uid = 'u1'; state.saved = new Set(['also']); state.visits = [{ place_slug: 'never' }];
+    rerender(<CollectionMapScreen navigation={nav() as unknown as Nav} route={{ params: { slug: 'ho-guom' } } as RootRoute<'CollectionMap'>} />);
+    await act(async () => { (state.askToSignIn.mock.calls[0][1] as () => void)(); });
+    expect(on('saved')).toBe('true');
+    expect(shownSlugs()).toEqual(['also']);
+    await press('saved');
+    await act(async () => { (state.askToSignIn.mock.calls[1][1] as () => void)(); });
+    expect(on('visited')).toBe('true');
+    expect(shownSlugs()).toEqual(['never']);
+  });
+
+  it('narrows to what a signed-in reader saved, and back, in words', async () => {
+    state.uid = 'u1'; state.saved = new Set(['also']);
+    show();
+    await press('saved');
+    expect(shownSlugs()).toEqual(['also']);
+    expect(toast()).toBe('Showing only places you saved.');
+    await press('saved');
+    expect(shownSlugs()).toEqual(['always', 'never', 'also']);
+    expect(toast()).toBe('Saved-places filter off.');
+  });
+
+  it('narrows to where a signed-in reader has checked in, and back, in words', async () => {
+    state.uid = 'u1'; state.visits = [{ place_slug: 'never' }, { place_slug: 'elsewhere' }];
+    show();
+    await press('visited');
+    expect(shownSlugs()).toEqual(['never']);
+    expect(toast()).toBe('Showing only places you checked in at.');
+    await press('visited');
+    expect(toast()).toBe('Visited-places filter off.');
+  });
+
+  it('has no visited cell while check-in is switched off', () => {
+    state.checkin = false;
+    show();
+    expect(screen.queryByTestId('quick-visited')).toBeNull();
+  });
+
+  it('adds up with each other and with the kind', async () => {
+    state.uid = 'u1'; state.saved = new Set(['always', 'never']);
+    show();
+    await press('saved');
+    await press('status');
+    expect(shownSlugs()).toEqual(['always']);
+    await act(async () => { fireEvent.click(screen.getByTestId('kind-focus')); });
+    expect(shownSlugs()).toEqual(['always']);
+    expect(mapProps().categories).toEqual(['focus']);
+  });
+
+  it('says there is nothing when a press leaves nothing: no pin, no card, the map still there', async () => {
+    state.uid = 'u1';
+    show();
+    await press('saved');
+    expect(shownSlugs()).toEqual([]);
+    expect(toast()).toBe('No places match.');
+    expect(mapProps().selectedSlug).toBeNull();
+    expect(screen.queryByTestId('deck')).toBeNull();
+    expect(screen.getByTestId('places-map')).toBeTruthy();
+    expect(screen.queryByTestId('collection-map-empty')).toBeNull();
+  });
+
+  it('says there is nothing when it is a kind that leaves nothing — and nothing at all for a kind that leaves some', async () => {
+    state.uid = 'u1'; state.saved = new Set(['never']);
+    show();
+    await press('saved');
+    expect(toast()).toBe('Showing only places you saved.');
+    await act(async () => { fireEvent.click(screen.getByTestId('kind-cafes')); });
+    expect(toast()).toBe('Showing only places you saved.');
+    await act(async () => { fireEvent.click(screen.getByTestId('kind-focus')); });
+    expect(shownSlugs()).toEqual([]);
+    expect(toast()).toBe('No places match.');
   });
 });
