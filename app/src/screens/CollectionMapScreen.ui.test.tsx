@@ -345,6 +345,15 @@ describe('the kinds', () => {
   const shownSlugs = () => mapProps().places.map((p) => p.slug);
   const pressed = (k: string) => screen.getByTestId(`kind-${k}`).getAttribute('aria-pressed');
 
+  it('stands the row where Explore’s stands: 10 up under the name, 14 of ground before the map', () => {
+    mixed();
+    show();
+    const row = screen.getByTestId('collection-map-kinds-row');
+    expect(row.contains(screen.getByTestId('collection-map-kinds'))).toBe(true);
+    expect(getComputedStyle(row).marginTop).toBe('-10px');
+    expect(getComputedStyle(row).paddingBottom).toBe('14px');
+  });
+
   it('has no row for a list of one kind', () => {
     show();
     expect(screen.queryByTestId('collection-map-kinds')).toBeNull();
