@@ -43,8 +43,9 @@ export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept,
      Where the count stood from 13 Nov — fixed at the row's right edge,
      the kinds wrapping in the column to its left, so a fourth kind goes
      under the first and never under this. The count went to the line
-     under the curator's handle (`ListCurator`), and with it the hairline
-     that told a figure from a kind: a pill is not mistaken for a word.
+     under the curator's handle and then off the page (`ListCurator` has
+     why), and with it the hairline that told a figure from a kind: a
+     pill is not mistaken for a word.
 
      Explore's own switch to its map, in the same pill — glyph, word,
      pale ground, hairline, a chip's height — so the two say one thing.

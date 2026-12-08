@@ -258,7 +258,6 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
         <ListCurator
           col={col} owned={owned} profile={profile} curatorAvatar={curatorAvatar} holdForFace={holdForFace}
           found={found} seen={seen} seenWord={seenWord} onWhoSees={() => setWhoSees(true)} navigation={navigation}
-          count={members.length}
         />
       )}
       foot={(

@@ -16,6 +16,7 @@
 // It opens fitted to the places — wherever the reader is, and without
 // asking where that is. The crosshair asks, and what follows depends on
 // how far off they are: `lib/listMap` has the rule and the reasons.
+// Its first place is already open (see `opened`, below).
 //
 // The cards at the foot are the list's places in the list's order, to be
 // swiped through: the order is the curator's, and it is the only thing
@@ -26,7 +27,7 @@
 // every pan on iOS (`PlacesMap` has the long account); a number is a
 // view. It wants its own change, seen on a phone.
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapDeck from '../components/MapDeck';
 import MapPlaceCard from '../components/MapPlaceCard';
@@ -110,6 +111,28 @@ export default function CollectionMapScreen({ navigation, route }: {
   // The list's places that have somewhere to stand, in the list's order.
   const pins = useMemo(() => (col ? pinnable(membersOf(col, places)) : []), [col, places]);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  // The list's first place is open when the map comes up (owner, 8 Dec
+  // 2026). A map of pins with nothing chosen showed where the places are
+  // and nothing about any of them, and the cards — the list's order, the
+  // one thing here that says "start with this" — were behind a tap
+  // nobody had been told to make.
+  //
+  // The first, of the three the owner named. The nearest needs to know
+  // where the reader is, and this map asks that only when the crosshair
+  // is pressed; a prompt for location on opening a map of somebody's
+  // cafés is the wrong first thing to be asked. The most notable is a
+  // ranking the list does not have, and one the curator already made by
+  // putting something first.
+  //
+  // Once: the places can arrive after the screen does, and a reader who
+  // has put the card away is not handed it back.
+  const opened = useRef(false);
+  const first = pins[0]?.slug;
+  useEffect(() => {
+    if (opened.current || !first) return;
+    opened.current = true;
+    setSelectedSlug(first);
+  }, [first]);
   const { here, note, findMe } = useFindMe(pins);
   const tabClearance = useTabBarClearance();
   const selected = pins.find((p) => p.slug === selectedSlug) ?? null;
