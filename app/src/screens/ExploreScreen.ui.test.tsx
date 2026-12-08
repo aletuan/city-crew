@@ -248,6 +248,7 @@ const motion = vi.hoisted(() => ({ still: false }));
 vi.mock('../components/ui', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useReducedMotion: () => motion.still }));
 import ExploreScreen from './ExploreScreen';
 import { FILTER_PAD_BOTTOM } from './explore/styles';
+import { SLIDE_MS } from './explore/useExploreScroll';
 
 const photo = (uri: string) => ({ photo_uri: uri, is_cover: true, is_hidden: false, sort_order: 0, attribution_name: null });
 
@@ -1396,6 +1397,172 @@ describe('the map', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Owner's recording, 8 Dec 2026: asked for mid-page, the map came up
+  // with its heading at the top while the list's stood half way down —
+  // a jump inside a hundred-millisecond fade.
+  describe('asked for from part-way down the list', () => {
+    const listScroll = () => {
+      const ref = spies.useScrollToTop.mock.calls.at(-1)?.[0] as { current: { getScrollResponder: () => unknown } };
+      const scroll = vi.fn();
+      vi.spyOn(ref.current, 'getScrollResponder').mockReturnValue({ scrollTo: scroll });
+      return scroll;
+    };
+    let drawn: ReturnType<typeof render>;
+    const open = async (at: number) => {
+      await AsyncStorage.setItem('citycrew.explore.view', 'list');
+      state.places.data = [place('p1', { lat: 21, lng: 105 }), place('p2', { lat: 21.1, lng: 105.1 })];
+      drawn = render(<ExploreScreen navigation={nav()} />);
+      await act(async () => {});
+      vi.useFakeTimers();
+      measureHeader(400);
+      scrollTo(at);
+      return listScroll();
+    };
+    afterEach(() => { vi.useRealTimers(); motion.still = false; });
+
+    it('slides the list’s own heading up under the clock first, and only then brings the map', async () => {
+      const scroll = await open(120);
+      expect(screen.queryByTestId('explore-pinned-bar')).toBeNull();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Map' })); });
+      // To where the heading pins, and moving: not to the top, not at once.
+      expect(scroll).toHaveBeenCalledTimes(1);
+      const [{ y, animated }] = scroll.mock.calls[0] as [{ y: number; animated: boolean }];
+      expect(animated).toBe(true);
+      expect(y).toBeGreaterThan(120);
+      expect(screen.queryByTestId('explore-map')).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(SLIDE_MS - 1); });
+      expect(screen.queryByTestId('explore-map')).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(screen.getByTestId('explore-map')).toBeTruthy();
+    });
+
+    it('has nothing to slide for a list already that far down', async () => {
+      const scroll = await open(500);
+      await act(async () => { fireEvent.click(within(screen.getByTestId('explore-pinned-bar')).getByRole('button', { name: 'Map' })); });
+      expect(scroll).not.toHaveBeenCalled();
+      expect(screen.getByTestId('explore-map')).toBeTruthy();
+    });
+
+    it('lets a second press take the first back: the list, and no map a moment later', async () => {
+      const scroll = await open(120);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Map' })); });
+      await act(async () => { vi.advanceTimersByTime(100); });
+      // Still the list's button: the view has not changed yet.
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Map' })); });
+      expect(scroll).toHaveBeenCalledTimes(2);
+      await act(async () => { vi.advanceTimersByTime(SLIDE_MS - 1); });
+      // The first press's moment has passed and brought nothing.
+      expect(screen.queryByTestId('explore-map')).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(screen.getByTestId('explore-map')).toBeTruthy();
+    });
+
+    it('brings no map to a screen that was left while its list was sliding', async () => {
+      const scroll = await open(120);
+      const stored = vi.spyOn(AsyncStorage, 'setItem');
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Map' })); });
+      expect(scroll).toHaveBeenCalledTimes(1);
+      stored.mockClear();
+      await act(async () => { drawn.unmount(); });
+      await act(async () => { vi.advanceTimersByTime(SLIDE_MS * 2); });
+      expect(stored).not.toHaveBeenCalledWith('citycrew.explore.view', 'map');
+      stored.mockRestore();
+    });
+
+    it('goes at once, without a slide, for a reader who asked for less motion', async () => {
+      motion.still = true;
+      const scroll = await open(120);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Map' })); });
+      expect(scroll).not.toHaveBeenCalled();
+      expect(screen.getByTestId('explore-map')).toBeTruthy();
+    });
+  });
+
+  // Back was a cut while in was a fade: two screens, not two views of
+  // one list (owner, 8 Dec 2026).
+  describe('going back to the list', () => {
+    // The fade out, held: here an animation is over the moment it starts,
+    // and what is under test is the two hundred milliseconds it lasts.
+    // `end()` is its last frame. The fade in is left to run.
+    const heldFade = () => {
+      const real = Animated.timing;
+      const outs: { cfg: Record<string, unknown>; done?: (r: { finished: boolean }) => void; stopped: boolean }[] = [];
+      const spy = vi.spyOn(Animated, 'timing').mockImplementation((value, cfg) => {
+        const { toValue, duration } = cfg as { toValue?: unknown; duration?: unknown };
+        if (toValue !== 0 || duration !== 200) return real(value, cfg);
+        const out = { cfg: cfg as unknown as Record<string, unknown>, done: undefined as ((r: { finished: boolean }) => void) | undefined, stopped: false };
+        outs.push(out);
+        return {
+          start: (cb?: (r: { finished: boolean }) => void) => { out.done = cb; },
+          stop: () => { out.stopped = true; },
+        } as unknown as ReturnType<typeof Animated.timing>;
+      });
+      return { outs, end: () => act(async () => { outs.at(-1)!.done?.({ finished: true }); }), restore: () => spy.mockRestore() };
+    };
+
+    it('fades the map’s body out over a list that is already live, its heading the list’s own', async () => {
+      const fade = heldFade();
+      state.places.data = [place('p1', { lat: 21, lng: 105 })];
+      render(<ExploreScreen navigation={nav()} />);
+      await waitFor(() => expect(screen.getByTestId('explore-map')).toBeTruthy());
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'List' })); });
+      try {
+        // The map is no longer the map: out of reach, unread, bar-less.
+        expect(screen.queryByTestId('explore-map')).toBeNull();
+        const ghost = screen.getByTestId('explore-map-leaving');
+        expect(ghost.getAttribute('aria-hidden')).toBe('true');
+        expect(propsWhere((p) => p.testID === 'explore-map-leaving').pointerEvents).toBe('none');
+        expect(within(ghost).queryByRole('button', { name: 'Map' })).toBeNull();
+        expect(within(ghost).getByTestId('places-map')).toBeTruthy();
+        // One switch on the screen, and it is the list's.
+        expect(screen.getAllByRole('button', { name: 'Map' })).toHaveLength(1);
+        expect(propsWhere((p) => p.testID === 'explore-list-keep').pointerEvents).toBe('auto');
+        expect(fade.outs).toHaveLength(1);
+        expect(fade.outs[0].cfg).toMatchObject({ toValue: 0, duration: 200, useNativeDriver: true });
+        // Faded, it is gone.
+        await fade.end();
+        expect(screen.queryByTestId('explore-map-leaving')).toBeNull();
+        expect(screen.queryByTestId('places-map')).toBeNull();
+      } finally {
+        fade.restore();
+      }
+    });
+
+    it('is the map again, whole, when it is asked back before it has gone', async () => {
+      const fade = heldFade();
+      try {
+        state.places.data = [place('p1', { lat: 21, lng: 105 })];
+        render(<ExploreScreen navigation={nav()} />);
+        await waitFor(() => expect(screen.getByTestId('explore-map')).toBeTruthy());
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'List' })); });
+        expect(screen.getByTestId('explore-map-leaving')).toBeTruthy();
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Map' })); });
+        expect(screen.queryByTestId('explore-map-leaving')).toBeNull();
+        expect(within(screen.getByTestId('explore-map')).getByRole('button', { name: 'List' })).toBeTruthy();
+        // The fade it interrupted was stopped, and its end changes nothing.
+        expect(fade.outs[0].stopped).toBe(true);
+        await fade.end();
+        expect(screen.getByTestId('explore-map')).toBeTruthy();
+      } finally {
+        fade.restore();
+      }
+    });
+
+    it('cuts for a reader who asked for less motion', async () => {
+      motion.still = true;
+      try {
+        state.places.data = [place('p1', { lat: 21, lng: 105 })];
+        render(<ExploreScreen navigation={nav()} />);
+        await waitFor(() => expect(screen.getByTestId('explore-map')).toBeTruthy());
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'List' })); });
+        expect(screen.queryByTestId('explore-map')).toBeNull();
+        expect(screen.queryByTestId('explore-map-leaving')).toBeNull();
+      } finally {
+        motion.still = false;
+      }
+    });
   });
 
   it('fades the map in over the list, and cuts for a reader who asked for less motion', async () => {

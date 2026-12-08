@@ -42,7 +42,7 @@ import { useExploreScroll } from './explore/useExploreScroll';
 import { useExploreRefresh } from './explore/useExploreRefresh';
 import { FilterBar } from './explore/FilterBar';
 import { ExploreList, KeptUnder } from './explore/ExploreList';
-import { ExploreMap } from './explore/ExploreMap';
+import { ExploreMap, useMapLeaving } from './explore/ExploreMap';
 
 /** The list or the map, as remembered: anything stored that is not "map" reads as the list. */
 const VIEW_CODEC: Codec<ExploreView> = { parse: parseView, format: (v) => v };
@@ -117,8 +117,10 @@ export default function ExploreScreen({ navigation }: { navigation: Nav }) {
   // tour: `useExploreScroll` (25 Nov 2026).
   const {
     scrollY, heroH, veilOpacity, listRef, onViewable, viewabilityConfig, pinned, onScroll, nudge,
-    setHeaderH, barH, setBarH,
+    setHeaderH, barH, setBarH, switchView,
   } = useExploreScroll({ navigation, mapMode, pickView, insets, shown, holding, locate, setCityIndex });
+  // The map fading out over the list it gives way to (owner, 8 Dec 2026).
+  const { leaving, gone } = useMapLeaving(mapMode);
   // The two ends of what a reader calls "the app opened": the screen
   // existing at all, and the skeletons giving way to places. Everything
   // between these lines and `city:*`/`catalog:*` in the same log is where
@@ -177,7 +179,7 @@ export default function ExploreScreen({ navigation }: { navigation: Nav }) {
   const bar = (floating: boolean) => (
     <FilterBar
       floating={floating} t={t} insets={insets} setBarH={setBarH} filterCount={filterCount}
-      setFilterOpen={setFilterOpen} mapMode={mapMode} pickView={pickView} cats={cats} picked={picked} pick={pick}
+      setFilterOpen={setFilterOpen} mapMode={mapMode} pickView={switchView} cats={cats} picked={picked} pick={pick}
     />
   );
 
@@ -228,10 +230,11 @@ export default function ExploreScreen({ navigation }: { navigation: Nav }) {
             />
           </KeptUnder>
         )}
-        {!holding && !failedEmpty && mapMode && city && (
+        {!holding && !failedEmpty && (mapMode || leaving) && city && (
           <ExploreMap
             t={t} navigation={navigation} bar={bar(true)} barH={barH} light={light} checkinOn={checkinOn}
             city={city} setCity={setCity} tabClearance={tabClearance} filters={filters}
+            leaving={leaving} onGone={gone}
           />
         )}
         {/* Last, so it draws over the list — in the tab bar's own dock,
