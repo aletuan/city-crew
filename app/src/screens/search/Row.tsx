@@ -2,7 +2,7 @@
 // ceiling (`oversize.js`); the reasoning moved with the code, unchanged.
 
 import React from 'react';
-import { Text, type TextInput } from 'react-native';
+import { Text, View } from 'react-native';
 import CandidateRow from '../../components/CandidateRow';
 import type { Candidates } from '../../lib/candidates';
 import { type Collection, holds, type Place } from '../../lib/data';
@@ -10,14 +10,16 @@ import { namesCities, type CityPick } from '../../lib/searchCities';
 import type { SearchRow } from '../../lib/searchRows';
 import type { Nav } from '../../nav';
 import { SearchPlaceCard } from './parts';
-import { Browse, CollectionRow, Eyebrow, RecentRow, ShelfRow } from './rows';
+import RecentChips from '../../components/RecentChips';
+import { Browse, CollectionRow, Eyebrow, ShelfRow } from './rows';
 import { s } from './styles';
 
 /** What a row needs from the screen. */
 export type RowContext = {
+  /** Every search kept, not only the ones shown: one is dropped from these. */
+  recents: readonly string[];
   keepRecents: (next: string[]) => void;
   setQuery: (q: string) => void;
-  inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
   cats: string[];
   now: Date;
   tz: string;
@@ -39,17 +41,21 @@ export type RowContext = {
 /** One row of the list, whichever kind it is. */
 export function Row({ item, at }: { item: SearchRow; at: RowContext }) {
   const {
-    keepRecents, setQuery, inputRef, cats, now, tz, inList, navigation, google, picked, setPicked,
+    recents, keepRecents, setQuery, cats, now, tz, inList, navigation, google, picked, setPicked,
     noteSearch, placeIndex, pick, cityName, list, listTitle, openPlace, togglePlace,
   } = at;
-  if (item.kind === 'eyebrow') return <Eyebrow label={item.label} clear={item.clear} onClear={() => keepRecents([])} />;
-  if (item.kind === 'recent') {
+  if (item.kind === 'eyebrow') return <Eyebrow label={item.label} />;
+  if (item.kind === 'recents') {
     return (
-      <RecentRow
-        term={item.term}
-        onRun={() => setQuery(item.term)}
-        onEdit={() => { setQuery(item.term); inputRef.current?.focus(); }}
-      />
+      <View style={s.recents}>
+        <RecentChips
+          terms={item.terms}
+          onPick={setQuery}
+          onForget={(term) => keepRecents(recents.filter((r) => r !== term))}
+          onClear={() => keepRecents([])}
+          testID="search-recents"
+        />
+      </View>
     );
   }
   if (item.kind === 'chips') return <Browse cats={cats} onPick={setQuery} />;

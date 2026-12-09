@@ -509,29 +509,24 @@ describe('recent searches', () => {
     expect(screen.getByTestId('search-result-0').textContent).toContain('Phở 10 Lý Quốc Sư');
   });
 
-  // One button inside another is one element to VoiceOver: the ↗ used to
-  // sit inside the row's own button and could not be reached by it.
-  it('keeps the ↗ beside the row\'s button, not inside it', async () => {
-    await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(['cong']));
+  // Chips since 9 Dec 2026 (`RecentChips`): one is dropped, or all of
+  // them, from under Edit, and from the whole memory, not the three shown.
+  it('forgets one search under Edit, out of everything kept', async () => {
+    await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(['a1', 'a2', 'a3', 'a4']));
     mount();
-    const row = await screen.findByRole('button', { name: 'cong' });
-    const edit = screen.getByRole('button', { name: 'Edit this search' });
-    expect(row.contains(edit)).toBe(false);
-    expect(edit.contains(row)).toBe(false);
+    fireEvent.click(await screen.findByTestId('search-recents-edit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a2' }));
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(RECENTS_KEY, JSON.stringify(['a1', 'a3', 'a4']));
+    // The next one kept takes its place.
+    expect(screen.getByRole('button', { name: 'Remove a4' })).toBeTruthy();
+    expect(input().value).toBe('');
   });
 
-  it('lifts a term into the box for editing, and focuses it', async () => {
-    await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(['cong']));
-    mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit this search' }));
-    expect(input().value).toBe('cong');
-    expect(document.activeElement).toBe(input());
-  });
-
-  it('forgets every remembered search on Clear', async () => {
+  it('forgets every remembered search on Clear all', async () => {
     await AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(['cong', 'pho']));
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Clear recent searches' }));
+    fireEvent.click(await screen.findByTestId('search-recents-edit'));
+    fireEvent.click(screen.getByTestId('search-recents-clear'));
     expect(screen.queryByText('Recent')).toBeNull();
     expect(screen.queryByRole('button', { name: 'cong' })).toBeNull();
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(RECENTS_KEY, '[]');

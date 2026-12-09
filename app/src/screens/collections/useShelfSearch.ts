@@ -125,12 +125,13 @@ export function useShelfSearch() {
     const next = rememberSearch(recents, query);
     if (next !== recents) keepRecents(next);
   };
+  const forget = (term: string) => keepRecents(recents.filter((r) => r !== term));
   const suggestions = recents
     .filter((term) => term.toLowerCase().includes(q.toLowerCase()) && term.trim() !== q)
     .slice(0, RECENTS_SHOWN);
 
   return {
     query, setQuery, q, panel, setPanel, kind, setKind, open, inputRef,
-    cancel, answered, fold, openSearch, noteSearch, suggestions, keepRecents,
+    cancel, answered, fold, openSearch, noteSearch, suggestions, keepRecents, forget,
   };
 }

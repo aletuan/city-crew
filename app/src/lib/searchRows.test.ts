@@ -39,23 +39,26 @@ describe('buildSearchRows — before a word is typed', () => {
     const b = place('b');
     expect(keys({
       recents: ['pho'], cats: ['cafes'], popular: [b], latest: [a],
-    })).toEqual(['z-recent', 'rc-pho', 'z-browse', 'z-chips', 'z-popular', 'mp-b', 'z-latest', 'la-a']);
+    })).toEqual(['z-recent', 'z-browse', 'z-chips', 'z-popular', 'mp-b', 'z-latest', 'la-a']);
   });
 
   it('shows only as many remembered searches as the box holds', () => {
     const recents = Array.from({ length: RECENTS_SHOWN + 2 }, (_, i) => `q${i}`);
-    expect(keys({ recents }).filter((k) => k.startsWith('rc-'))).toHaveLength(RECENTS_SHOWN);
+    const rows = buildSearchRows(input({ recents }), en);
+    expect(rows[0]).toEqual({ kind: 'recents', key: 'z-recent', terms: recents.slice(0, RECENTS_SHOWN) });
   });
 
-  it('marks the recents as clearable, and nothing else', () => {
+  // One row of chips with its own head (9 Dec 2026), not an eyebrow
+  // over a column of rows.
+  it('hands the recents over as one row, and gives the rest their eyebrows', () => {
     const rows = buildSearchRows(input({ recents: ['x'], popular: [place('a')] }), en);
-    expect(rows[0]).toEqual({ kind: 'eyebrow', key: 'z-recent', label: 'Recent', clear: true });
-    expect(rows[2]).toEqual({ kind: 'eyebrow', key: 'z-popular', label: 'Most popular' });
+    expect(rows[0]).toEqual({ kind: 'recents', key: 'z-recent', terms: ['x'] });
+    expect(rows[1]).toEqual({ kind: 'eyebrow', key: 'z-popular', label: 'Most popular' });
   });
 
   // The terms decide, not the raw text: spaces typed are not a search.
   it('stays the zero-state for a query of only spaces', () => {
-    expect(keys({ terms: [], query: '   ', recents: ['pho'] })).toEqual(['z-recent', 'rc-pho']);
+    expect(keys({ terms: [], query: '   ', recents: ['pho'] })).toEqual(['z-recent']);
   });
 
   // The zero-state never mixes with results, and results never with it.

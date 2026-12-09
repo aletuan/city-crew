@@ -209,7 +209,7 @@ export default function CollectionsScreen({ navigation, route }: {
 
   const {
     query, setQuery, q, panel, setPanel, kind, setKind, open, inputRef,
-    cancel, answered, fold, openSearch, noteSearch, suggestions, keepRecents,
+    cancel, answered, fold, openSearch, noteSearch, suggestions, keepRecents, forget,
   } = useShelfSearch();
 
   const { sharedSlugs, kindChoices, asked, kindCounts, wordsCount, reasonFor, sifted } = useShelfSift({
@@ -246,7 +246,7 @@ export default function CollectionsScreen({ navigation, route }: {
   // What the header reads of the screen — see `collections/header`.
   const head: ShelfHead = {
     session, pinned, topHRef, tabsYRef, startNew, onYours, holding, open, headerExpanded, inputRef,
-    query, setQuery, setPanel, noteSearch, cancel, panel, suggestions, keepRecents, answered,
+    query, setQuery, setPanel, noteSearch, cancel, panel, suggestions, keepRecents, forget, answered,
     community, mine, shared, communityRef, tab, pickTab, communityView, pickCommunityView,
     kindChoices, kind, kindCounts, setKind, wordsCount,
   };
