@@ -42,10 +42,10 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, type TextInput, View } from 'react-native';
-import { Glyph, ICON } from '../components/ui/glyph';
 import ActionSheet, { type SheetAction } from '../components/ActionSheet';
-import { Card, Empty, PressableScale, Screen, UnderlineChoice, useTabBarClearance } from '../components/ui';
+import { Card, Empty, Screen, UnderlineChoice, useTabBarClearance } from '../components/ui';
 import SearchField from '../components/SearchField';
+import RecentChips from '../components/RecentChips';
 import { CATEGORIES, categoryLabel } from '../lib/categories';
 import {
   type Checkin, filterVisits, monthTitle, textMatches, visitCategories, visitCities, visitSections, visitSummary,
@@ -230,35 +230,13 @@ export default function VisitedScreen({ navigation }: { navigation: Nav }) {
         </View>
         {open && (
           <View style={s.panel} testID="visits-panel">
-            {suggestions.length > 0 && (
-              <Card style={s.recents}>
-                <View style={s.legendRow}>
-                  <Text style={s.legend}>{t('Suggestions', 'Gợi ý', '候補', '推荐', '推薦')}</Text>
-                  <PressableScale
-                    onPress={() => keepRecents([])}
-                    scaleTo={0.92}
-                    hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('Clear suggestions', 'Xoá gợi ý', '候補を消去', '清除推荐', '清除推薦')}
-                  >
-                    <Text style={s.clear}>{t('Clear', 'Xoá', '消去', '清除', '清除')}</Text>
-                  </PressableScale>
-                </View>
-                {suggestions.map((term) => (
-                  <PressableScale
-                    key={term}
-                    contentStyle={s.suggestion}
-                    scaleTo={0.97}
-                    onPress={() => { setQuery(term); answered(); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={term}
-                  >
-                    <Glyph name="search-outline" size={ICON.action} color={colors.textTertiary} />
-                    <Text style={s.suggestionText} numberOfLines={1}>{term}</Text>
-                  </PressableScale>
-                ))}
-              </Card>
-            )}
+            <RecentChips
+              terms={suggestions}
+              onPick={(term) => { setQuery(term); answered(); }}
+              onForget={(term) => keepRecents(recents.filter((r) => r !== term))}
+              onClear={() => keepRecents([])}
+              testID="visits-recents"
+            />
             {cityChoices.length > 1 && (
               <View style={s.group}>
                 <Text style={s.legend}>{t('City', 'Thành phố', '都市', '城市', '城市')}</Text>
@@ -352,22 +330,17 @@ const s = StyleSheet.create({
   // The panel on the page's own ground, as the Collections screen's is
   // (25 Oct 2026): the rows fade into the page, and a card's ground —
   // translucent in every dark look — is not one a fade can end in. The
-  // suggestions, a list rather than a row, keep the card.
+  // suggestions are chips on it too since 9 Dec 2026 (`RecentChips`).
   panel: { gap: space.headingToContent },
-  recents: { padding: space.cardPadding, gap: 10 },
   group: { gap: 10 },
   // The list's own padding taken back, so a row runs to the screen's
   // edges as Explore's does; `UnderlineChoice` brings the page's margin
   // back inside itself.
   bleed: { marginHorizontal: -space.page },
-  legendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   // The reference's group labels: quiet, sentence case, not the
-  // uppercase eyebrow the months wear — these name parts of one card,
+  // uppercase eyebrow the months wear — these name parts of one panel,
   // not sections of the page.
   legend: { color: colors.textSecondary, fontSize: 14, fontWeight: font.semibold },
-  clear: { color: colors.accent, fontSize: 14, fontWeight: font.semibold },
-  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  suggestionText: { flex: 1, color: colors.text, fontSize: 16 },
   month: { gap: 8 },
   eyebrow: {
     color: colors.textTertiary, fontSize: 13, fontWeight: font.semibold,

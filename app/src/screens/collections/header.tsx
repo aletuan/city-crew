@@ -13,12 +13,13 @@ import type React from 'react';
 import { View, Text, type TextInput } from 'react-native';
 import SearchField from '../../components/SearchField';
 import { HeaderAdd } from '../../components/add';
-import { Card, PressableScale, ScreenTitle, UnderlineChoice, WordTabs } from '../../components/ui';
+import { PressableScale, ScreenTitle, UnderlineChoice, WordTabs } from '../../components/ui';
 import { Glyph, ICON } from '../../components/ui/glyph';
 import { CATEGORIES, categoryLabel } from '../../lib/categories';
 import type { Collection } from '../../lib/data';
 import { useI18n } from '../../lib/i18n';
 import { colors } from '../../theme';
+import RecentChips from '../../components/RecentChips';
 import { s } from './styles';
 
 /**
@@ -63,6 +64,8 @@ export type ShelfHead = {
   panel: boolean;
   suggestions: string[];
   keepRecents: (terms: string[]) => void;
+  /** Drop one remembered term. */
+  forget: (term: string) => void;
   answered: () => void;
   community: Collection[];
   mine: { loaded: boolean; data: unknown[] };
@@ -286,38 +289,17 @@ export function ShelfTop({ h, floating = false }: { h: ShelfHead; floating?: boo
 
 /** The terms searched before, under the open box; nothing when there are none. */
 function Suggestions({ h, floating }: { h: ShelfHead; floating: boolean }) {
-  const { t } = useI18n();
-  const { suggestions, keepRecents, setQuery, answered } = h;
+  const { suggestions, keepRecents, forget, setQuery, answered } = h;
   if (suggestions.length === 0) return null;
   return (
-    <View style={s.panel} testID={floating ? 'collections-floating-panel' : 'collections-panel'}>
-      <Card style={s.recents}>
-        <View style={s.legendRow}>
-          <Text style={s.legend}>{t('Suggestions', 'Gợi ý', '候補', '推荐', '推薦')}</Text>
-          <PressableScale
-            onPress={() => keepRecents([])}
-            scaleTo={0.92}
-            hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel={t('Clear suggestions', 'Xoá gợi ý', '候補を消去', '清除推荐', '清除推薦')}
-          >
-            <Text style={s.clear}>{t('Clear', 'Xoá', '消去', '清除', '清除')}</Text>
-          </PressableScale>
-        </View>
-        {suggestions.map((term) => (
-          <PressableScale
-            key={term}
-            contentStyle={s.suggestion}
-            scaleTo={0.97}
-            onPress={() => { setQuery(term); answered(); }}
-            accessibilityRole="button"
-            accessibilityLabel={term}
-          >
-            <Glyph name="search-outline" size={ICON.action} color={colors.textTertiary} />
-            <Text style={s.suggestionText} numberOfLines={1}>{term}</Text>
-          </PressableScale>
-        ))}
-      </Card>
+    <View style={[s.panel, s.recents]} testID={floating ? 'collections-floating-panel' : 'collections-panel'}>
+      <RecentChips
+        terms={suggestions}
+        onPick={(term) => { setQuery(term); answered(); }}
+        onForget={forget}
+        onClear={() => keepRecents([])}
+        testID="collections-recents"
+      />
     </View>
   );
 }

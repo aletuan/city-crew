@@ -51,16 +51,9 @@ export const s = StyleSheet.create({
     color: colors.textTertiary, fontSize: 13, fontWeight: font.semibold,
     letterSpacing: 1.1, textTransform: 'uppercase',
   },
-  clear: { color: colors.accent, fontSize: 14, fontWeight: font.semibold },
-  recentRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: space.page,
-  },
-  // The words' button takes the row's height, so the tap target is the
-  // same band it was when the whole row was one button.
-  recentHit: { flex: 1 },
-  recentMain: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
-  recentTerm: { flex: 1, color: colors.text, fontSize: 16 },
+  // The remembered searches (`RecentChips`), at the page's margin and
+  // the eyebrows' distance from what is above them.
+  recents: { paddingHorizontal: space.page, marginTop: 18 },
   // 8 at the sides, not the page's 20: the cells have no ground, so what
   // lines up with the page is the first word, centred in its cell — and
   // the 24pt it gives back is what keeps "Thiên nhiên" on one line.

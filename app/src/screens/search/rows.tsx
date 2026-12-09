@@ -23,69 +23,10 @@ import { s } from './styles';
 /** A zero-state section's eyebrow, and Clear beside Recent. `onClear` is
  *  only for the one with Clear: the check-in picker's shelves have none
  *  (`person/CheckinPicker`). */
-export function Eyebrow({ label, clear, onClear }: { label: string; clear?: boolean; onClear?: () => void }) {
-  const { t } = useI18n();
+export function Eyebrow({ label }: { label: string }) {
   return (
     <View style={s.eyebrowRow}>
       <Text style={s.eyebrow}>{label}</Text>
-      {/* Clear wipes the whole memory — the reference design has
-          no per-row delete, and a memory you can prune one line
-          at a time invites tidying a list that exists to be
-          overwritten anyway. */}
-      {clear ? (
-        <PressableScale
-          onPress={onClear}
-          scaleTo={0.92}
-          hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel={t('Clear recent searches', 'Xoá tìm kiếm gần đây', '最近の検索を消去', '清除最近搜索', '清除最近搜尋')}
-        >
-          <Text style={s.clear}>{t('Clear', 'Xoá', '消去', '清除', '清除')}</Text>
-        </PressableScale>
-      ) : null}
-    </View>
-  );
-}
-
-/** One remembered search. */
-export function RecentRow({ term, onRun, onEdit }: { term: string; onRun: () => void; onEdit: () => void }) {
-  const { t } = useI18n();
-  return (
-    // Two promises on one row, the standard split: the words
-    // re-run the search as typed, the ↗ only lifts the term into
-    // the box so it can be edited before it runs.
-    //
-    // Siblings, not one inside the other. The ↗ used to sit
-    // inside the row's own button, and a button with a label is
-    // a single element to VoiceOver — the ↗ inside it could not
-    // be reached at all (and on the web it was a <button> in a
-    // <button>, which is not valid HTML).
-    <View style={s.recentRow}>
-      <PressableScale
-        style={s.recentHit}
-        contentStyle={s.recentMain}
-        scaleTo={0.97}
-        onPress={onRun}
-        accessibilityRole="button"
-        accessibilityLabel={term}
-      >
-        <Glyph name="time-outline" size={ICON.action} color={colors.textTertiary} />
-        <Text style={s.recentTerm} numberOfLines={1}>{term}</Text>
-      </PressableScale>
-      <PressableScale
-        onPress={onEdit}
-        scaleTo={0.85}
-        hitSlop={{ top: 12, bottom: 12, left: 14, right: 14 }}
-        accessibilityRole="button"
-        accessibilityLabel={t('Edit this search', 'Sửa tìm kiếm này', 'この検索を編集', '编辑此搜索', '編輯此搜尋')}
-      >
-        <Glyph
-          name="arrow-up"
-          size={ICON.action}
-          color={colors.textTertiary}
-          style={{ transform: [{ rotate: '45deg' }] }}
-        />
-      </PressableScale>
     </View>
   );
 }

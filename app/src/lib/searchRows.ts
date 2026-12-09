@@ -27,8 +27,10 @@ export type SearchRow =
   // The zero-state — what the screen offers before anyone has typed.
   // Small-caps section marks (`eyebrow`), the remembered searches, one
   // row of category chips, and the ranked "most popular" places.
-  | { kind: 'eyebrow'; key: string; label: string; clear?: boolean }
-  | { kind: 'recent'; key: string; term: string }
+  | { kind: 'eyebrow'; key: string; label: string }
+  /** The searches remembered, one row of chips with its own head
+   *  (`RecentChips`); a column of rows under an eyebrow until 9 Dec 2026. */
+  | { kind: 'recents'; key: string; terms: string[] }
   | { kind: 'chips'; key: string }
   | { kind: 'popular'; key: string; place: Place }
   // Same row, different question: 'popular' answers "what is good
@@ -74,12 +76,7 @@ export function buildSearchRows(
   // yields to results — the sections below never mix with them.
   if (terms.length === 0) {
     const out: SearchRow[] = [];
-    if (recents.length) {
-      out.push({ kind: 'eyebrow', key: 'z-recent', label: t('Recent', 'Gần đây', '最近', '最近', '最近'), clear: true });
-      for (const term of recents.slice(0, RECENTS_SHOWN)) {
-        out.push({ kind: 'recent', key: `rc-${term}`, term });
-      }
-    }
+    if (recents.length) out.push({ kind: 'recents', key: 'z-recent', terms: recents.slice(0, RECENTS_SHOWN) });
     if (cats.length) {
       out.push({ kind: 'eyebrow', key: 'z-browse', label: t('Browse', 'Duyệt theo', 'カテゴリー', '分类', '分類') });
       out.push({ kind: 'chips', key: 'z-chips' });

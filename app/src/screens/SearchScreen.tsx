@@ -111,7 +111,7 @@ export default function SearchScreen({ navigation, route }: { navigation: Nav; r
 
   // Everything a row reads from the screen (`Row`).
   const at: RowContext = {
-    keepRecents, setQuery, inputRef, cats, now, tz: homeCity?.tz ?? DEFAULT_TZ, inList, navigation, google,
+    recents, keepRecents, setQuery, cats, now, tz: homeCity?.tz ?? DEFAULT_TZ, inList, navigation, google,
     picked, setPicked, noteSearch, placeIndex, pick, cityName, list, listTitle, openPlace, togglePlace,
   };
 

@@ -429,9 +429,9 @@ describe('VisitedScreen', () => {
       await AsyncStorage.setItem(VISIT_RECENTS_KEY, JSON.stringify(['pizza', 'cong', 'x1', 'x2', 'x3', 'x4']));
       data.visits.data = many();
       show();
-      expect(screen.queryByText('Suggestions')).toBeNull();
+      expect(screen.queryByText('Recent')).toBeNull();
       open();
-      expect(await screen.findByText('Suggestions')).toBeTruthy();
+      expect(await screen.findByText('Recent')).toBeTruthy();
       // Three at most, newest first, as the catalog's box shows them.
       expect(screen.getByRole('button', { name: 'x1' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'x2' })).toBeNull();
@@ -444,9 +444,13 @@ describe('VisitedScreen', () => {
       // The word in the box is not suggested back to itself.
       expect(screen.queryByRole('button', { name: 'pizza' })).toBeNull();
       type('');
-      fireEvent.click(screen.getByRole('button', { name: 'Clear suggestions' }));
+      // One goes under Edit, out of all six kept; then all of them.
+      fireEvent.click(screen.getByTestId('visits-recents-edit'));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove cong' }));
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(VISIT_RECENTS_KEY, JSON.stringify(['pizza', 'x1', 'x2', 'x3', 'x4']));
+      fireEvent.click(screen.getByTestId('visits-recents-clear'));
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(VISIT_RECENTS_KEY, '[]');
-      expect(screen.queryByText('Suggestions')).toBeNull();
+      expect(screen.queryByText('Recent')).toBeNull();
     });
 
     it('remembers a search once a row is opened or the return key is pressed, never a keystroke', async () => {
@@ -455,7 +459,7 @@ describe('VisitedScreen', () => {
       data.visits.data = many();
       const { raw } = show();
       open();
-      await screen.findByText('Suggestions');
+      await screen.findByText('Recent');
       type('bu');
       type('bun');
       expect(AsyncStorage.setItem).not.toHaveBeenCalled();

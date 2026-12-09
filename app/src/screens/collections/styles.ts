@@ -157,14 +157,10 @@ export const s = StyleSheet.create({
   // translucent in every dark look — would not match. The suggestions,
   // words in a list rather than a row, keep the card.
   panel: { marginBottom: 14, gap: space.headingToContent },
-  recents: { marginHorizontal: space.page, padding: space.cardPadding, gap: 10 },
+  // The chips on the page's own ground (9 Dec 2026): a card until then.
+  recents: { marginHorizontal: space.page },
   group: { gap: 10 },
   onPage: { marginHorizontal: space.page },
-  legendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  legend: { color: colors.textSecondary, fontSize: 14, fontWeight: font.semibold },
-  clear: { color: colors.accent, fontSize: 14, fontWeight: font.semibold },
-  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  suggestionText: { flex: 1, color: colors.text, fontSize: 16 },
   // Under the box, where the panel was, with the box's own margins: the
   // review board's folded filter (owner, 25 Oct 2026) — no chips, the
   // glyph and the words, a hairline between them, a ✕ after each word.

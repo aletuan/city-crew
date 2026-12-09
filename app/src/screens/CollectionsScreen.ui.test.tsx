@@ -1287,7 +1287,7 @@ describe('CollectionsScreen — search', () => {
     await AsyncStorage.setItem('citycrew.recentCollectionSearches', JSON.stringify(['rooftops']));
     state.cols.data = [col('rooftops', ['a'], { title_en: 'Rooftops' })];
     show();
-    await waitFor(() => { open(); expect(screen.getByText('Suggestions')).toBeTruthy(); });
+    await waitFor(() => { open(); expect(screen.getByText('Recent')).toBeTruthy(); });
     fireEvent.click(screen.getByRole('button', { name: 'rooftops' }));
     expect(box().value).toBe('rooftops');
     type('coffee');
@@ -1297,11 +1297,16 @@ describe('CollectionsScreen — search', () => {
     });
     // Offered narrowed by what is typed, never the word already in the box.
     open();
-    expect(screen.queryByText('Suggestions')).toBeNull();
+    expect(screen.queryByText('Recent')).toBeNull();
     type('');
     expect(screen.getByRole('button', { name: 'coffee' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear suggestions' }));
-    expect(screen.queryByText('Suggestions')).toBeNull();
+    // One goes under Edit, and the other stays; then all of them.
+    fireEvent.click(screen.getByTestId('collections-recents-edit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove coffee' }));
+    expect(screen.queryByRole('button', { name: 'Remove coffee' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove rooftops' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('collections-recents-clear'));
+    expect(screen.queryByText('Recent')).toBeNull();
     await AsyncStorage.removeItem('citycrew.recentCollectionSearches');
   });
 });
