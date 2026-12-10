@@ -145,7 +145,21 @@ export const s = StyleSheet.create({
   // The kinds in a column that wraps, the Map button fixed to its right,
   // 12 from the last kind.
   kindsLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  kindsLeft: { flex: 1 },
+  // One line of kinds stands on the Map button's centre line (owner,
+  // 10 Dec 2026). Top to top, as it was, the words sat 4pt above it: a
+  // kind is its word between two 4pt paddings and a 2pt rule under them
+  // (`KindPill` › `rule`), 26 or so in all with the word's centre 12
+  // down, beside a button of 32 whose centre is 16 down — measured the
+  // same on the owner's screenshot, 13px at 3×. So the column is at
+  // least the button's height and centres what it holds, and 2pt of
+  // padding above answers the rule below, which puts the word's centre
+  // on the column's whatever the font makes of 13pt.
+  //
+  // The row still aligns at the top, so with kinds on two lines the
+  // button stays beside the first and does not drift to the middle of
+  // the pair; the first line is then 2pt above the button's centre,
+  // where it was 4.
+  kindsLeft: { flex: 1, minHeight: CHIP_H, justifyContent: 'center', paddingTop: 2 },
   // Explore's switch to its map, to the figure (`explore/styles` ›
   // `viewBtn`): a chip's height, and the 6pt slop makes the target 44.
   // `flexShrink: 0` so a long row of kinds wraps beside it and never

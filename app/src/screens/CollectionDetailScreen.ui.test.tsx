@@ -2813,6 +2813,10 @@ describe('the chips', () => {
       expect(line.children).toHaveLength(2);
       expect(viewStyleOf(line)).toMatchObject({ flexDirection: 'row', alignItems: 'flex-start', gap: 12 });
       expect(viewStyleOf(kindsColumn).flex).toBe(1);
+      // One line of kinds on the pill's centre line (owner, 10 Dec 2026):
+      // the column is the pill's height and centres what it holds, with
+      // 2pt above to answer the 2pt rule under a kind's word.
+      expect(viewStyleOf(kindsColumn)).toMatchObject({ minHeight: 32, justifyContent: 'center', paddingTop: 2 });
       expect(viewStyleOf(screen.getByTestId('collection-kinds')).flexWrap).toBe('wrap');
       // A chip's height, and never squeezed by a long row of kinds.
       const drawn = propsWhere((p) => p.testID === 'collection-map-door').contentStyle as Record<string, unknown>;

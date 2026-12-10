@@ -25,6 +25,23 @@
 // box already does it: the term runs into the box, where it can be
 // changed.
 //
+// ── the head's three words ──
+//
+// Bare words at first, as Threads has them: Edit and Clear all grey, Done
+// in the accent. On the device they read as captions, not controls, and
+// nothing set the destructive one apart from the way out but its place
+// (owner, 10 Dec 2026, who chose this from two drawings). So: a pen
+// before Edit — a pen is a button that edits, which is why the bio's row
+// was refused one (`ui/glyph`) and why this takes it; Clear all in the
+// theme's `bad`, the colour every other removal in the app is written in;
+// Done a tick in a well of the accent, the only filled thing in the row,
+// because it is the one to reach for. Rejected with it: the three as bare
+// icon discs — a bin and a tick side by side, 44pt apart, is the mistake
+// the words were there to prevent.
+//
+// Every colour is the theme's (`accent`, `accentSoft`, `bad`), so the row
+// follows the look chosen on the profile page.
+//
 // Still `RECENTS_SHOWN` of them (owner, the same day): chips would fit
 // all eight kept, and three was held — a memory is a shortcut, not a
 // history.
@@ -62,22 +79,26 @@ export default function RecentChips({ terms, onPick, onForget, onClear, testID =
               onPress={onClear} scaleTo={0.92} hitSlop={WORD_SLOP}
               accessibilityRole="button" testID={`${testID}-clear`}
             >
-              <Text style={s.quiet}>{t('Clear all', 'Xoá hết', 'すべて消去', '全部清除', '全部清除')}</Text>
+              <Text style={s.clear}>{t('Clear all', 'Xoá hết', 'すべて消去', '全部清除', '全部清除')}</Text>
             </PressableScale>
             <PressableScale
-              onPress={() => setEditing(false)} scaleTo={0.92} hitSlop={WORD_SLOP}
+              onPress={() => setEditing(false)} scaleTo={0.94} hitSlop={CHIP_SLOP}
+              contentStyle={s.doneWell}
               accessibilityRole="button" testID={`${testID}-done`}
             >
+              <Glyph name="checkmark" size={ICON.meta} color={colors.accent} />
               <Text style={s.done}>{t('Done', 'Xong', '完了', '完成', '完成')}</Text>
             </PressableScale>
           </View>
         ) : (
           <PressableScale
             onPress={() => setEditing(true)} scaleTo={0.92} hitSlop={WORD_SLOP}
+            contentStyle={s.edit}
             accessibilityRole="button"
             accessibilityLabel={t('Edit recent searches', 'Sửa tìm kiếm gần đây', '最近の検索を編集', '编辑最近搜索', '編輯最近搜尋')}
             testID={`${testID}-edit`}
           >
+            <Glyph name="pencil-outline" size={ICON.meta} color={colors.textSecondary} />
             <Text style={s.quiet}>{t('Edit', 'Sửa', '編集', '编辑', '編輯')}</Text>
           </PressableScale>
         )}
@@ -111,10 +132,16 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   // The boxes' group label, as it stood over the rows.
   legend: { color: colors.textSecondary, fontSize: 14, fontWeight: font.semibold },
-  words: { flexDirection: 'row', alignItems: 'center', gap: 20 },
-  // Edit and Clear all are quiet and Done alone takes the accent: Done is
-  // the way out, and the one beside it is the one not to press by habit.
+  words: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   quiet: { color: colors.textSecondary, fontSize: 14, fontWeight: font.medium },
+  clear: { color: colors.bad, fontSize: 14, fontWeight: font.medium },
+  doneWell: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    // A button, so on the button scale: the chip's 32 (`controlHeights`).
+    height: CHIP_H, paddingHorizontal: 12, borderRadius: CHIP_H / 2,
+    backgroundColor: colors.accentSoft,
+  },
   done: { color: colors.accent, fontSize: 14, fontWeight: font.semibold },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // A long term gives way rather than pushing the row past the margin.

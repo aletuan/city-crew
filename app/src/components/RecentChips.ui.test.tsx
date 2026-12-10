@@ -9,7 +9,15 @@ import { cleanup, fireEvent, render, screen } from '../uitest/render';
 
 vi.mock('../lib/i18n', () => ({ useI18n: () => ({ lang: 'en', t: (en: string) => en }) }));
 
+import { colors } from '../theme';
 import RecentChips from './RecentChips';
+
+/** A theme colour as the browser reports it. */
+const rgb = (value: unknown) => {
+  const probe = document.createElement('span');
+  probe.style.color = String(value);
+  return probe.style.color;
+};
 
 const onPick = vi.fn();
 const onForget = vi.fn();
@@ -52,6 +60,28 @@ describe('RecentChips', () => {
     expect(screen.getByTestId('recents-edit')).toBeTruthy();
     fireEvent.click(chips()[0]);
     expect(onPick).toHaveBeenCalledWith('pho');
+  });
+
+  // The head's words are drawn as what they are (owner, 10 Dec 2026): a
+  // pen on Edit, Clear all in the theme's warning ink, Done a tick in a
+  // well of the theme's accent.
+  it('marks Edit with a pen, Clear all as a removal and Done as the way out, in the theme’s colours', () => {
+    show(['pho']);
+    const edit = screen.getByTestId('recents-edit');
+    expect(edit.querySelector('[data-icon="pencil-outline"]')).not.toBeNull();
+    expect(edit.textContent).toBe('Edit');
+    fireEvent.click(edit);
+    const clear = screen.getByText('Clear all');
+    expect(getComputedStyle(clear).color).toBe(rgb(colors.bad));
+    const done = screen.getByTestId('recents-done');
+    const tick = done.querySelector('[data-icon="checkmark"]')!;
+    expect(tick).not.toBeNull();
+    const well = getComputedStyle(tick.parentElement!);
+    expect(well.backgroundColor).toBe(rgb(colors.accentSoft));
+    expect(well.height).toBe('32px');
+    expect(getComputedStyle(screen.getByText('Done')).color).toBe(rgb(colors.accent));
+    // Clear all carries no glyph: the word is the warning.
+    expect(screen.getByTestId('recents-clear').querySelector('[data-icon]')).toBeNull();
   });
 
   it('clears them all only from under Edit', () => {
