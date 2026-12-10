@@ -65,6 +65,20 @@ describe('MapPlaceCard', () => {
   // The pin under this strip is the branch; the name line is the brand.
   // No bookmark (owner, 23 Nov 2026, the evening after it went in): the
   // strip's only buttons are itself and its route.
+  // In the map's sheet (owner, 9–10 Dec 2026) the shell is the ground.
+  it('draws no ground, edge or gutter of its own when it is bare, and its own otherwise', () => {
+    const face = () => screen.getByRole("button", { name: /Cộng Cà Phê/ });
+    const first = render(<MapPlaceCard place={place()} distanceKm={0.8} kind={null} now={NOON} onPress={() => {}} />);
+    const own = { gutter: getComputedStyle(face()).marginLeft, edge: getComputedStyle(face().firstElementChild!).borderTopWidth };
+    expect(own.gutter).not.toBe('0px');
+    first.unmount();
+    render(<MapPlaceCard place={place()} distanceKm={0.8} kind={null} now={NOON} onPress={() => {}} bare />);
+    expect(getComputedStyle(face()).marginLeft).toBe('0px');
+    const inner = getComputedStyle(face().firstElementChild!);
+    expect([inner.borderTopWidth, inner.backgroundColor]).toEqual(['0px', 'rgba(0, 0, 0, 0)']);
+    expect(own.edge).not.toBe('0px');
+  });
+
   it('keeps nothing: no bookmark on the strip', () => {
     render(<MapPlaceCard place={place()} distanceKm={0.8} kind={null} now={NOON} onPress={() => {}} />);
     expect(screen.queryByRole('button', { name: /collection/i })).toBeNull();

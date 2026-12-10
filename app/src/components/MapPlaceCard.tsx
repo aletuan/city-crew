@@ -154,7 +154,12 @@ function swipeActions(swipe: { next?: () => void; previous?: () => void } | unde
   };
 }
 
-export default function MapPlaceCard({ place, distanceKm, kind, now, onPress, swipe, inset = true }: {
+/** The card's two outsides, here so the card itself has no more ways
+ *  through it than it had (`oversize.js`: it stood at the ceiling). */
+const gutterOf = (bare?: boolean) => (bare ? undefined : s.gutter);
+const faceOf = (bare?: boolean) => (bare ? [s.card, s.bare] : s.card);
+
+export default function MapPlaceCard({ place, distanceKm, kind, now, onPress, swipe, inset = true, bare }: {
   place: Place;
   /** Null when there is no fix to measure from — the figure is then left
    *  out rather than written as zero. */
@@ -173,6 +178,9 @@ export default function MapPlaceCard({ place, distanceKm, kind, now, onPress, sw
   swipe?: { next?: () => void; previous?: () => void };
   /** The page gutter round the card. A deck lays its own out. */
   inset?: boolean;
+  /** Inside a shell that is the ground and the edge (the map's sheet):
+   *  no gutter, no ground, no border of its own. */
+  bare?: boolean;
 }) {
   const { t, lang } = useI18n();
   // Read here rather than passed in: the reader's own, from a provider
@@ -224,7 +232,7 @@ export default function MapPlaceCard({ place, distanceKm, kind, now, onPress, sw
     <PressableScale
       onPress={onPress} accessibilityRole="button" accessibilityLabel={spoken}
       {...swipeActions(swipe, t)}
-      style={inset ? s.gutter : undefined} contentStyle={s.card}>
+      style={inset ? gutterOf(bare) : undefined} contentStyle={faceOf(bare)}>
       <View style={s.thumb}>
         {cover
           ? <Image source={{ uri: cover.photo_uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -265,6 +273,8 @@ const s = StyleSheet.create({
   // animated inner view: that keeps the page gutters outside the tap
   // target, so a press beside the strip does not open the place.
   gutter: { marginHorizontal: space.page },
+  // In the map's sheet: the shell is the ground and the edge.
+  bare: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingTop: 4 },
   card: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 12,
     padding: 10,

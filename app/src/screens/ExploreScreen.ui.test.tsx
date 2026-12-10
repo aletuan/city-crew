@@ -69,6 +69,8 @@ vi.mock('./explore/CollectionShelf', async (orig) => {
 type City = Record<string, unknown> & { id: string; short_en: string };
 
 const state = vi.hoisted(() => ({
+  sheet: { on: false, up: false, setUp: () => {}, height: 440, rise: 0 } as { on: boolean; up: boolean; setUp: (up: boolean) => void; height: number; rise: number },
+  sheets: [] as Record<string, unknown>[],
   zh: false,
   city: null as City | null,
   cities: null as City[] | null,
@@ -121,6 +123,17 @@ const spies = vi.hoisted(() => ({
   getCurrentPositionAsync: vi.fn(async () => ({ coords: { ...state.position } })),
 }));
 
+vi.mock('./mapSheet/MapSheet', async () => {
+  const R = await import('react');
+  return {
+    useMapSheet: () => state.sheet,
+    MapSheetCard: (p: { place: { slug: string }; active: boolean; next?: string | null; position?: string; inset?: boolean; onOpen: () => void; children: React.ReactNode }) => {
+      state.sheets.push(p as unknown as Record<string, unknown>);
+      return R.createElement('div', { 'data-testid': `sheet-${p.place.slug}`, 'data-active': String(p.active), 'data-next': p.next ?? '', 'data-position': p.position ?? '' },
+        p.children, R.createElement('button', { type: 'button', 'data-testid': `sheet-open-${p.place.slug}`, onClick: p.onOpen }));
+    },
+  };
+});
 vi.mock('../lib/i18n', () => ({
   useI18n: () => ({
     lang: state.zh ? 'zh' : 'en', setLang: () => {},
@@ -410,6 +423,7 @@ beforeEach(async () => {
   // The switches back to their shipped positions, so one test turning
   // the credit off cannot leave it off for the rest of the file.
   appFlags.reset();
+  state.sheet = { on: false, up: false, setUp: () => {}, height: 440, rise: 0 }; state.sheets = [];
   state.zh = false;
   state.city = { ...hanoi };
   state.cities = null;
@@ -1791,6 +1805,44 @@ describe('the map', () => {
       await open('a');
       await waitFor(() => expect(screen.getByTestId('map-deck')).toBeTruthy());
       expect(screen.getByRole('button', { name: /Place b/ }).getAttribute('aria-label')).not.toMatch(/km|\bm,/);
+    });
+
+    // Owner, 9–10 Dec 2026: the card pulled up into a sheet, behind `map_sheet`.
+    it('wraps each card in the sheet when its switch is on — which is at rest, what is next, and no number in a city’s row', async () => {
+      state.sheet = { ...state.sheet, on: true };
+      state.places.data = [place('a', { lat: 21, lng: 105 }), place('b', { lat: 21.02, lng: 105 })];
+      const navigation = nav();
+      render(<ExploreScreen navigation={navigation} />);
+      await open('a');
+      await waitFor(() => expect(screen.getByTestId('map-deck')).toBeTruthy());
+      const a = screen.getByTestId('sheet-a').dataset;
+      const b = screen.getByTestId('sheet-b').dataset;
+      expect([a.active, b.active]).toEqual(['true', 'false']);
+      expect([a.next, b.next]).toEqual(['b', '']);
+      expect([a.position, b.position]).toEqual(['', '']);
+      expect(screen.getByTestId('sheet-a').querySelector('[role="button"]')).toBeTruthy();
+      fireEvent.click(screen.getByTestId('sheet-open-b'));
+      expect(navigation.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'b' });
+    });
+
+    it('wraps the card alone too, with nothing next', async () => {
+      state.sheet = { ...state.sheet, on: true };
+      state.places.data = [place('a', { lat: 21, lng: 105 })];
+      render(<ExploreScreen navigation={nav()} />);
+      await open('a');
+      expect(screen.getByTestId('sheet-a').dataset.next).toBe('');
+      expect(state.sheets.at(-1)!.inset).toBeUndefined();
+    });
+
+    it('has the map clear what the sheet covers while it is up, and only then', async () => {
+      state.places.data = [place('a', { lat: 21, lng: 105 })];
+      const navigation = nav();
+      const view = render(<ExploreScreen navigation={navigation} />);
+      await waitFor(() => expect(screen.getByTestId('places-map')).toBeTruthy());
+      const down = propsWith('edgePadding').edgePadding.bottom as number;
+      state.sheet = { ...state.sheet, on: true, up: true, rise: 332 };
+      await act(async () => { view.rerender(<ExploreScreen navigation={navigation} />); });
+      expect(propsWith('edgePadding').edgePadding.bottom).toBe(down + 332);
     });
 
     it('moves the choice to the card a swipe settles on, and opens that place', async () => {

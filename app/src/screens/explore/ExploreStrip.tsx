@@ -15,27 +15,45 @@ import { distanceKm } from '../../lib/geo';
 import type { Place } from '../../lib/data';
 import type { Nav } from '../../nav';
 import { s } from './styles';
+import { MapSheetCard, type MapSheetState } from '../mapSheet/MapSheet';
 import type { ExploreFiltering } from './useExploreFilters';
 
-export default function ExploreStrip({ filters, navigation, tabClearance }: {
+export default function ExploreStrip({ filters, navigation, tabClearance, sheet }: {
   filters: ExploreFiltering;
   navigation: Nav;
   tabClearance: number;
+  /** The card pulled up into a sheet (`mapSheet/MapSheet`): the map's,
+   *  because the map clears what the sheet covers. */
+  sheet: MapSheetState;
 }) {
   const { picked, sortOrigin, selected, selectedKm, selectedSlug, setSelectedSlug, deckPlaces } = filters;
-  const card = (place: Place, km: number | null, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => (
-    <MapPlaceCard
-      place={place}
-      distanceKm={km}
-      // The same rule the map draws the pin with, so the mark on the
-      // card and the pin cannot drift apart.
-      kind={chosenKind(place, picked)}
-      now={new Date()}
-      onPress={() => navigation.navigate('PlaceDetail', { slug: place.slug })}
-      swipe={swipe}
-      inset={inset}
-    />
-  );
+  const card = (place: Place, km: number | null, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => {
+    const open = () => navigation.navigate('PlaceDetail', { slug: place.slug });
+    const face = (
+      <MapPlaceCard
+        place={place}
+        distanceKm={km}
+        kind={chosenKind(place, picked)}
+        now={new Date()}
+        onPress={open}
+        swipe={swipe}
+        inset={inset}
+        bare={sheet.on}
+      />
+    );
+    if (!sheet.on) return face;
+    // No "3/584": the row's order here is the map's and the filters',
+    // and a place's number in it is nothing a reader can use.
+    const at = deckPlaces.findIndex((p) => p.slug === place.slug);
+    return (
+      <MapSheetCard
+        sheet={sheet} place={place} active={place.slug === selectedSlug}
+        next={at < 0 ? null : deckPlaces[at + 1]?.slug} inset={inset} onOpen={open}
+      >
+        {face}
+      </MapSheetCard>
+    );
+  };
   const kmTo = (p: Place) => sortOrigin && p.lat != null && p.lng != null
     ? distanceKm(sortOrigin.lat, sortOrigin.lng, p.lat, p.lng)
     : null;
