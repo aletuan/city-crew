@@ -165,6 +165,25 @@ export const FLAG_DEFAULTS = {
    * rewritten shows its full link as words.
    */
   checkin_video: false,
+  /**
+   * The map's card pulled up into a sheet (owner, 9–10 Dec 2026): more
+   * photographs, the place's words, the newest guests' words and the
+   * place page's own pill, at a fixed height over the map, turned from
+   * place to place like the card it grew from. On Explore's map and a
+   * collection's, which draw the same card.
+   *
+   * **Off** by default: a gesture is judged under a thumb, and nobody
+   * has had it under one. The row decides meanwhile — for every phone,
+   * the App Store build's included, so it is a row for trying and then
+   * for taking away again, until the default here changes:
+   *
+   *     insert into app_flags (key, enabled, note) values
+   *       ('map_sheet', true, 'The map card pulls up into a sheet.')
+   *     on conflict (key) do update set enabled = true;
+   *
+   * Off, the card is the card it was.
+   */
+  map_sheet: false,
 } as const;
 
 export type FlagKey = keyof typeof FLAG_DEFAULTS;

@@ -1863,6 +1863,10 @@ export type Database = {
         Args: { p_slug: string }
         Returns: Json
       }
+      place_glance: {
+        Args: { p_slug: string }
+        Returns: Json
+      }
       featured_checkins: {
         Args: { p_city: string }
         Returns: Json

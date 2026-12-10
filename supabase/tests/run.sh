@@ -974,3 +974,11 @@ for f in "$ROOT"/supabase/migrations/*_owner_likes_own_list.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/owner_likes_own_list_test.sql"
+
+# A place at a glance, for the map's sheet (10 Dec 2026). After guest
+# reviews, whose rule it borrows by asking that function.
+echo "→ a place at a glance"
+for f in "$ROOT"/supabase/migrations/*_place_glance.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/place_glance_test.sql"

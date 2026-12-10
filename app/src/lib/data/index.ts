@@ -40,6 +40,7 @@ export * from './people';
 export * from './guide';
 export * from './gallery';
 export * from './checkins';
+export * from './glance';
 export * from './videoPreviews';
 export * from './checkinPhotos';
 export * from './invites';

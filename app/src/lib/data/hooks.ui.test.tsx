@@ -21,6 +21,7 @@ import { act, cleanup, render, waitFor } from '../../uitest/render';
 import { cacheKey, packCache } from './cache';
 import { type Fetch, forgetSharedFetches } from './fetch';
 import { profileByHandle } from './people';
+import { fetchPlaceGlance } from './glance';
 
 const q = vi.hoisted(() => ({
   fetchPlaces: vi.fn(),
@@ -67,6 +68,7 @@ vi.mock('./people', () => ({
   fetchPlacesInCommon: q.fetchPlacesInCommon, fetchListsLikedInCommon: q.fetchListsLikedInCommon, fetchRoleOf: q.fetchRoleOf,
 }));
 vi.mock('./shares', () => ({ fetchMyListShares: q.fetchMyListShares }));
+vi.mock('./glance', () => ({ fetchPlaceGlance: vi.fn() }));
 vi.mock('./videoPreviews', () => ({ fetchVideoPreview: q.fetchVideoPreview, askForCover: q.askForCover, onCoverAnswer: q.onCoverAnswer, coverBeingMade: q.coverBeingMade }));
 vi.mock('./stats', () => ({
   fetchCollectionStats: q.fetchCollectionStats,
@@ -78,7 +80,7 @@ vi.mock('./stats', () => ({
 }));
 
 import {
-  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe, useVideoPreview,
+  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePlaceGlance, prefetchPlaceGlance, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe, useVideoPreview,
 } from './hooks';
 
 /** A request the test answers when it chooses — or never. */
@@ -926,5 +928,70 @@ describe('useVideoPreview', () => {
     expect(frames.at(-1)).toBe('-|false');
     expect(q.fetchVideoPreview).not.toHaveBeenCalled();
     expect(q.askForCover).not.toHaveBeenCalled();
+  });
+});
+
+// The map's sheet (owner, 9–10 Dec 2026): one entry a place and a reader.
+describe('a place at a glance, kept per place and reader', () => {
+  const ask = vi.mocked(fetchPlaceGlance);
+  const DOM = { photos: [], photoCount: 10, visits: [], count: 2 };
+  const frames: string[] = [];
+  function Sheet({ slug, reader }: { slug: string | null; reader: string | null }) {
+    const f = usePlaceGlance(slug, reader);
+    frames.push(`${f.data?.photoCount ?? '-'}|${f.loading}`);
+    return null;
+  }
+  beforeEach(async () => {
+    forgetSharedFetches();
+    ask.mockReset();
+    frames.length = 0;
+    for (const slug of ['dom', 'omu']) for (const who of [null, 'u1', 'u2']) await AsyncStorage.removeItem(cacheKey('glance', slug, who));
+  });
+
+  it('asks for the place, and a swipe back draws the last answer on its first frame', async () => {
+    ask.mockResolvedValue(DOM);
+    const first = render(<Sheet slug="dom" reader="u1" />);
+    expect(frames[0]).toBe('-|true');
+    await waitFor(() => expect(frames.at(-1)).toBe('10|false'));
+    expect(ask).toHaveBeenCalledExactlyOnceWith('dom');
+    first.unmount();
+
+    frames.length = 0;
+    ask.mockResolvedValue({ ...DOM, photoCount: 11 });
+    render(<Sheet slug="dom" reader="u1" />);
+    expect(frames[0]).toBe('10|false');
+    await waitFor(() => expect(frames.at(-1)).toBe('11|false'));
+  });
+
+  it('asks nothing with no place — the sheet down', async () => {
+    render(<Sheet slug={null} reader="u1" />);
+    await act(async () => {});
+    expect(frames.at(-1)).toBe('-|false');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('keeps one reader’s answer from the next, and one place’s from another', async () => {
+    ask.mockResolvedValue(DOM);
+    const first = render(<Sheet slug="dom" reader="u1" />);
+    await waitFor(() => expect(frames.at(-1)).toBe('10|false'));
+    first.unmount();
+    for (const [slug, reader] of [['dom', 'u2'], ['dom', null], ['omu', 'u1']] as const) {
+      frames.length = 0;
+      const next = render(<Sheet slug={slug} reader={reader} />);
+      expect(frames[0]).toBe('-|true');
+      await waitFor(() => expect(frames.at(-1)).toBe('10|false'));
+      next.unmount();
+    }
+  });
+
+  it('asked ahead, the place a swipe lands on is there on its first frame — and is not asked ahead twice', async () => {
+    ask.mockResolvedValue(DOM);
+    prefetchPlaceGlance('dom', 'u1');
+    await waitFor(() => expect(ask).toHaveBeenCalledExactlyOnceWith('dom'));
+    await act(async () => {});
+    prefetchPlaceGlance('dom', 'u1');
+    expect(ask).toHaveBeenCalledTimes(1);
+    render(<Sheet slug="dom" reader="u1" />);
+    expect(frames[0]).toBe('10|false');
   });
 });
