@@ -86,6 +86,8 @@ function useFit(
   ready: boolean,
   edgePadding: { top: number; right: number; bottom: number; left: number },
   still: boolean,
+  /** A place is chosen: its card is up, and new padding is the card's. */
+  held: boolean,
 ) {
   const fittedKey = useRef<string | null>(null);
   const fitAll = (animated: boolean) => {
@@ -109,6 +111,12 @@ function useFit(
   };
   useEffect(() => {
     if (!ready || !pins.length) return;
+    // Padding that changes under a chosen place is its card growing into
+    // a sheet (owner, 10 Dec 2026). Fitting every pin into what is left
+    // zoomed the map out and put the chosen pin at its top edge — his
+    // recording that day. The same pins are left where they are, and the
+    // chosen one is brought into the smaller box (`useKeepInView`).
+    if (held && fittedKey.current === key) return;
     fitAll(!still && fittedKey.current != null && fittedKey.current !== key);
     fittedKey.current = key;
   // The set is the honest dependency; a re-sort must not snap the map back.
@@ -288,7 +296,7 @@ export default function PlacesMap({ places, selectedSlug, onSelect, categories, 
   const pins = useMemo(() => pinned(places), [places]);
   const key = pins.map((p) => p.slug).sort().join('|');
   const still = useReducedMotion();
-  useFit(ref, pins, key, ready, edgePadding, still);
+  useFit(ref, pins, key, ready, edgePadding, still, !!selectedSlug);
 
   const { span, setSpan, onLayout, opening } = useSpan(pins, key, edgePadding, origin ?? fallback);
   const clusters = useMemo(

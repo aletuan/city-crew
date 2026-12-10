@@ -32,10 +32,13 @@ export function useKeepInView(
     if (!pin || !region.current || !box.current) return;
     const to = panTarget(region.current, box.current, pad, pin);
     if (to) map.current?.animateCamera({ center: to }, { duration: still ? 0 : GLIDE_MS });
-  // Only a change of selection moves the camera: a re-render, a re-cut of
-  // the pins or a new padding must not.
+  // A change of selection moves the camera, and so does more of the map
+  // going under something with a place chosen — the card pulled up into a
+  // sheet (owner, 10 Dec 2026) puts the chosen pin under it as surely as
+  // a swipe does. A re-render or a re-cut of the pins must not; and less
+  // covered asks nothing, since a pin in the smaller box is in the larger.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSlug]);
+  }, [selectedSlug, pad.bottom]);
   return {
     onLayout: (e: { nativeEvent: { layout: { width: number; height: number } } }) => {
       onLayout(e);

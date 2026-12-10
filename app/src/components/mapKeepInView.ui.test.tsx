@@ -43,6 +43,23 @@ describe('useKeepInView', () => {
     expect(opts).toEqual({ duration: 300 });
   });
 
+  // Owner, 10 Dec 2026: the card pulled up into a sheet covers more of the map.
+  it('brings the chosen pin back in when more of the map is covered, and asks nothing when less is', () => {
+    const animateCamera = vi.fn();
+    const low = { lat: 9.98, lng: 106 };   // 200 points under the middle: clear of 200 of padding, not of 500
+    const at = new Map([['low', low]]);
+    const view = renderHook(({ bottom }) => useKeepInView({ current: { animateCamera } }, 'low', at, { ...pad, bottom }, false, vi.fn(), vi.fn()),
+      { initialProps: { bottom: 100 } });
+    view.result.current.onLayout(layout as never);
+    view.result.current.onRegionChangeComplete(region);
+    view.rerender({ bottom: 500 });
+    expect(animateCamera).toHaveBeenCalledOnce();
+    expect(animateCamera.mock.calls[0][0].center.latitude).toBeLessThan(10);
+    expect(animateCamera.mock.calls[0][0].zoom).toBeUndefined();
+    view.rerender({ bottom: 100 });
+    expect(animateCamera).toHaveBeenCalledOnce();
+  });
+
   it('jumps, for a reader who asked for no motion', () => {
     const { animateCamera, view } = mount(null, true);
     view.rerender({ s: 'out' });

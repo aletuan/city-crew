@@ -18,7 +18,15 @@
 //   has to show. Sized to its words, a place with two reviews stood a
 //   fifth taller than one with none: the map would shift under every
 //   swipe and the pin end up at its top edge. What a place lacks is given
-//   to its photographs and its words (`roomy`).
+//   to its photographs and its words (`roomy`). Half the window, down
+//   from 55% the day it was first under a thumb (10 Dec 2026): his
+//   screenshot had a place with one review standing over 80pt of nothing.
+//   Offered a sheet as tall as its words under a fixed map, he kept the
+//   fixed height and asked for less of it. By the app's own sizes on his
+//   852pt phone a place with no review wants 385–420pt and one with a
+//   review about 450: at 45% the review is under the fold, which is the
+//   thing the sheet is for; at 50% (426) the worst is 40pt spare, and a
+//   line saying nobody has checked in stands in it. Sums, not measures.
 // - **Photographs, then words, then guests.** Not a grid — it is the
 //   page's job — and not a list of check-ins: 115 visits over Hà Nội's
 //   584 places and 64 over Sài Gòn's 612 (9 Dec 2026), so for most places
@@ -44,11 +52,24 @@
 // most). There is no smaller rendition to ask for; that is the next thing
 // to buy if this is used.
 //
-// ── not seen on a phone ──
+// ── the tab, and the pull ──
 //
-// Any of it: the pull itself above all — whether a vertical drag on the
-// head is taken from the deck's sideways scroll cleanly — and the height.
-// It is behind `map_sheet`, off, for that reason.
+// Seen on a phone on 10 Dec 2026, by the owner, and hard: three and a
+// half seconds of his recording go by before the sheet rises. It had a
+// grab bar 17pt tall and a pull that counted from 24pt, asked for only
+// once the card's own press and the deck's scroll had had their say.
+//
+// So the handle is a tab that stands up out of the card's top edge with
+// a chevron on it (his pick of four drawings: a lettered band cost every
+// card 30pt; a chevron in Directions' place cost Directions a press; the
+// words at the card's foot were his second) — a thing that is plainly
+// pressed, 56 by 44 to the finger. And the pull is asked for first
+// (`…Capture`) across the whole head, from 12pt.
+//
+// No "3/7" (it was on a collection's cards): it sat under Directions'
+// disc, and the owner had no use for it.
+//
+// Still behind `map_sheet`: the second pass has not been under a thumb.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -56,6 +77,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { PressableScale, useReducedMotion } from '../../components/ui';
+import { Glyph, ICON } from '../../components/ui/glyph';
 import { Avatar } from '../../components/ui/surfaces';
 import { dayLabel } from '../../lib/ago';
 import { useSession } from '../../lib/auth';
@@ -69,19 +91,22 @@ import { colors, font, radius, space } from '../../theme';
 import { PlaceActions } from '../placeDetail/Actions';
 import { CheckinPill } from '../placeDetail/CheckinPill';
 
-/** The sheet's share of the window's height. The owner's figure from the
- *  drawing; a small phone may want more. Not seen on one. */
-export const SHEET_SHARE = 0.55;
+/** The sheet's share of the window's height (owner, 10 Dec 2026; see
+ *  "a fixed height" above). */
+export const SHEET_SHARE = 0.5;
 /** How long the deck rests on a place before the place is asked about. */
 export const SETTLE_MS = 250;
-/** How far a finger travels before the head is pulled rather than pressed. */
-const PULL = 24;
+/** How far a finger travels before the head is pulled rather than pressed.
+ *  24 until it was tried (10 Dec 2026). */
+const PULL = 12;
 /** The card's own height, for what the sheet adds to it on the map. */
 const CARD_H = 108;
+/** How far the tab stands above the card's edge; the row leaves it room. */
+const TAB_RISE = 13;
 
 /** A pull, not a press that wobbled and not the deck's sideways swipe:
  *  past the jitter, and half again as far up or down as across. */
-export const wantsPull = (g: { dx: number; dy: number }) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5;
+export const wantsPull = (g: { dx: number; dy: number }) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5;
 /** Where a pull let go: far enough up, far enough down, or neither. */
 export const pullOf = (g: { dy: number }): 'up' | 'down' | null => (g.dy <= -PULL ? 'up' : g.dy >= PULL ? 'down' : null);
 
@@ -159,14 +184,20 @@ function Tiles({ glance, roomy, onOpen }: { glance: PlaceGlance | null; roomy: b
   );
 }
 
-/** The newest guests' words, two lines each, under how many have been. */
+/** The newest guests' words, two lines each, under how many have been —
+ *  or, where nobody has, a line saying so: it is what stands in the room
+ *  the words would have taken, and it is the pill's Check in asked for.
+ *  A place people have been to whose words this reader may not read (a
+ *  guest reads nobody's) keeps its count and says nothing more. */
 function Guests({ glance }: { glance: PlaceGlance }) {
   const { t, lang } = useI18n();
-  if (!glance.visits.length) return null;
+  if (!glance.count) {
+    return <Text style={s.none} testID="map-sheet-none">{t('No check-ins here yet.', 'Chưa có check-in nào ở đây.', 'まだチェックインがありません。', '这里还没有人打卡。', '這裡還沒有人打卡。')}</Text>;
+  }
   return (
     <View testID="map-sheet-guests">
       <Text style={s.section}>
-        {t('Check-ins', 'Check-in', 'チェックイン', '打卡', '打卡')}{glance.count ? ` · ${glance.count}` : ''}
+        {t('Check-ins', 'Check-in', 'チェックイン', '打卡', '打卡')}{` · ${glance.count}`}
       </Text>
       {glance.visits.map((v, i) => (
         <View key={v.id} style={[s.guest, i > 0 && s.guestRule]}>
@@ -243,15 +274,13 @@ function Body({ place, next, onOpen }: { place: Place; next: string | null; onOp
  * head on an empty shell of the same height — what peeks past the edge
  * is an edge, and three bodies would be three sets of questions.
  */
-export function MapSheetCard({ sheet, place, active, next = null, position, inset = true, onOpen, children }: {
+export function MapSheetCard({ sheet, place, active, next = null, inset = true, onOpen, children }: {
   sheet: MapSheetState;
   place: Place;
   /** The place the deck rests on (always, for a card alone). */
   active: boolean;
   /** The place a swipe would land on, to be ready for it. */
   next?: string | null;
-  /** "3/7", where the row's order is somebody's (a collection). */
-  position?: string;
   inset?: boolean;
   onOpen: () => void;
   children: React.ReactElement;
@@ -260,9 +289,10 @@ export function MapSheetCard({ sheet, place, active, next = null, position, inse
   const { up, setUp } = sheet;
   const now = useRef({ up, setUp });
   now.current = { up, setUp };
-  // A vertical pull on the head; sideways stays the deck's.
+  // A vertical pull anywhere on the head, asked for before the card's
+  // press or the deck's scroll can take the touch; sideways stays theirs.
   const pull = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => wantsPull(g),
+    onMoveShouldSetPanResponderCapture: (_e, g) => wantsPull(g),
     onPanResponderRelease: (_e, g) => {
       const to = pullOf(g);
       if (to === 'up' && !now.current.up) now.current.setUp(true);
@@ -270,30 +300,33 @@ export function MapSheetCard({ sheet, place, active, next = null, position, inse
     },
   })).current;
   return (
-    <View style={[s.shell, inset && s.gutter, up && { height: sheet.height }]} testID="map-sheet">
-      <View {...pull.panHandlers}>
-        <PressableScale
-          onPress={() => setUp(!up)}
-          haptic="selection"
-          accessibilityRole="button"
-          accessibilityLabel={up
-            ? t('Show less', 'Thu gọn', '閉じる', '收起', '收起')
-            : t('Show more about this place', 'Xem thêm về địa điểm này', 'この場所をもっと見る', '查看这个地点的更多信息', '檢視這個地點的更多資訊')}
-          accessibilityState={{ expanded: up }}
-          contentStyle={s.handle}
-          testID="map-sheet-handle"
-        >
-          <View style={s.grab} />
-        </PressableScale>
-        <View>
-          {children}
-          {position ? <Text style={s.position} testID="map-sheet-position">{position}</Text> : null}
-        </View>
+    <View style={[s.room, inset && s.gutter]}>
+      <View style={[s.shell, up && { height: sheet.height }]} testID="map-sheet">
+        <View {...pull.panHandlers}>{children}</View>
+        {up && active ? <Body key={place.slug} place={place} next={next} onOpen={onOpen} /> : null}
       </View>
-      {up && active ? <Body key={place.slug} place={place} next={next} onOpen={onOpen} /> : null}
+      {/* After the shell, so it is drawn over the shell's edge. */}
+      <PressableScale
+        onPress={() => setUp(!up)}
+        haptic="selection"
+        hitSlop={TAB_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={up
+          ? t('Show less', 'Thu gọn', '閉じる', '收起', '收起')
+          : t('Show more about this place', 'Xem thêm về địa điểm này', 'この場所をもっと見る', '查看这个地点的更多信息', '檢視這個地點的更多資訊')}
+        accessibilityState={{ expanded: up }}
+        style={s.tabSeat}
+        contentStyle={s.tab}
+        testID="map-sheet-handle"
+      >
+        <Glyph name={up ? 'chevron-down' : 'chevron-up'} size={ICON.text} color={colors.textSecondary} />
+      </PressableScale>
     </View>
   );
 }
+
+/** The tab is 56 by 26; this makes it 56 by 44 to the finger. */
+const TAB_SLOP = { top: 9, bottom: 9 };
 
 const s = StyleSheet.create({
   gutter: { marginHorizontal: space.page },
@@ -304,11 +337,18 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlassSoft,
     overflow: 'hidden',
   },
-  // 44 across and 17 tall to the finger; the mark itself is 36 by 4.
-  handle: { alignItems: 'center', paddingTop: 7, paddingBottom: 2 },
-  grab: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.borderGlass },
-  // Top right of the head, on the hours' line; Directions' disc is under it.
-  position: { position: 'absolute', top: 0, right: 12, color: colors.textTertiary, fontSize: 11, fontVariant: ['tabular-nums'] },
+  // Room above the shell for the tab to stand in: a row of these clips
+  // at its own edge (`MapDeck`'s list), and a tab drawn outside its item
+  // would be cut off at the card's.
+  room: { paddingTop: TAB_RISE },
+  // Centred on the shell's top edge, half out of it; the card's ground,
+  // edged as the card is, so it reads as a piece of the card standing up.
+  tabSeat: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
+  tab: {
+    width: 56, height: TAB_RISE * 2, borderRadius: TAB_RISE, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.bgElevated, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlassSoft,
+  },
+  none: { marginTop: 12, color: colors.textTertiary, fontSize: 13 },
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 12, paddingBottom: 8 },
   tiles: { flexDirection: 'row', gap: 6, marginTop: 4 },

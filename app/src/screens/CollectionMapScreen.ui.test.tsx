@@ -85,9 +85,9 @@ vi.mock('./mapSheet/MapSheet', async () => {
   const R = await import('react');
   return {
     useMapSheet: () => state.sheet,
-    MapSheetCard: (p: { place: { slug: string }; active: boolean; next?: string | null; position?: string; inset?: boolean; onOpen: () => void; children: React.ReactNode }) => {
+    MapSheetCard: (p: { place: { slug: string }; active: boolean; next?: string | null; inset?: boolean; onOpen: () => void; children: React.ReactNode }) => {
       state.sheets.push(p as unknown as Record<string, unknown>);
-      return R.createElement('div', { 'data-testid': `sheet-${p.place.slug}`, 'data-active': String(p.active), 'data-next': p.next ?? '', 'data-position': p.position ?? '' },
+      return R.createElement('div', { 'data-testid': `sheet-${p.place.slug}`, 'data-active': String(p.active), 'data-next': p.next ?? '' },
         p.children, R.createElement('button', { type: 'button', 'data-testid': `sheet-open-${p.place.slug}`, onClick: p.onOpen }));
     },
   };
@@ -605,14 +605,14 @@ describe('the sheet', () => {
     expect(mapProps().edgePadding.bottom).toBe(224);
   });
 
-  it('wraps each card, bare, and says which the deck rests on, what comes next, and where each stands in the list', () => {
+  it('wraps each card, bare, and says which the deck rests on and what comes next', () => {
     three();
     state.sheet = { ...state.sheet, on: true };
     show();
     expect(state.cards.every((c) => c.bare === true)).toBe(true);
     expect([sheetData('a').active, sheetData('b').active]).toEqual(['true', 'false']);
     expect([sheetData('a').next, sheetData('b').next, sheetData('c').next]).toEqual(['b', 'c', '']);
-    expect([sheetData('a').position, sheetData('c').position]).toEqual(['1/3', '3/3']);
+    expect('position' in state.sheets.at(-1)!).toBe(false);
     expect(screen.getByTestId('sheet-a').contains(screen.getByTestId('card-a'))).toBe(true);
     expect(state.sheets.at(-1)!.inset).toBe(false);
   });
@@ -625,11 +625,10 @@ describe('the sheet', () => {
     expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith('PlaceDetail', { slug: 'a' });
   });
 
-  it('has no place in a row for a list of one', () => {
+  it('wraps the card alone too', () => {
     state.places = [STARBUCKS]; state.col = list(STARBUCKS);
     state.sheet = { ...state.sheet, on: true };
     show();
-    expect(sheetData('starbucks').position).toBe('');
     expect(sheetData('starbucks').active).toBe('true');
     expect(state.sheets.at(-1)!.inset).toBeUndefined();
   });

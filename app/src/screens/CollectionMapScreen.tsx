@@ -288,9 +288,7 @@ export default function CollectionMapScreen({ navigation, route }: {
   const pickKind = (k: string | null) => { setKind(k); ask(null); };
 
   // The card pulled up into a sheet (`mapSheet/MapSheet`), behind its
-  // switch: the same card, bare, in the sheet's shell, with where it
-  // stands in the list — the list's order is its curator's, so "3/7" is
-  // something to know here, as it is not among a city's hundreds.
+  // switch: the same card, bare, in the sheet's shell.
   const sheet = useMapSheet();
   const card = (place: Place, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => {
     const open = () => navigation.navigate('PlaceDetail', { slug: place.slug });
@@ -311,8 +309,7 @@ export default function CollectionMapScreen({ navigation, route }: {
     return (
       <MapSheetCard
         sheet={sheet} place={place} active={place.slug === selectedSlug}
-        next={shown[at + 1]?.slug} position={shown.length > 1 ? `${at + 1}/${shown.length}` : undefined}
-        inset={inset} onOpen={open}
+        next={shown[at + 1]?.slug} inset={inset} onOpen={open}
       >
         {face}
       </MapSheetCard>
