@@ -57,6 +57,10 @@ describe('the way into the thread', () => {
     const foot = bubble()!.parentElement!;
     expect(foot.contains(screen.getByTestId('activity-heart'))).toBe(true);
     expect(foot.lastElementChild!.contains(bubble())).toBe(true);
+    // At the row's end, the heart still before the bubble (owner, 10 Dec 2026).
+    expect(getComputedStyle(foot).justifyContent).toBe('flex-end');
+    expect(foot.firstElementChild!.contains(screen.getByTestId('activity-heart'))
+      || foot.firstElementChild === screen.getByTestId('activity-heart')).toBe(true);
   });
 
   it('counts the comments, one in the singular', () => {

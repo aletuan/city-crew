@@ -15,7 +15,8 @@
 //
 // The count, always, when there is one — every check-in, a sum that
 // names nobody. Then each review: who, which day (never the hour), the
-// note in full, the photos at the size a thumb can press, and the heart.
+// note in full, the photos at the size a thumb can press, and a last
+// row with the video's source and the heart.
 // A review is words or photographs since 27 Nov 2026 (the owner; it was
 // both): whichever is missing is simply not drawn.
 // A guest's name opens their page; a photo opens the viewer. Nothing at
@@ -63,7 +64,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import LikeHeart from '../../components/LikeHeart';
-import { NoteVideoCard } from '../../components/NoteVideo';
+import { NoteVideoCard, NoteVideoSource } from '../../components/NoteVideo';
 import PhotoViewer from '../../components/PhotoViewer';
 import { TILE_GAP } from '../../components/VisitPhotos';
 import { PressableScale, fireHaptic } from '../../components/ui';
@@ -185,17 +186,6 @@ export function GuestReviews({ slug, onPerson }: {
                 <Text style={s.name} numberOfLines={1}>{v.full_name || atHandle(v.handle)}</Text>
               </PressableScale>
               <Text style={s.day} numberOfLines={1} testID="guest-review-day">{dayLabel(v.day, new Date(), lang, t)}</Text>
-              <LikeHeart
-                liked={liked}
-                count={v.likes + (liked === v.liked ? 0 : liked ? 1 : -1)}
-                onPress={() => heart(v)}
-                countStyle={s.likes}
-                brief
-                contentStyle={s.heart}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                testID="guest-review-heart"
-                countTestID="guest-review-likes"
-              />
             </View>
             {parts.words ? <Text style={s.note} testID="guest-review-note">{parts.words}</Text> : null}
             {parts.video ? <NoteVideoCard video={parts.video} testID="guest-review-video" /> : null}
@@ -224,6 +214,19 @@ export function GuestReviews({ slug, onPerson }: {
               ))}
             </View>
             ) : null}
+            <View style={s.foot} testID="guest-review-foot">
+              {parts.video ? <NoteVideoSource video={parts.video} testID="guest-review-source" /> : null}
+              <LikeHeart
+                liked={liked}
+                count={v.likes + (liked === v.liked ? 0 : liked ? 1 : -1)}
+                onPress={() => heart(v)}
+                countStyle={s.likes} brief
+                style={s.heartEnd} contentStyle={s.heart}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                testID="guest-review-heart"
+                countTestID="guest-review-likes"
+              />
+            </View>
           </View>
         );
       })}
@@ -279,6 +282,14 @@ const s = StyleSheet.create({
   // the app (`explore/styles` shelfLikes): without it the figure fell
   // under the heart (owner, on a phone, 27 Nov 2026).
   heart: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // The review's last row (owner, 10 Dec 2026): whose video it is, where
+  // there is one under a cover, and the heart at the row's end. The
+  // heart stood in the first row, after the day; it came down so the
+  // video's source has a line that is not the picture's caption and the
+  // two share it — and for every review, not only one with a video, so
+  // the heart is in one place down the list.
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 22 },
+  heartEnd: { marginLeft: 'auto' },
   // The person page's "Xem thêm" (`person/Shared`): the accent's words,
   // a 44pt row.
   more: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },

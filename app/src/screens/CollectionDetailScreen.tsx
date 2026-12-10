@@ -86,7 +86,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   const kindRow = (
     <KindRow
       members={members} kinds={kinds} filters={filters} chosen={chosen}
-      narrowed={narrowed} pick={pick} kept={kept} setPicked={setPicked} onMap={openMap}
+      narrowed={narrowed} pick={pick} kept={kept} setPicked={setPicked}
     />
   );
   // Whether the ⋯'s sheet is up — see `menuSheet`.
@@ -116,7 +116,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   // The ⋯'s sheet: its rows, the two views, and the presses only it and
   // the card make (Add place, Edit). `useListMenu`, the second step of F1.
   const { viewRows, addPlace, edit, actsBefore, actsAfter, commentsSetting } = useListMenu({
-    col, owned, sharedToMe, grid, pickView, title, desc, navigation, t,
+    col, owned, sharedToMe, signedIn: !!uid, grid, pickView, title, desc, navigation, t,
     canPlan, plan, canCopy, copy, remove, canReport, report,
   });
 
@@ -262,9 +262,9 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
       )}
       foot={(
         <ListFoot
-          col={col} uid={uid} owned={owned} isPublic={isPublic} sharedCount={sharedWith.length} liked={liked}
+          col={col} owned={owned} isPublic={isPublic} sharedCount={sharedWith.length} liked={liked}
           likes={likes} onHeart={onHeart} title={title} canCopy={canCopy} copy={copy} seen={seen}
-          onWhoSees={() => setWhoSees(true)} navigation={navigation}
+          onWhoSees={() => setWhoSees(true)} navigation={navigation} onMap={openMap}
         />
       )}
     />

@@ -13,13 +13,11 @@ import ActionSheet, { SheetRows, type SheetAction } from '../../components/Actio
 import { DockOffer, DockSlot } from '../../components/DockSlot';
 import { AddPill } from '../../components/add';
 import { KindPills } from '../../components/KindPill';
-import { Empty, PressableScale } from '../../components/ui';
-import { Glyph, ICON } from '../../components/ui/glyph';
+import { Empty } from '../../components/ui';
 import type { useListDrag } from '../../components/useListDrag';
 import { categoriesOf } from '../../lib/categories';
 import { useI18n } from '../../lib/i18n';
 import type { Place } from '../../lib/types';
-import { colors } from '../../theme';
 import { DraggableCard, DraggableTile, StillCard, StillTile } from './cells';
 import { OwnEmpty } from './OwnEmpty';
 import { sendRows, ShareHead } from './Share';
@@ -29,64 +27,22 @@ import type { useKindFilter } from './useKindFilter';
 type Drag = ReturnType<typeof useListDrag>;
 type Kinds = ReturnType<typeof useKindFilter>;
 
-/** The kinds a list holds, the way to its map, and "4 of 11 · Clear" while a chip narrows it. */
-export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept, setPicked, onMap }: {
+/** The kinds a list holds, and "4 of 11 · Clear" while a chip narrows it.
+ *  The way to the list's map stood at this row's end from 8 Dec 2026 and
+ *  is on the card's last row since the 10th (`head` › `ListFoot`). */
+export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept, setPicked }: {
   members: Place[];
-  /** Open the list's map; absent where there is nothing to open. */
-  onMap?: () => void;
 } & Pick<Kinds, 'kinds' | 'filters' | 'chosen' | 'narrowed' | 'pick' | 'kept' | 'setPicked'>) {
   const { t } = useI18n();
-  /* ── "Map", at the end of the kinds' row (owner, 8 Dec 2026) ──
-     The list's places on a map (`CollectionMapScreen`): what is near
-     what, which the grid of covers cannot say.
-
-     Where the count stood from 13 Nov — fixed at the row's right edge,
-     the kinds wrapping in the column to its left, so a fourth kind goes
-     under the first and never under this. The count went to the line
-     under the curator's handle and then off the page (`ListCurator` has
-     why), and with it the hairline that told a figure from a kind: a
-     pill is not mistaken for a word.
-
-     Explore's own switch to its map, in the same pill — glyph, word,
-     pale ground, hairline, a chip's height — so the two say one thing.
-     Never its filled form: that one says "you are on the map", and this
-     page never is. First drawn as the count itself made pressable
-     ("7 places"); a line of information among kinds is not something a
-     reader thinks to press.
-
-     Not on a list with nothing to pin, nor where the binary draws no
-     map: the screen decides, and hands no `onMap`. */
-  const mapDoor = onMap ? (
-    <PressableScale
-      onPress={onMap}
-      scaleTo={0.94}
-      haptic="selection"
-      hitSlop={6}
-      contentStyle={s.mapDoor}
-      accessibilityRole="button"
-      accessibilityLabel={t('Map', 'Bản đồ', '地図', '地图', '地圖')}
-      testID="collection-map-door"
-    >
-      <Glyph name="map-outline" size={ICON.text} color={colors.text} />
-      <Text style={s.mapDoorText}>{t('Map', 'Bản đồ', '地図', '地图', '地圖')}</Text>
-    </PressableScale>
-  ) : null;
-  return kinds.length > 0 || mapDoor ? (
+  return kinds.length > 0 ? (
     <View style={s.kindsBlock}>
-      <View style={s.kindsLine}>
-        <View style={s.kindsLeft}>
-          {kinds.length > 0 ? (
-            <KindPills
-              kinds={kinds}
-              chosen={chosen}
-              onPick={filters ? pick : undefined}
-              bare
-              testID="collection-kinds"
-            />
-          ) : null}
-        </View>
-        {mapDoor}
-      </View>
+      <KindPills
+        kinds={kinds}
+        chosen={chosen}
+        onPick={filters ? pick : undefined}
+        bare
+        testID="collection-kinds"
+      />
       {narrowed ? (
         <View style={s.filterCount}>
           <Text style={s.filterCountText} testID="collection-filter-count">
