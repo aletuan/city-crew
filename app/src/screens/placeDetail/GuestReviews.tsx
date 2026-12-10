@@ -265,14 +265,24 @@ const s = StyleSheet.create({
   // 20 stands on each side of a review's hairline. It was 14, and on a
   // phone the reviews read as run together (owner, 27 Nov 2026; about
   // 13pt a side measured off the screenshot). Space rather than a
-  // darker line: the hairline is `borderGlassSoft`, every list's
+  // darker line: the hairline was `borderGlassSoft`, every list's
   // divider in the app, and a heavier one would turn the card into a
   // table.
+  //
+  // A step darker since 10 Dec 2026, `borderGlass` (owner). Measured on
+  // the owner's screenshot that day: one device pixel of #EDEDEC on a
+  // white card, 1.17:1 (1.16 on the cream theme, 7 Dec). The heart had
+  // gone to each review's last row that morning, alone at its end, so a
+  // band of empty card now stands over the line and the line had more
+  // to hold apart. 14% ink where it was 8%: 1.33:1 by the palette's
+  // figures, still a hairline. Rejected: the same ink at 1pt, the
+  // card's own edge — every divider inside a card is a hairline. This
+  // line alone; the other lists keep the soft one.
   card: { marginTop: space.cardGap, padding: 16, gap: 20 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   countText: { color: colors.textTertiary, fontSize: 13 },
-  review: { gap: 8, paddingTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderGlassSoft },
+  review: { gap: 8, paddingTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderGlass },
   who: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   whoPress: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   name: { color: colors.text, fontSize: 15, fontWeight: font.semibold, flexShrink: 1 },

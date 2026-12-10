@@ -43,6 +43,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 import { forgetSignedPhotos } from '../../components/useSignedPhotos';
 import { TILE_GAP } from '../../components/VisitPhotos';
 import { appFlags } from '../../lib/flags';
+import { colors } from '../../theme';
 import { GuestReviews } from './GuestReviews';
 
 const ph = (id: string, owner = 'lan') => ({ id, path: `${owner}/k1/${id}.jpg`, width: 1200, height: 900 });
@@ -191,6 +192,11 @@ describe('GuestReviews', () => {
     const [first, second] = screen.getAllByTestId('guest-review');
     expect(getComputedStyle(within(first).getByTestId('guest-review-photos')).gap).toBe(`${TILE_GAP}px`);
     expect(getComputedStyle(second).paddingTop).toBe('20px');
+    // The line between them is the stronger hairline, not the soft one
+    // every other list wears (owner, 10 Dec 2026; 1.17:1 measured).
+    const ink = (value: unknown) => { const probe = document.createElement('span'); probe.style.color = String(value); return probe.style.color; };
+    expect(getComputedStyle(second).borderTopColor).toBe(ink(colors.borderGlass));
+    expect(ink(colors.borderGlass)).not.toBe(ink(colors.borderGlassSoft));
     expect(getComputedStyle(screen.getByTestId('guest-reviews')).gap).toBe('20px');
     expect(getComputedStyle(screen.getByTestId('guest-reviews')).marginTop).toBe('14px');
   });
