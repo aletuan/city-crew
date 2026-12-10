@@ -46,6 +46,7 @@ describe('flagsStore', () => {
       checkin_photos: false,
       checkin_public: false,
       checkin_video: false,
+      map_sheet: false,
     });
   });
 

@@ -18,6 +18,7 @@ import { fetchCategoryTerms, fetchPlaceBySlug, fetchPlacePhotos, fetchPlaces } f
 import {
   fetchCollections, fetchLikeCounts, fetchMyCollections, fetchMyLikes, fetchSharedWithMe, type LikeTally,
 } from './collections';
+import { fetchPlaceGlance, type PlaceGlance } from './glance';
 import { fetchPreferences, NO_PREFERENCES, type Preferences } from './preferences';
 import {
   fetchApplause, fetchCopies, fetchCopiesOfList, fetchCuratorAvatars, fetchLikesOnList, fetchListsLikedInCommon, fetchPlacesInCommon,
@@ -749,3 +750,32 @@ export const useVideoPreview = (video: NoteVideo | null) => {
   useEffect(() => { if (settling && !loading) setSettling(false); }, [settling, loading]);
   return { ...preview, making: asking || settling };
 };
+
+/**
+ * A place at a glance, for the map's sheet (`fetchPlaceGlance`), and the
+ * same asked ahead for the place a swipe would land on.
+ *
+ * One shared entry a place and a reader (`useSharedFetch`): the sheet is
+ * turned like a page, and a reader who swipes back to a place they have
+ * just seen is drawn what they saw on the first frame, with the question
+ * asked again behind it — one small answer, and it is how a visit
+ * somebody has just written turns up. Asked ahead, nothing is sent for a
+ * place asked about in the last two minutes (`prefetchShared`).
+ *
+ * Per reader, as every cache of what a reader may see is: whose words
+ * come back depends on who asks (`place_guest_reviews`' rule).
+ *
+ * `null` asks nothing — the sheet down, or a card still moving.
+ */
+const NO_GLANCE = null as PlaceGlance | null;
+
+const glanceKey = (slug: string, readerId: string | null) => cacheKey('glance', slug, readerId);
+
+export const usePlaceGlance = (slug: string | null, readerId: string | null) => {
+  const fetcher = useCallback(() => fetchPlaceGlance(slug as string), [slug]);
+  return useSharedFetch(slug ? glanceKey(slug, readerId) : null, fetcher, NO_GLANCE);
+};
+
+export function prefetchPlaceGlance(slug: string, readerId: string | null): void {
+  prefetchShared(glanceKey(slug, readerId), () => fetchPlaceGlance(slug), NO_GLANCE);
+}
