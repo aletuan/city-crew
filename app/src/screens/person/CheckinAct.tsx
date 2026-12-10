@@ -269,7 +269,7 @@ export function useVisitCards({ me, person, onPlace }: {
         // (`person_checkins`), so a card on somebody else's page wears
         // the friends' mark unless it says otherwise.
         mark={markOf(v, shared, t)}
-        lead={said || v.pending ? <>{said}{taken}{v.pending ? <Waiting /> : null}</> : undefined}
+        lead={said ? <>{said}{taken}</> : undefined}
         placeRow
         title={name}
         {...pictureOf(v, photosOn, videoOn)}
@@ -399,15 +399,6 @@ function Said({ note }: { note: string }) {
   );
 }
 
-function Waiting() {
-  const { t } = useI18n();
-  return (
-    <Text style={s.taken} testID="person-visit-pending">
-      {t('Only you see this until City Crew approves the place.', 'Chỉ bạn thấy cho tới khi City Crew duyệt địa điểm này.', 'City Crew がこのスポットを承認するまで、あなたにだけ表示されます。', '在 City Crew 审核通过这个地点之前，只有你能看到。', '在 City Crew 審核通過這個地點之前，只有你能看到。')}
-    </Text>
-  );
-}
-
 /** A card's mark: what the desk did, before who sees it — a hidden visit
  *  is seen by nobody but you, whatever it was answered — then a place
  *  still to be reviewed, which hides it the same way. Anybody else is
@@ -423,9 +414,17 @@ function markOf(v: PersonCheckin, shared: boolean, t: T): ActivityMark {
   // answered, nobody else is sent one at a place still to be reviewed
   // (`person_checkins`), so "Public" here would be untrue. The word is
   // the place's pill's (`ReviewBadge`) — one state, one name.
+  //
+  // The mark says it alone (owner, 10 Dec 2026). A line under the note
+  // spelled it out — "Only you see this until City Crew approves the
+  // place." — and on the device it sat against the photograph like its
+  // caption, saying a second time what the mark had said. The sentence
+  // is still what VoiceOver reads for the mark, where the hourglass is
+  // not seen.
   if (v.pending) {
     const said = t('Pending', 'Chờ duyệt', '審査待ち', '待审核', '待審核');
-    return { icon: 'hourglass-outline', label: said, text: said };
+    const why = t('Only you see this until City Crew approves the place.', 'Chỉ bạn thấy cho tới khi City Crew duyệt địa điểm này.', 'City Crew がこのスポットを承認するまで、あなたにだけ表示されます。', '在 City Crew 审核通过这个地点之前，只有你能看到。', '在 City Crew 審核通過這個地點之前，只有你能看到。');
+    return { icon: 'hourglass-outline', label: `${said}. ${why}`, text: said };
   }
   if (v.audience === 'public') return { icon: SEEN_GLYPH.public, label: t('Public', 'Công khai', '公開', '公开', '公開') };
   return shared
