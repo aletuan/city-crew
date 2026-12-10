@@ -3,7 +3,7 @@
 // A list's page finds its list in three places — the reader's own
 // (`useMyLists`), the ones lent to them (`useSharedWithMe`) and the public
 // shelf (`useCollections`) — and since 15 Nov 2026 so do the two pages
-// behind it, Activity and Statistics, which until then looked in the
+// behind it, Activity and (until 10 Dec 2026) Statistics, which until then looked in the
 // first alone because only an owner could open them. The same three, in
 // the same order, so the page behind names the list the page in front
 // showed: shared before public, since a list that is both is the same

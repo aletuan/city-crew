@@ -55,7 +55,6 @@ const OVERSIZE = {
   'src/screens/VisitedScreen.tsx': { lines: 208, complexity: 27 },
   'src/screens/TripsScreen.tsx': { lines: 194, complexity: 31 },
   'src/lib/auth.tsx': { lines: 204 },
-  'src/screens/CollectionActivityScreen.tsx': { lines: 162 },
   'src/screens/ActivityScreen.tsx': { lines: 175 },
   'src/components/FloatingTabBar.tsx': { lines: 181 },
   'src/components/ThemeSwitcher.tsx': { lines: 169 },

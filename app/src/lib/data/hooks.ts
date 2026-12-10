@@ -402,10 +402,9 @@ export const useRoleOfQuery = (readerId: string | null | undefined, personId: st
 
 // ── a list's statistics, for whoever reads it ──
 //
-// What the Statistics page draws (`CollectionStatsScreen`), kept and
-// shared as the owner's activity is (`useSharedFetch`): the Activity page
-// asks ahead (`usePrefetchCollectionStats`), so the tap on "Statistics ›"
-// opens on the answer, and every open asks again behind it. One entry
+// What the Activity page's strip draws (`CollectionActivityScreen`), kept
+// and shared as the owner's activity is (`useSharedFetch`): the page opens
+// on the last answer and asks again behind it. One entry
 // per list and per owner — the list is the question and the reader is
 // part of it — under `cacheKey`, with the list's id where the others put
 // a city. The row's shape is `StatsRow`, so a column added to it is a
@@ -425,18 +424,6 @@ export const useCollectionStatsQuery = (
     [collectionId],
   );
   return useSharedFetch(statsKey(ownerId, collectionId), fetcher, NO_STATS);
-};
-
-/** The same ask, from the Activity page — see `prefetchShared`. */
-export const usePrefetchCollectionStats = (
-  ownerId: string | null | undefined,
-  collectionId: string | null | undefined,
-): void => {
-  useEffect(() => {
-    const key = statsKey(ownerId, collectionId);
-    if (!key) return;
-    prefetchShared(key, () => fetchCollectionStats(collectionId as string), NO_STATS);
-  }, [ownerId, collectionId]);
 };
 
 // ── one open of a list, counted ──

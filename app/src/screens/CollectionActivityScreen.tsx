@@ -81,27 +81,42 @@
 // you have just deleted, opened from a stale screen — reads as a list
 // with nothing on it: the empty state, no card, no fetch.
 //
-// ── the way to the statistics (owner, 13 Nov 2026) ──
+// ── the figures, on this page (owner, 10 Dec 2026) ──
 //
-// One row between the list's card and the people: "Statistics ›"
-// ("Thống kê ›"), with the bar-chart glyph, opening the list's own page
-// of figures (`CollectionStatsScreen`): opens, likes, copies and trips,
-// all time and the last seven days. It is drawn for any list of yours
-// with an id, whatever the people below say — a list nobody has liked
-// can still have been opened and planned from, so "nothing here" on this
-// page is not "nothing there". The figures are asked for as this page
-// opens (`usePrefetchCollectionStats`), so the tap lands on them.
+// One strip between the list's card and the people, for the list's owner:
+// opens, likes, copies and trips started from it, four figures side by
+// side with a hairline between them, each over its word. All time only.
 //
-// It replaced, the same day, the two counts that stood here — "♡ Likes
-// N ›" and "⧉ Copies N ›", Threads' pair — and the filter they worked:
-// a tap narrowed the people to one kind, a second widened them again.
-// The counts are on the Statistics page now, beside the two figures
-// this page could never show (opens and trips have no people to list),
-// and counted by the same rules (`collection_stats` leaves out what the
-// feeds leave out), so the two pages agree. The filter went with them:
-// without the counts it had nothing to stand on, and the badge on each
-// face already says which kind a row is. The people are always all of
-// them, newest first.
+// It replaced "Statistics ›" and the page that row opened (13 Nov 2026 to
+// 10 Dec 2026), which held the same four figures as tiles, each with its
+// last seven days under it. Two pages for one question — "how is this
+// list doing?" — cost a tap and a Back to read four numbers, and the
+// people who liked it were never on screen with the count of them.
+//
+// Totals, and no week (owner, 10 Dec): a total only ever grows, while a
+// quiet week reads "0" under it on most lists most weeks, which tells a
+// curator their list is dead when it is merely small. `collection_stats`
+// still answers the eight integers; `statsOf` reads four of them.
+//
+// Rejected on the way:
+//  - the 2×2 tiles brought over as they were: about 190pt of figures
+//    above the first person, on a page whose subject is the people;
+//  - "+N this week" beside each total: the same "+0" problem, smaller;
+//  - the figures inside the list's card: that card is drawn for readers
+//    too, and the figures are the owner's alone.
+//
+// Who sees it: the owner (`owned`), and only once something is counted.
+// Nobody else asks at all — the server would answer them no row anyway.
+// A list with nothing counted draws no strip rather than four zeros: the
+// empty state under it already says nothing has happened yet. Nor is
+// there a spinner or a failure for it — the people are this page's
+// state; the strip arrives when its answer does, stays through a failed
+// refresh (the answer is kept, `useSharedFetch`), and a pull asks again.
+//
+// The two counts with a filter that stood here before 13 Nov are not
+// back: the strip is read, not pressed, and the badge on each face still
+// says which kind a row is. The people are always all of them, newest
+// first.
 //
 // ── the people, in a card ──
 //
@@ -203,14 +218,15 @@ import {
 import { useFriendButtons } from '../components/FriendButton';
 import ListSummaryCard from '../components/ListSummaryCard';
 import { useDuckOnScroll } from '../components/tabBarDuck';
-import { useListActivityOfQuery, usePrefetchCollectionStats } from '../lib/data';
+import { useCollectionStatsQuery, useListActivityOfQuery } from '../lib/data';
 import { normalizeHandle } from '../lib/handle';
 import { useI18n } from '../lib/i18n';
 import { actsOn, type ListAct } from '../lib/listActivity';
 import { actAgeOf, ageWord } from '../lib/listAge';
+import { groupDigits, type ListStats, nothingCounted, STAT_KINDS, type StatKind, statsOf } from '../lib/listStats';
 import { useReadableList } from '../lib/readableList';
 import { useScheme } from '../lib/theme';
-import { bgHex, colors, font, radius, space, type } from '../theme';
+import { bgHex, colors, display, font, space, type } from '../theme';
 import type { Nav, RootRoute } from '../nav';
 
 export default function CollectionActivityScreen({ navigation, route }: {
@@ -232,8 +248,10 @@ export default function CollectionActivityScreen({ navigation, route }: {
   // Nobody to ask about without a list with an id: no fetch, and the
   // empty state.
   const activity = useListActivityOfQuery(me, listId);
-  // The figures "Statistics ›" opens, asked for now — see the header.
-  usePrefetchCollectionStats(me && listId ? me : null, listId);
+  // The four figures — see the header. The owner's question only: nobody
+  // else asks, and a list with no id has nothing to ask about.
+  const figures = useCollectionStatsQuery(owned ? me : null, listId);
+  const stats = statsOf(figures.data);
   const { likes, copies } = activity;
   const acts = useMemo(
     () => (listId ? actsOn(listId, likes.data, copies.data) : []),
@@ -271,7 +289,7 @@ export default function CollectionActivityScreen({ navigation, route }: {
   // fetch is not so careful — a reload starts over and drops the answer
   // on its way — so one already out is left to land, and the spinner
   // waits for it as for its own.
-  const busy = likes.loading || copies.loading || crew.ships.loading;
+  const busy = likes.loading || copies.loading || crew.ships.loading || figures.loading;
   const [pulling, setPulling] = useState(false);
   useEffect(() => {
     if (pulling && !busy) setPulling(false);
@@ -279,6 +297,9 @@ export default function CollectionActivityScreen({ navigation, route }: {
   const pull = () => {
     setPulling(true);
     activity.reload();
+    // A reader's figures are nobody's: no key, so nothing asked, and an
+    // ask already out is joined (`useSharedFetch`).
+    figures.reload();
     if (!crew.ships.loading) crew.ships.reload();
   };
 
@@ -298,42 +319,8 @@ export default function CollectionActivityScreen({ navigation, route }: {
   // The list, in a small card — `ListSummaryCard`.
   const card = col ? <ListSummaryCard col={col} owned={owned} onPerson={(handle) => navigation.navigate('Person', { handle })} testID="activity-list" /> : null;
 
-  // The way to the statistics — see the header. Yours with an id only:
-  // the figures are the owner's, and a launch-cache row has nothing to
-  // ask about.
-  //
-  // A well of the accent's tint, not a card (owner, 16 Nov 2026): it was a
-  // card like the two it stands between, and only its chevron said it
-  // opens something. The tint is the place page's "add a photo" offer
-  // (`LocalGuidePanel`) — a way to somewhere else on a fill, the facts
-  // around it on paper — so the two pages say one thing with it. Glyph,
-  // word and chevron in the accent, as that offer's are. Every colour is
-  // the palette's, so it follows the look chosen in the profile.
-  //
-  // No disc behind the glyph (owner): the offer's holds a logo, and this
-  // row is one line that a 44pt disc would make the tallest thing on the
-  // page. Nor is one needed — computed over all 21 palettes, the accent
-  // on the composited tint runs from 4.14:1 (paper) to 8.61:1 (honey),
-  // where a graphical mark needs 3:1.
-  //
-  // Known and shared with the offer, not fixed here: the tint is nearly
-  // the page's own ground on two palettes (1.05:1 on plum, 1.09:1 on
-  // paper), where the well is told from the page by its shape alone.
-  const statsLink = listId ? (
-    <View style={s.well}>
-      <PressableScale
-        onPress={() => navigation.navigate('CollectionStats', { slug: route.params.slug })}
-        haptic="selection"
-        contentStyle={s.link}
-        accessibilityRole="button"
-        testID="activity-stats-link"
-      >
-        <Glyph name="stats-chart-outline" size={LINK_GLYPH} color={colors.accent} />
-        <Text style={s.linkLabel}>{t('Statistics', 'Thống kê', '統計', '统计', '統計')}</Text>
-        <Glyph name="chevron-forward" size={LINK_CHEVRON} color={colors.accent} />
-      </PressableScale>
-    </View>
-  ) : null;
+  // The figures' strip — `Figures`, below.
+  const strip = stats && !nothingCounted(stats) ? <Figures stats={stats} /> : null;
 
   const someone = t('Someone', 'Ai đó', '誰か', '某人', '某人');
   const row = (item: ListAct, index: number) => {
@@ -459,11 +446,49 @@ export default function CollectionActivityScreen({ navigation, route }: {
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}
       >
         {card}
-        {statsLink}
+        {strip}
         {state}
         {drawn ? <Card style={s.group} testID="activity-people">{acts.map(row)}</Card> : null}
       </ScrollView>
     </Screen>
+  );
+}
+
+/**
+ * The figures' strip — see the header. One card, four equal columns, a
+ * hairline between them; each column is one line to VoiceOver ("Views,
+ * 1,284"), as it reads. A figure too wide for its quarter shrinks to its
+ * line rather than being compacted — see `groupDigits`.
+ *
+ * A component of its own for the page's ceiling (`oversize.js`), not for
+ * reuse: nothing else draws it.
+ */
+function Figures({ stats }: { stats: ListStats }) {
+  const { t, lang } = useI18n();
+  const LABEL: Record<StatKind, string> = {
+    views: t('Views', 'Lượt xem', '閲覧', '浏览', '瀏覽'),
+    likes: t('Likes', 'Lượt thích', 'いいね', '点赞', '按讚'),
+    copies: t('Copies', 'Bản sao', 'コピー', '副本', '副本'),
+    trips: t('Trips', 'Chuyến đi', '旅程', '行程', '行程'),
+  };
+  return (
+    <Card style={s.strip} testID="activity-stats">
+      {STAT_KINDS.map((k, i) => {
+        const n = groupDigits(stats[k], lang);
+        return (
+          <View
+            key={k}
+            style={[s.figure, i > 0 && s.figureDivider]}
+            accessible
+            accessibilityLabel={`${LABEL[k]}, ${n}`}
+            testID={`activity-stats-${k}`}
+          >
+            <Text style={s.figureN} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+            <Text style={s.figureLabel} numberOfLines={1} adjustsFontSizeToFit>{LABEL[k]}</Text>
+          </View>
+        );
+      })}
+    </Card>
   );
 }
 
@@ -482,12 +507,6 @@ const waitBody = (t: T) => t(
  *  written there — Facebook and X draw 40 — and the two lines here stand
  *  about its height. */
 const ROW_FACE = 40;
-/** The statistics row's glyph: a control's step, leading a 15pt label
- *  on a row of its own. It was 17 until the scale (`ICON`, 18 Nov 2026);
- *  the two counts this row replaced led with it too. */
-const LINK_GLYPH = ICON.action;
-/** Its chevron: 15, as "View activity ›" draws it beside its words. */
-const LINK_CHEVRON = ICON.text;
 /** The badge's glyph: Activity's 11, a mark rather than an icon to tap. */
 const BADGE_GLYPH = ICON.tiny;
 /** The badge's ring of page: 2, enough to cut the disc off the face it
@@ -510,21 +529,21 @@ const s = StyleSheet.create({
   spinner: { marginTop: 20 },
   // The people's card: the page's gap under it.
   group: { marginBottom: space.cardGap },
-  // The statistics row's well — see `statsLink`. The card's corner and the
-  // page's gap, the accent's tint for a ground, and no rim.
-  well: { backgroundColor: colors.accentSoft, borderRadius: radius.card, marginBottom: space.cardGap },
-  // The statistics row: Crew's row padding, glyph and word at the left,
-  // the chevron pushed to the right by the word's `flex` — the counts'
-  // row it replaced, value for value.
-  link: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    paddingHorizontal: space.cardPadding, paddingVertical: 13,
-  },
-  linkLabel: { color: colors.accent, fontSize: 15, fontWeight: font.semibold, flex: 1 },
-  // Crew's row inside its card, value for value: 14 between the face,
-  // the words and the button, the card's padding at either end, 13 above
-  // and below. Centred: a face beside two lines wants its middle on
-  // theirs.
+  // The figures' strip: the people's card and gap, the four across it.
+  strip: { flexDirection: 'row', marginBottom: space.cardGap, paddingVertical: 14 },
+  // A quarter each. 4 between a figure and its word: `space.nameToMeta`,
+  // a name and the line under it. 6 at the sides keeps the longest word
+  // ("Lượt thích", "Chuyến đi") off the hairline; chosen, not measured on
+  // a device.
+  figure: { flex: 1, alignItems: 'center', gap: space.nameToMeta, paddingHorizontal: 6 },
+  figureDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.borderGlassSoft },
+  // 20 in the display face: a page title's size, so the four read as the
+  // page's figures without out-shouting the list's name above them. The
+  // tiles drew 30 with a tile each to stand in; a quarter of a row is
+  // about 85pt on a 390pt phone, which holds five digits and a mark at 20.
+  figureN: { color: colors.text, fontSize: 20, fontFamily: display.bold, fontVariant: ['tabular-nums'] },
+  // The caption size the trip screens set their small lines at (13).
+  figureLabel: { color: colors.textSecondary, fontSize: 13 },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     paddingHorizontal: space.cardPadding, paddingVertical: 13,

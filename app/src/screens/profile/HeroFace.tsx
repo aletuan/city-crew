@@ -227,7 +227,7 @@ const h = StyleSheet.create({
   cards: { gap: 16 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderGlass },
   // The steps, on a tint of the accent — the reader's look, as the
-  // Statistics well on the Activity page is. A count's pill in shape.
+  // Statistics well on the Activity page was. A count's pill in shape.
   steps: {
     minWidth: 32, height: 24, paddingHorizontal: 10, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft,

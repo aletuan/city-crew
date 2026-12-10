@@ -185,6 +185,8 @@ beforeEach(async () => {
   forgetSharedFetches();
   await AsyncStorage.removeItem(cacheKey('likesonlist', 'c1', 'me'));
   await AsyncStorage.removeItem(cacheKey('copiesoflist', 'c1', 'me'));
+  await AsyncStorage.removeItem(cacheKey('liststats', 'c1', 'me'));
+  data.fetchCollectionStats.mockImplementation(async () => []);
   state.me = 'me';
   state.profile = { handle: 'andy', avatar_url: 'https://faces/andy.jpg' };
   state.faces = {};
@@ -467,9 +469,9 @@ describe('what it asks for', () => {
     expect(screen.getAllByTestId('activity-row')).toHaveLength(2);
     expect(screen.getByTestId('activity-badge-like')).toBeTruthy();
     expect(screen.getByTestId('activity-badge-copy')).toBeTruthy();
-    // And the figures behind it, asked ahead as for the owner.
-    expect(screen.getByTestId('activity-stats-link')).toBeTruthy();
-    expect(data.fetchCollectionStats).toHaveBeenCalledExactlyOnceWith('c9');
+    // The figures are the owner's: a reader neither sees nor asks.
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
+    expect(data.fetchCollectionStats).not.toHaveBeenCalled();
   });
 
   it('draws a friend’s list lent to the reader the same way', async () => {
@@ -924,82 +926,132 @@ const slopOf = (el: HTMLElement): unknown => {
 const edge = (requester: string, addressee: string, status: 'pending' | 'accepted' = 'pending'): FriendshipRow =>
   ({ requester, addressee, status, created_at: '2026-11-01T00:00:00Z' });
 
-// One row between the list and the people, "Statistics ›", where the two
-// counts and their filter stood (owner, 13 Nov 2026): it opens the list's
-// figures, which this page asks for as it opens.
-describe('the way to the statistics', () => {
-  const link = () => screen.getByTestId('activity-stats-link');
+// The list's four figures on this page, for its owner (owner, 10 Dec
+// 2026): one strip between the list and the people, all time only. It
+// replaced "Statistics ›" and the page that row opened.
+describe('the figures', () => {
+  const figures = (over: Record<string, number> = {}) => ({
+    views_total: 1284, views_7d: 15, likes_total: 4, likes_7d: 1,
+    copies_total: 2, copies_7d: 0, trips_total: 3, trips_7d: 2, ...over,
+  });
+  const strip = () => screen.getByTestId('activity-stats');
+  const cells = () => [...strip().children] as HTMLElement[];
 
-  it('stands between the list’s card and the people, and opens the list’s statistics', async () => {
+  it('stands between the list’s card and the people', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
     data.fetchLikesOnList.mockImplementation(async () => [like(ago(1 * MIN), 'a')]);
-    const navigation = await show();
+    await show();
     const card = screen.getByTestId('activity-list');
     const people = screen.getByTestId('activity-people');
-    expect(card.compareDocumentPosition(link()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(link().compareDocumentPosition(people) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Statistics' }));
-    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith('CollectionStats', { slug: 'old-quarter' });
+    expect(card.compareDocumentPosition(strip()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(strip().compareDocumentPosition(people) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('leads with the bar chart, ends with a chevron, and says it in Vietnamese', async () => {
+  it('draws views, likes, copies and trips in that order, each total over its word', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
     await show();
-    const icons = [...link().querySelectorAll('[data-icon]')].map((g) => g.getAttribute('data-icon'));
-    expect(icons).toEqual(['stats-chart-outline', 'chevron-forward']);
-    expect(link().textContent).toBe('Statistics');
-    expect(textStyleOf(within(link()).getByText('Statistics'))?.flex).toBe(1);
-    cleanup();
+    expect(cells().map((c) => [...c.children].map((w) => w.textContent))).toEqual([
+      ['1,284', 'Views'], ['4', 'Likes'], ['2', 'Copies'], ['3', 'Trips'],
+    ]);
+    expect(cells().map((c) => c.getAttribute('data-testid'))).toEqual([
+      'activity-stats-views', 'activity-stats-likes', 'activity-stats-copies', 'activity-stats-trips',
+    ]);
+  });
+
+  // Totals only (owner, 10 Dec 2026): a quiet week's "0" is not drawn.
+  it('draws no seven days, whatever the week holds', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures({ views_7d: 77, likes_7d: 66, copies_7d: 55, trips_7d: 44 })]);
+    await show();
+    expect(strip().textContent).toBe('1,284Views4Likes2Copies3Trips');
+  });
+
+  it('says them in Vietnamese, with Vietnamese’s point between the thousands', async () => {
     state.lang = 'vi';
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
     await show();
-    expect(link().textContent).toBe('Thống kê');
+    expect(cells().map((c) => [...c.children].map((w) => w.textContent))).toEqual([
+      ['1.284', 'Lượt xem'], ['4', 'Lượt thích'], ['2', 'Bản sao'], ['3', 'Chuyến đi'],
+    ]);
   });
 
-  // A way to somewhere else, on the accent's tint, where the list and the
-  // people are on paper (owner, 16 Nov 2026) — the place page's "add a
-  // photo" offer wears the same. No rim, no disc behind the glyph, and
-  // every colour the palette's.
-  it('is a well of the accent’s tint with no rim, its glyph, word and chevron in the accent', async () => {
+  it('reads each figure to VoiceOver as one line, the word first', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
+    await show();
+    expect(cells().map((c) => c.getAttribute('aria-label'))).toEqual([
+      'Views, 1,284', 'Likes, 4', 'Copies, 2', 'Trips, 3',
+    ]);
+  });
+
+  // Read, not pressed: the filter the two counts worked before 13 Nov is
+  // not back, and nothing here opens another page.
+  it('is a card like the people’s, four quarters with a hairline between, and nothing to press', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
     data.fetchLikesOnList.mockImplementation(async () => [like(ago(1 * MIN), 'a')]);
-    await show();
-    const well = link().parentElement!;
-    expect(viewStyleOf(well)).toMatchObject({
-      backgroundColor: colors.accentSoft, borderRadius: radius.card, marginBottom: 14,
-    });
-    expect(viewStyleOf(well).borderWidth ?? 0).toBe(0);
-    // Not the card the people are in.
-    expect(viewStyleOf(screen.getByTestId('activity-people')).backgroundColor).toBe(colors.surfaceCard);
-    expect(colors.accentSoft).not.toBe(colors.surfaceCard);
-    expect(textStyleOf(within(link()).getByText('Statistics'))?.color).toBe(colors.accent);
-    const glyphs = [...link().querySelectorAll('[data-icon]')] as HTMLElement[];
-    expect(glyphs.map((g) => g.getAttribute('data-color'))).toEqual([colors.accent, colors.accent]);
-    // The glyph stands on the tint itself, beside the word: no disc around it.
-    expect(glyphs[0].parentElement).toBe(within(link()).getByText('Statistics').parentElement);
+    const navigation = await show();
+    expect(viewStyleOf(strip())).toMatchObject({ flexDirection: 'row', marginBottom: 14, backgroundColor: colors.surfaceCard });
+    expect(cells().map((c) => viewStyleOf(c).flex)).toEqual([1, 1, 1, 1]);
+    expect(cells().map((c) => viewStyleOf(c).borderLeftColor)).toEqual([
+      undefined, colors.borderGlassSoft, colors.borderGlassSoft, colors.borderGlassSoft,
+    ]);
+    const [n, word] = [...cells()[0].children] as HTMLElement[];
+    expect(textStyleOf(n)).toMatchObject({ color: colors.text, fontSize: 20 });
+    expect(textStyleOf(word)).toMatchObject({ color: colors.textSecondary, fontSize: 13 });
+    expect(linesOf(n)).toBe(1);
+    expect(linesOf(word)).toBe(1);
+    expect(within(strip()).queryAllByRole('button')).toEqual([]);
+    for (const c of cells()) fireEvent.click(c);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('activity-stats-link')).toBeNull();
   });
 
-  // Opens and trips have no people to list, so an empty Activity is not
-  // an empty Statistics page.
-  it('is there while nobody has liked or copied the list, right under the list, above the empty state', async () => {
+  // Opens and trips have no people to list, so the strip can stand over
+  // "nobody yet".
+  it('is there while nobody has liked or copied the list, above the empty state', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures({ likes_total: 0, copies_total: 0 })]);
     await show();
     const empty = screen.getByTestId('activity-empty');
-    expect(link().compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(strip().compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('is there while the acts are on their way', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
     data.fetchLikesOnList.mockImplementation(() => new Promise(() => {}));
     await show();
     expect(screen.getByTestId('activity-loading')).toBeTruthy();
-    expect(link()).toBeTruthy();
+    expect(strip()).toBeTruthy();
   });
 
-  it('is not there for a list that is not yours, or one with no id', async () => {
-    await show('somebody-elses');
-    expect(screen.queryByTestId('activity-stats-link')).toBeNull();
-    cleanup();
-    state.mine = [list({ id: undefined })];
+  it('draws nothing for a list with nothing counted, and the moment one figure has something, all four', async () => {
+    const zero = { views_total: 0, likes_total: 0, copies_total: 0, trips_total: 0 };
+    data.fetchCollectionStats.mockImplementation(async () => [figures(zero)]);
     await show();
-    expect(screen.queryByTestId('activity-stats-link')).toBeNull();
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
+    cleanup();
+    forgetSharedFetches();
+    data.fetchCollectionStats.mockImplementation(async () => [figures({ ...zero, trips_total: 1 })]);
+    await show();
+    expect(strip().textContent).toBe('0Views0Likes0Copies1Trips');
   });
 
-  it('asks for the figures as the page opens, for this list and its owner', async () => {
+  it('draws nothing while the figures are out, when the server answers no row, or when the ask fails', async () => {
+    data.fetchCollectionStats.mockImplementation(() => new Promise(() => {}));
+    await show();
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
+    cleanup();
+    forgetSharedFetches();
+    data.fetchCollectionStats.mockImplementation(async () => []);
+    await show();
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
+    cleanup();
+    forgetSharedFetches();
+    data.fetchCollectionStats.mockImplementation(async () => { throw new Error('offline'); });
+    await show();
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
+    // The people's state is the page's: no failure for the strip alone.
+    expect(screen.queryByTestId('activity-failed')).toBeNull();
+  });
+
+  it('asks for this list’s figures as its owner, and not at all for nobody or a list with no id', async () => {
     await show();
     expect(data.fetchCollectionStats).toHaveBeenCalledExactlyOnceWith('c1');
     cleanup();
@@ -1008,6 +1060,23 @@ describe('the way to the statistics', () => {
     state.me = null;
     await show();
     expect(data.fetchCollectionStats).not.toHaveBeenCalled();
+    cleanup();
+    state.me = 'me';
+    state.mine = [list({ id: undefined })];
+    await show();
+    expect(data.fetchCollectionStats).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
+  });
+
+  // A list lent to the reader is read, not owned: the server would
+  // answer no row, so the page does not ask.
+  it('neither asks nor draws for a list that is not the reader’s own', async () => {
+    state.mine = [];
+    state.cols = [list({ id: 'c9', slug: 'theirs', owner_id: 'curator' })];
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
+    await show('theirs');
+    expect(data.fetchCollectionStats).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('activity-stats')).toBeNull();
   });
 
   // No count and no filter any more: every act, always, and nothing on
@@ -1017,7 +1086,6 @@ describe('the way to the statistics', () => {
     data.fetchCopiesOfList.mockImplementation(async () => [copy(ago(2 * MIN), 'd')]);
     await show();
     expect(rowLines().map((r) => r[0].split(' ')[0])).toEqual(['a', 'd', 'b']);
-    expect(screen.queryByTestId('activity-stats')).toBeNull();
     expect(screen.queryByTestId('activity-stat-like')).toBeNull();
     expect(screen.queryByTestId('activity-stat-copy')).toBeNull();
     expect(screen.queryAllByRole('button').map((b) => b.textContent)).not.toContain('Likes');
@@ -1299,6 +1367,49 @@ describe('pulling the page down', () => {
     expect(data.fetchLikesOnList).toHaveBeenCalledTimes(2);
     expect(data.fetchCopiesOfList).toHaveBeenCalledTimes(2);
     expect(crew.ships.reload).toHaveBeenCalledTimes(1);
+  });
+
+  // The figures are on this page now (10 Dec 2026), so the pull is theirs
+  // too: a like that landed since moves the count and the people together.
+  it('asks for the figures again, redraws them, and spins until they are in', async () => {
+    const row = (likes: number) => ({
+      views_total: 9, views_7d: 0, likes_total: likes, likes_7d: 0, copies_total: 0, copies_7d: 0, trips_total: 0, trips_7d: 0,
+    });
+    data.fetchCollectionStats.mockImplementationOnce(async () => [row(1)]);
+    await show();
+    expect(screen.getByTestId('activity-stats-likes').textContent).toBe('1Likes');
+    const again = held<unknown[]>(data.fetchCollectionStats);
+    pull();
+    expect(data.fetchCollectionStats).toHaveBeenCalledTimes(2);
+    await flush();
+    // Both halves are in; the figures are not.
+    expect(page().refreshing).toBe(true);
+    expect(screen.getByTestId('activity-stats-likes').textContent).toBe('1Likes');
+    await again([row(2)]);
+    expect(page().refreshing).toBe(false);
+    expect(screen.getByTestId('activity-stats-likes').textContent).toBe('2Likes');
+  });
+
+  it('asks nobody’s figures on a reader’s pull', async () => {
+    state.mine = [];
+    state.cols = [list({ id: 'c9', slug: 'theirs', owner_id: 'curator' })];
+    await show('theirs');
+    pull();
+    await flush();
+    expect(data.fetchLikesOnList).toHaveBeenCalledTimes(2);
+    expect(data.fetchCollectionStats).not.toHaveBeenCalled();
+  });
+
+  it('keeps the figures when the pull fails', async () => {
+    data.fetchCollectionStats.mockImplementationOnce(async () => [{
+      views_total: 9, views_7d: 0, likes_total: 1, likes_7d: 0, copies_total: 0, copies_7d: 0, trips_total: 0, trips_7d: 0,
+    }]);
+    await show();
+    data.fetchCollectionStats.mockImplementationOnce(async () => { throw new Error('offline'); });
+    pull();
+    await flush();
+    expect(page().refreshing).toBe(false);
+    expect(screen.getByTestId('activity-stats').textContent).toBe('9Views1Likes0Copies0Trips');
   });
 
   it('keeps the rows drawn while it asks, and spins until both halves are in', async () => {

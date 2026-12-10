@@ -80,7 +80,7 @@ vi.mock('./stats', () => ({
 }));
 
 import {
-  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePlaceGlance, prefetchPlaceGlance, usePrefetchCollectionStats, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe, useVideoPreview,
+  type ListActivityQuery, useCollectionStatsQuery, useCountView, useLikeCountsQuery, useListUseQuery, usePersonPageQuery, usePlaceGlance, prefetchPlaceGlance, useInCommonQuery, useRoleOfQuery, useListActivityOfQuery, useMyCollections, usePrefetchOwnListActivity, useMyLikesQuery, useMyListShares, useMyPreferences, usePlacesQuery, useSharedWithMe, useVideoPreview,
 } from './hooks';
 
 /** A request the test answers when it chooses — or never. */
@@ -714,8 +714,8 @@ describe('an open of a list, counted', () => {
 });
 
 // A list's figures, for its owner (owner, 13 Nov 2026): kept and shared
-// like the activity, asked ahead by the Activity page, one entry per list
-// and owner.
+// like the activity, one entry per list and owner. The Activity page draws
+// them itself since 10 Dec 2026, so nothing asks ahead any more.
 describe('a list’s statistics, kept and shared', () => {
   const row = (views: number) => ({
     views_total: views, views_7d: 1, likes_total: 0, likes_7d: 0, copies_total: 0, copies_7d: 0, trips_total: 0, trips_7d: 0,
@@ -726,11 +726,6 @@ describe('a list’s statistics, kept and shared', () => {
     got.frames.push(`${f.data.map((r) => r.views_total).join(',')}|${f.loaded}`);
     return null;
   }
-  function Ahead({ owner, list }: { owner: string | null; list: string | null }) {
-    usePrefetchCollectionStats(owner, list);
-    return null;
-  }
-
   beforeEach(async () => {
     forgetSharedFetches();
     got.frames = [];
@@ -746,7 +741,7 @@ describe('a list’s statistics, kept and shared', () => {
   });
 
   it('asks nothing without an owner or a list', async () => {
-    render(<><Stats owner={null} list="c1" /><Stats owner="u1" list={null} /><Ahead owner={null} list="c1" /><Ahead owner="u1" list={null} /></>);
+    render(<><Stats owner={null} list="c1" /><Stats owner="u1" list={null} /></>);
     await act(async () => {});
     expect(q.fetchCollectionStats).not.toHaveBeenCalled();
   });
@@ -756,16 +751,6 @@ describe('a list’s statistics, kept and shared', () => {
     render(<><Stats owner="u1" list="c1" /><Stats owner="u1" list="c2" /></>);
     await waitFor(() => expect(got.frames.filter((f) => f.endsWith('|true')).map((f) => f[0])).toEqual(expect.arrayContaining(['1', '2'])));
     expect(q.fetchCollectionStats.mock.calls.map(([id]) => id).sort()).toEqual(['c1', 'c2']);
-  });
-
-  it('opens on what the Activity page asked ahead, drawn on the first render', async () => {
-    q.fetchCollectionStats.mockResolvedValue([row(5)]);
-    const ahead = render(<Ahead owner="u1" list="c1" />);
-    await act(async () => {});
-    expect(q.fetchCollectionStats).toHaveBeenCalledExactlyOnceWith('c1');
-    ahead.unmount();
-    render(<Stats owner="u1" list="c1" />);
-    expect(got.frames[0]).toBe('5|true');
   });
 });
 

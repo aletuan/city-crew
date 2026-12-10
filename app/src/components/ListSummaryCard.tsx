@@ -1,5 +1,6 @@
 // One of your own lists, small, at the top of a page about it: the
-// Activity page and the Statistics page it opens (owner, 13 Nov 2026).
+// Activity page (owner, 13 Nov 2026; the Statistics page that shared it
+// until 10 Dec 2026 is that page's strip now).
 //
 // The collection page's card, smaller: the face and the two lines beside
 // it as its head draws them (40, `BYLINE_LINE` each), then the title and
