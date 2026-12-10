@@ -321,6 +321,23 @@ export function useSharedFetch<T>(key: string | null, fetcher: () => Promise<T>,
   return { ...state, reload };
 }
 
+/**
+ * What the shared entry for `key` holds now, without asking: for a reader
+ * that draws an answer somebody else is fetching — a place beside the one
+ * a row rests on, shown what was asked ahead for it and sending nothing
+ * itself. It hears of the answer when it lands, as any reader of the key
+ * does. `null` holds `empty`.
+ */
+export function useSharedPeek<T>(key: string | null, empty: T): T {
+  const subscribe = useCallback((onChange: () => void) => {
+    if (!key) return () => {};
+    const e = entryFor(key, empty);
+    e.listeners.add(onChange);
+    return () => { e.listeners.delete(onChange); };
+  }, [key, empty]);
+  return useSyncExternalStore(subscribe, () => (key ? entryFor(key, empty).state.data as T : empty));
+}
+
 /** For tests: the entries live as long as the module, which in a test
  *  file is every test in it. */
 export function forgetSharedFetches(): void {

@@ -127,9 +127,9 @@ vi.mock('./mapSheet/MapSheet', async () => {
   const R = await import('react');
   return {
     useMapSheet: () => state.sheet,
-    MapSheetCard: (p: { place: { slug: string }; active: boolean; next?: string | null; inset?: boolean; onOpen: () => void; children: React.ReactNode }) => {
+    MapSheetCard: (p: { place: { slug: string }; active: boolean; beside?: readonly (string | null)[]; inset?: boolean; onOpen: () => void; children: React.ReactNode }) => {
       state.sheets.push(p as unknown as Record<string, unknown>);
-      return R.createElement('div', { 'data-testid': `sheet-${p.place.slug}`, 'data-active': String(p.active), 'data-next': p.next ?? '' },
+      return R.createElement('div', { 'data-testid': `sheet-${p.place.slug}`, 'data-active': String(p.active), 'data-beside': (p.beside ?? []).map((b) => b ?? '-').join(',') },
         p.children, R.createElement('button', { type: 'button', 'data-testid': `sheet-open-${p.place.slug}`, onClick: p.onOpen }));
     },
   };
@@ -1808,7 +1808,7 @@ describe('the map', () => {
     });
 
     // Owner, 9–10 Dec 2026: the card pulled up into a sheet, behind `map_sheet`.
-    it('wraps each card in the sheet when its switch is on — which is at rest, and what is next', async () => {
+    it('wraps each card in the sheet when its switch is on — which is at rest, and who stands either side', async () => {
       state.sheet = { ...state.sheet, on: true };
       state.places.data = [place('a', { lat: 21, lng: 105 }), place('b', { lat: 21.02, lng: 105 })];
       const navigation = nav();
@@ -1818,18 +1818,18 @@ describe('the map', () => {
       const a = screen.getByTestId('sheet-a').dataset;
       const b = screen.getByTestId('sheet-b').dataset;
       expect([a.active, b.active]).toEqual(['true', 'false']);
-      expect([a.next, b.next]).toEqual(['b', '']);
+      expect([a.beside, b.beside]).toEqual(['-,b', 'a,-']);
       expect(screen.getByTestId('sheet-a').querySelector('[role="button"]')).toBeTruthy();
       fireEvent.click(screen.getByTestId('sheet-open-b'));
       expect(navigation.navigate).toHaveBeenCalledWith('PlaceDetail', { slug: 'b' });
     });
 
-    it('wraps the card alone too, with nothing next', async () => {
+    it('wraps the card alone too, with nobody beside it', async () => {
       state.sheet = { ...state.sheet, on: true };
       state.places.data = [place('a', { lat: 21, lng: 105 })];
       render(<ExploreScreen navigation={nav()} />);
       await open('a');
-      expect(screen.getByTestId('sheet-a').dataset.next).toBe('');
+      expect(screen.getByTestId('sheet-a').dataset.beside).toBe('-,-');
       expect(state.sheets.at(-1)!.inset).toBeUndefined();
     });
 

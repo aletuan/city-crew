@@ -309,7 +309,7 @@ export default function CollectionMapScreen({ navigation, route }: {
     return (
       <MapSheetCard
         sheet={sheet} place={place} active={place.slug === selectedSlug}
-        next={shown[at + 1]?.slug} inset={inset} onOpen={open}
+        beside={[shown[at - 1]?.slug ?? null, shown[at + 1]?.slug ?? null]} inset={inset} onOpen={open}
       >
         {face}
       </MapSheetCard>

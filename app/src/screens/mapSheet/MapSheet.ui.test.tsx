@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   uid: 'u1' as string | null,
   asked: [] as (string | null)[],
   glance: {} as Record<string, unknown>,
+  held: {} as Record<string, unknown>,
   save: null as unknown as ReturnType<typeof vi.fn>,
   askToSignIn: null as unknown as ReturnType<typeof vi.fn>,
   prefetch: null as unknown as ReturnType<typeof vi.fn>,
@@ -33,9 +34,11 @@ vi.mock('../../lib/ago', () => ({ dayLabel: (day: string) => `on ${day}` }));
 vi.mock('../../lib/localized', () => ({ localized: (p: Record<string, string>, field: string) => p[`${field}_en`] ?? '' }));
 vi.mock('../../lib/data', () => ({
   coverOf: (p: { cover?: string }) => (p.cover ? { photo_uri: p.cover } : null),
-  usePlaceGlance: (slug: string | null, reader: string | null) => {
-    state.asked.push(slug === null ? null : `${slug}@${reader}`);
-    return { data: slug ? (state.glance[slug] ?? null) : null };
+  // Asked (the default), it sends the question and answers with what
+  // comes back; told not to ask, it answers with what is already held.
+  usePlaceGlance: (slug: string | null, reader: string | null, ask = true) => {
+    if (slug && ask) state.asked.push(`${slug}@${reader}`);
+    return { data: slug ? ((ask ? state.glance[slug] : state.held[slug]) ?? null) : null };
   },
 }));
 vi.mock('expo-image', async () => {
@@ -92,12 +95,13 @@ const show = (sheet: MapSheetState, props: Partial<React.ComponentProps<typeof M
   return { onOpen, ...view };
 };
 const rest = () => act(async () => { vi.advanceTimersByTime(SETTLE_MS); });
+const asked = () => state.asked;
 
 beforeEach(() => {
   vi.useFakeTimers();
   state.flags = { map_sheet: true, place_checkin: true };
   state.still = false; state.uid = 'u1';
-  state.asked = []; state.glance = {}; state.actions = null; state.pill = null;
+  state.asked = []; state.glance = {}; state.held = {}; state.actions = null; state.pill = null;
   state.save = vi.fn(); state.askToSignIn = vi.fn(); state.prefetch = vi.fn(() => Promise.resolve(true));
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -127,7 +131,8 @@ describe('one sheet a map', () => {
     const height = Math.round(844 * SHEET_SHARE);
     expect(result.current).toMatchObject({ on: true, up: false, height, rise: 0 });
     act(() => result.current.setUp(true));
-    expect(result.current).toMatchObject({ up: true, rise: height - 108 });
+    // What the sheet adds to the card, and 24 of clear map over it for the pin.
+    expect(result.current).toMatchObject({ up: true, rise: height - 108 + 24 });
     expect(ease).toHaveBeenCalledTimes(1);
     act(() => result.current.setUp(false));
     expect(result.current).toMatchObject({ up: false, rise: 0 });
@@ -247,15 +252,26 @@ describe('up: the sheet', () => {
   const up = () => sheetOf({ up: true });
 
   it('stands at the sheet’s height, with blank tiles and the pill at once — and asks only once the deck has rested', async () => {
-    show(up(), { next: 'omu' });
+    show(up(), { beside: ['pho', 'omu'] });
     expect(screen.getByTestId('map-sheet').style.height).toBe('440px');
     expect(screen.queryByTestId('map-sheet-none')).toBeNull();
     expect(screen.getByTestId('map-sheet-tiles').querySelectorAll('img')).toHaveLength(0);
     expect(screen.getByTestId('map-sheet-desc').textContent).toBe('A small café in a courtyard.');
     expect(screen.getByTestId('pill')).toBeTruthy();
-    expect(state.asked.every((a) => a === null)).toBe(true);
+    expect(asked()).toEqual([]);
     await rest();
-    expect(state.asked.slice(-2)).toEqual(['dom@u1', 'omu@u1']);
+    // The place, and the places a swipe either way would land on.
+    expect([...new Set(asked())]).toEqual(['dom@u1', 'pho@u1', 'omu@u1']);
+  });
+
+  // The owner's recording, 10 Dec 2026: most of a second of white sheet
+  // after each swipe, a quarter of it waiting to read what was held.
+  it('draws what is already held for the place at once, before it has rested or asked', () => {
+    state.held.dom = glanceOf({ visits: [visit('k1', 'trang', 'Cửa chớp xanh.')], count: 1 });
+    show(up());
+    expect(screen.getByTestId('map-sheet-tiles').querySelectorAll('img')).toHaveLength(3);
+    expect(screen.getByTestId('map-sheet-guests').textContent).toContain('Cửa chớp xanh.');
+    expect(asked()).toEqual([]);
   });
 
   it('asks about nobody for a reader who flicked past before it rested', async () => {
@@ -263,14 +279,14 @@ describe('up: the sheet', () => {
     await act(async () => { vi.advanceTimersByTime(SETTLE_MS - 1); });
     view.unmount();
     await rest();
-    expect(state.asked.every((a) => a === null)).toBe(true);
+    expect(asked()).toEqual([]);
   });
 
   it('asks as a guest for a guest', async () => {
     state.uid = null;
     show(up());
     await rest();
-    expect(state.asked.at(-2)).toBe('dom@null');
+    expect(asked()).toContain('dom@null');
   });
 
   it('draws the three after the cover and says how many more — the cover and the three not among them', async () => {
@@ -339,25 +355,26 @@ describe('up: the sheet', () => {
     expect(screen.queryByTestId('map-sheet-desc')).toBeNull();
   });
 
-  it('fetches the next place’s photographs ahead, and nothing when it has none or there is no next', async () => {
+  it('fetches the photographs of the places either side ahead, and nothing when there is nobody beside', async () => {
+    state.glance.pho = glanceOf({ photos: [photo(5)] });
     state.glance.omu = glanceOf({ photos: [photo(7), photo(8)] });
-    const first = show(up(), { next: 'omu' });
+    const first = show(up(), { beside: ['pho', 'omu'] });
     await rest();
-    expect(state.prefetch).toHaveBeenCalledExactlyOnceWith(['https://x/7.jpg', 'https://x/8.jpg'], 'memory-disk');
+    expect(state.prefetch).toHaveBeenLastCalledWith(['https://x/5.jpg', 'https://x/7.jpg', 'https://x/8.jpg'], 'memory-disk');
     first.unmount();
-    state.prefetch.mockClear();
+    state.prefetch.mockClear(); state.asked = [];
     show(up());
     await rest();
-    expect(state.asked.at(-1)).toBeNull();
+    expect([...new Set(asked())]).toEqual(['dom@u1']);
     expect(state.prefetch).not.toHaveBeenCalled();
   });
 
   it('does not mind a photograph that will not fetch ahead', async () => {
     state.prefetch = vi.fn(() => Promise.reject(new Error('offline')));
     state.glance.omu = glanceOf();
-    show(up(), { next: 'omu' });
+    show(up(), { beside: [null, 'omu'] });
     await rest();
-    expect(state.prefetch).toHaveBeenCalledTimes(1);
+    expect(state.prefetch).toHaveBeenCalled();
   });
 
   it('hands the place page’s pill the place, its save, and its own check-in button', async () => {
@@ -380,14 +397,32 @@ describe('up: the sheet', () => {
     expect(screen.getByTestId('pill')).toBeTruthy();
   });
 
-  it('is an empty shell of the same height for a place beside the one at rest', async () => {
-    show(up(), { active: false });
+  it('gives a place beside the one at rest its words, its pill and what is held for it — and has it ask nothing', async () => {
+    state.held.dom = glanceOf();
+    show(up(), { active: false, beside: ['pho', 'omu'] });
     await rest();
     expect(screen.getByTestId('map-sheet').style.height).toBe('440px');
-    expect(screen.getByTestId('card')).toBeTruthy();
-    expect(screen.queryByTestId('map-sheet-body')).toBeNull();
-    expect(screen.queryByTestId('pill')).toBeNull();
-    expect(state.asked).toEqual([]);
+    expect(screen.getByTestId('map-sheet-desc').textContent).toBe('A small café in a courtyard.');
+    expect(screen.getByTestId('pill')).toBeTruthy();
+    expect(screen.getByTestId('map-sheet-tiles').querySelectorAll('img')).toHaveLength(3);
+    expect(asked()).toEqual([]);
+    expect(state.prefetch).not.toHaveBeenCalled();
+  });
+
+  it('starts its rest when the deck comes to it, and stops asking when the deck leaves', async () => {
+    const sheet = up();
+    const card = (active: boolean) => <MapSheetCard sheet={sheet} place={DOM} active={active} onOpen={() => {}}><span>the card</span></MapSheetCard>;
+    const view = render(card(false));
+    await rest();
+    expect(asked()).toEqual([]);
+    view.rerender(card(true));
+    expect(asked()).toEqual([]);
+    await rest();
+    expect(asked()).toContain('dom@u1');
+    state.asked = [];
+    view.rerender(card(false));
+    await rest();
+    expect(asked()).toEqual([]);
   });
 
   it('starts again for the next place: its own rest, its own answer', async () => {
@@ -399,8 +434,8 @@ describe('up: the sheet', () => {
     view.rerender(
       <MapSheetCard sheet={up()} place={{ ...DOM, slug: 'omu' } as unknown as Place} active onOpen={() => {}}><span>the card</span></MapSheetCard>,
     );
-    expect(state.asked.every((a) => a === null)).toBe(true);
+    expect(asked()).toEqual([]);
     await rest();
-    expect(state.asked.at(-2)).toBe('omu@u1');
+    expect(asked()).toContain('omu@u1');
   });
 });

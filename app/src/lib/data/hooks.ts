@@ -13,7 +13,7 @@ import type { Applause, Copy } from '../friends';
 import { normalizeHandle } from '../handle';
 import type { Collection, Place, PlacePhoto } from '../types';
 import { CACHE_CATALOG, cacheKey } from './cache';
-import { type Fetch, prefetchShared, useFetch, usePersistedFetch, useSharedFetch } from './fetch';
+import { type Fetch, prefetchShared, useFetch, usePersistedFetch, useSharedFetch, useSharedPeek } from './fetch';
 import { fetchCategoryTerms, fetchPlaceBySlug, fetchPlacePhotos, fetchPlaces } from './places';
 import {
   fetchCollections, fetchLikeCounts, fetchMyCollections, fetchMyLikes, fetchSharedWithMe, type LikeTally,
@@ -752,15 +752,24 @@ export const useVideoPreview = (video: NoteVideo | null) => {
  * Per reader, as every cache of what a reader may see is: whose words
  * come back depends on who asks (`place_guest_reviews`' rule).
  *
- * `null` asks nothing — the sheet down, or a card still moving.
+ * `null` asks nothing — the sheet down.
+ *
+ * `ask` false asks nothing either and still answers with what the entry
+ * holds (owner's recording, 10 Dec 2026: a place swiped to stood blank
+ * for most of a second, a quarter of it this hook waiting to ask for an
+ * answer it already had). The sheet reads at once and asks when the row
+ * has rested; the places beside it read and never ask.
  */
 const NO_GLANCE = null as PlaceGlance | null;
 
 const glanceKey = (slug: string, readerId: string | null) => cacheKey('glance', slug, readerId);
 
-export const usePlaceGlance = (slug: string | null, readerId: string | null) => {
+export const usePlaceGlance = (slug: string | null, readerId: string | null, ask = true) => {
+  const key = slug ? glanceKey(slug, readerId) : null;
   const fetcher = useCallback(() => fetchPlaceGlance(slug as string), [slug]);
-  return useSharedFetch(slug ? glanceKey(slug, readerId) : null, fetcher, NO_GLANCE);
+  const asked = useSharedFetch(ask ? key : null, fetcher, NO_GLANCE);
+  const held = useSharedPeek(key, NO_GLANCE);
+  return ask ? asked : { ...asked, data: held };
 };
 
 export function prefetchPlaceGlance(slug: string, readerId: string | null): void {

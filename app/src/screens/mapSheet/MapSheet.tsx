@@ -42,9 +42,18 @@
 //
 // One call a place (`place_glance`), and only of the place the deck has
 // come to rest on for `SETTLE_MS`: a reader flicking past four cards asks
-// about none of them. The place a swipe would land on is asked about at
-// the same time and its photographs fetched, so the next turn of the
-// page is drawn, not loaded. The cover is the card's and already here.
+// about none of them. The places either side are asked about at the same
+// time and their photographs fetched, so a turn of the page either way
+// is drawn, not loaded. The cover is the card's and already here.
+//
+// Resting gates the asking, not the drawing. The first build drew a
+// place beside the one at rest as an empty shell, built its body when
+// the deck stopped on it, and then waited the quarter-second before
+// reading an answer it already held: the owner's recording of 10 Dec
+// 2026 has 0.90, 0.90 and 0.95 s of white sheet after each of three
+// swipes (measured off it at 20 frames a second). Every place in the
+// row now has its body — its words and the pill are the place's own and
+// cost nothing — and draws what is held for it the moment it is.
 //
 // Measured 9 Dec 2026, on 13,912 stored photographs: 167 KB on average,
 // 235 KB at the 90th percentile — so about half a megabyte a place for
@@ -113,6 +122,9 @@ const CARD_H = 108;
 /** How far the tab stands above the card's edge; the row leaves it room. */
 const TAB_RISE = 14;
 const TAB_W = 56;
+/** Between the sheet's top edge and the chosen pin, so the pin is not
+ *  parked against the tab (the same recording). Not seen with it. */
+const PIN_CLEAR = 24;
 
 /** A pull, not a press that wobbled and not the deck's sideways swipe:
  *  past the jitter, and half again as far up or down as across. */
@@ -150,7 +162,7 @@ export function useMapSheet(): MapSheetState {
       setRaised(next);
     },
     height,
-    rise: up ? Math.max(height - CARD_H, 0) : 0,
+    rise: up ? Math.max(height - CARD_H, 0) + PIN_CLEAR : 0,
   }), [on, up, still, height]);
 }
 
@@ -225,26 +237,29 @@ function Guests({ glance }: { glance: PlaceGlance }) {
   );
 }
 
-/** The sheet under the card's head, for the place the deck rests on. */
-function Body({ place, next, onOpen }: { place: Place; next: string | null; onOpen: () => void }) {
+/** The sheet under a card's head. Every place in the row has one; only
+ *  the place the deck rests on asks anything (see "what is asked"). */
+function Body({ place, active, beside, onOpen }: { place: Place; active: boolean; beside: readonly (string | null)[]; onOpen: () => void }) {
   const { lang } = useI18n();
   const reader = useSession().session?.user?.id ?? null;
   const { city } = useCity();
   const { save, askToSignIn } = useSaveActions();
   const showCheckin = useFlag('place_checkin');
-  // Asked once the deck has rested here: see "what is asked, and when".
   const [rested, setRested] = useState(false);
   useEffect(() => {
+    if (!active) { setRested(false); return; }
     const id = setTimeout(() => setRested(true), SETTLE_MS);
     return () => clearTimeout(id);
-  }, []);
-  const glance = usePlaceGlance(rested ? place.slug : null, reader).data;
-  const ahead = usePlaceGlance(rested ? next : null, reader).data;
+  }, [active]);
+  const asking = active && rested;
+  const glance = usePlaceGlance(place.slug, reader, asking).data;
+  const before = usePlaceGlance(asking ? beside[0] : null, reader).data;
+  const after = usePlaceGlance(asking ? beside[1] : null, reader).data;
   useEffect(() => {
-    const urls = (ahead?.photos ?? []).map((p) => p.photo_uri);
+    const urls = [...(before?.photos ?? []), ...(after?.photos ?? [])].map((p) => p.photo_uri);
     // A failure is a tile that loads when it is shown.
     if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
-  }, [ahead]);
+  }, [before, after]);
 
   const desc = localized(place, 'desc', lang);
   const name = localized(place, 'name', lang);
@@ -276,21 +291,22 @@ function Body({ place, next, onOpen }: { place: Place; next: string | null; onOp
 }
 
 /**
- * A place's card in its shell: a handle, the card as its head, and — up,
- * for the place the deck rests on — the sheet's body under it.
+ * A place's card in its shell: a tab, the card as its head, and — up —
+ * the sheet's body under it.
  *
  * `children` is the card, drawn bare (`MapPlaceCard`'s `bare`): the shell
- * is the ground and the edge now. A place beside the one at rest is its
- * head on an empty shell of the same height — what peeks past the edge
- * is an edge, and three bodies would be three sets of questions.
+ * is the ground and the edge now.
  */
-export function MapSheetCard({ sheet, place, active, next = null, inset = true, onOpen, children }: {
+const NOBODY: readonly (string | null)[] = [null, null];
+
+export function MapSheetCard({ sheet, place, active, beside = NOBODY, inset = true, onOpen, children }: {
   sheet: MapSheetState;
   place: Place;
   /** The place the deck rests on (always, for a card alone). */
   active: boolean;
-  /** The place a swipe would land on, to be ready for it. */
-  next?: string | null;
+  /** The places a swipe would land on, back and forward, to be ready
+   *  for either. */
+  beside?: readonly (string | null)[];
   inset?: boolean;
   onOpen: () => void;
   children: React.ReactElement;
@@ -317,7 +333,7 @@ export function MapSheetCard({ sheet, place, active, next = null, inset = true, 
       </View>
       <View style={[s.shell, up && { height: sheet.height }]} testID="map-sheet">
         <View {...pull.panHandlers}>{children}</View>
-        {up && active ? <Body key={place.slug} place={place} next={next} onOpen={onOpen} /> : null}
+        {up ? <Body key={place.slug} place={place} active={active} beside={beside} onOpen={onOpen} /> : null}
       </View>
       {/* Over the shell: its top hairline, taken out from under the bump. */}
       <View style={s.tabSeat} pointerEvents="none">
