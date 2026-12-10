@@ -68,7 +68,11 @@ describe('RecentChips', () => {
   it('marks Edit with a pen, Clear all as a removal and Done as the way out, in the theme’s colours', () => {
     show(['pho']);
     const edit = screen.getByTestId('recents-edit');
-    expect(edit.querySelector('[data-icon="pencil-outline"]')).not.toBeNull();
+    // The pen on a square, at the size of the word beside it: the bare
+    // pencil was a slash at 13 on the device.
+    const pen = edit.querySelector('[data-icon="create-outline"]')!;
+    expect(pen).not.toBeNull();
+    expect(pen.getAttribute('data-size')).toBe('15');
     expect(edit.textContent).toBe('Edit');
     fireEvent.click(edit);
     const clear = screen.getByText('Clear all');
