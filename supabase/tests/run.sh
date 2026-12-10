@@ -966,3 +966,11 @@ for f in "$ROOT"/supabase/migrations/*_video_preview_misses.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/video_preview_misses_test.sql"
+
+# An owner likes their own list whatever it is (10 Dec 2026). After the
+# likes in the group, whose policy it replaces.
+echo "→ an owner likes their own list"
+for f in "$ROOT"/supabase/migrations/*_owner_likes_own_list.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/owner_likes_own_list_test.sql"

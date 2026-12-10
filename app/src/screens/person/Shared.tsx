@@ -380,7 +380,9 @@ export default function Shared({ me, person, lists, visits = NO_VISITS, visitCar
       liked={!!c.id && myLikes.includes(c.id)}
       likes={likes[c.slug] ?? 0}
       onOpen={() => onOpen(c)}
-      onHeart={c.id && seenOf(c).kind !== 'private' ? () => heart(c) : undefined}
+      // A private list of yours too (owner, 10 Dec 2026): its owner may
+      // like a list whatever it is, and nobody else is sent a private one.
+      onHeart={c.id ? () => heart(c) : undefined}
       {...talkOf(c)}
       copy={copyOf?.(c)}
     />

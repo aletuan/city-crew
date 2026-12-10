@@ -1244,18 +1244,18 @@ describe('lists that are not for everybody', () => {
       expect(within(open).getByTestId('activity-when')).toBeTruthy();
     });
 
-    // A list shared with friends is liked by them and by you; a private
-    // one by nobody (`shares.likeable`).
-    it('offers a heart on the public one and the shared one, and none on the private', async () => {
+    // Your own list has its heart whatever it is (owner, 10 Dec 2026):
+    // private, shared or public. A private one had none until then.
+    it('offers a heart on every one of your lists, the private one too', async () => {
       await show('me');
       const [shared, secret, open] = acts();
-      expect(within(secret).queryByTestId('activity-heart')).toBeNull();
-      expect(within(secret).getByTestId('activity-no-heart')).toBeTruthy();
-      expect(within(secret).queryByTestId('activity-likes-kept')).toBeNull();
-      expect(within(open).getByTestId('activity-heart')).toBeTruthy();
-      expect(within(open).queryByTestId('activity-no-heart')).toBeNull();
-      fireEvent.click(within(shared).getByTestId('activity-heart'));
-      expect(spies.toggleLike).toHaveBeenCalledExactlyOnceWith({ id: 'noodles', slug: 'noodles' });
+      for (const card of [shared, secret, open]) {
+        expect(within(card).getByTestId('activity-heart')).toBeTruthy();
+        expect(within(card).queryByTestId('activity-no-heart')).toBeNull();
+        expect(within(card).queryByTestId('activity-likes-kept')).toBeNull();
+      }
+      fireEvent.click(within(secret).getByTestId('activity-heart'));
+      expect(spies.toggleLike).toHaveBeenCalledExactlyOnceWith({ id: 'secret', slug: 'secret' });
     });
 
     // One heart, one size and one red on a card (owner, 18 Nov 2026):
@@ -1275,33 +1275,15 @@ describe('lists that are not for everybody', () => {
       expect([LIKE_ON_LIGHT, LIKE_ON_DARK]).toContain(String(colors.like));
     });
 
-    it('shows the likes a private list kept as a figure, with nothing to press', async () => {
+    // The likes a private list kept are its heart's count, and the heart
+    // is a button (it was a grey figure until 10 Dec 2026).
+    it('shows the likes a private list kept on its heart', async () => {
       state.likes = { secret: 4, noodles: 2 };
       await show('me');
       const [shared, secret] = acts();
-      const kept = within(secret).getByTestId('activity-likes-kept');
-      expect(kept.textContent).toBe('4');
-      expect(kept.getAttribute('aria-label')).toBe('4 likes');
-      expect(kept.getAttribute('role')).toBeNull();
-      const glyph = kept.querySelector('[data-icon]')!;
-      expect([glyph.getAttribute('data-icon'), glyph.getAttribute('data-size'), glyph.getAttribute('data-color')]).toEqual(['heart-outline', '18', String(colors.textTertiary)]);
-      expect(within(secret).queryByTestId('activity-no-heart')).toBeNull();
-      fireEvent.click(kept);
-      expect(spies.toggleLike).not.toHaveBeenCalled();
-      // The shared one's are on its heart.
+      expect(within(secret).getByTestId('activity-likes').textContent).toBe('4');
+      expect(within(secret).getByTestId('activity-heart').getAttribute('role')).toBe('button');
       expect(within(shared).getByTestId('activity-likes').textContent).toBe('2');
-      expect(within(shared).queryByTestId('activity-likes-kept')).toBeNull();
-    });
-
-    it('says one kept like in the singular, and says it in Vietnamese', async () => {
-      state.likes = { secret: 1 };
-      await show('me');
-      expect(within(acts()[1]).getByTestId('activity-likes-kept').getAttribute('aria-label')).toBe('1 like');
-      cleanup();
-      state.lang = 'vi';
-      state.likes = { secret: 4 };
-      await show('me');
-      expect(within(acts()[1]).getByTestId('activity-likes-kept').getAttribute('aria-label')).toBe('4 lượt thích');
     });
 
     it('draws the mark with no dot before it on a list that says no time', async () => {

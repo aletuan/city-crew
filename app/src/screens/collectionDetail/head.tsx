@@ -29,9 +29,8 @@ import { Glyph, ICON } from '../../components/ui/glyph';
 import type { Collection } from '../../lib/data';
 import { atHandle, normalizeHandle } from '../../lib/handle';
 import { useI18n } from '../../lib/i18n';
-import { likesWorthShowing } from '../../lib/likes';
 import { ageWord, listAgeOf } from '../../lib/listAge';
-import { likeable, readerMark, SEEN_GLYPH, type Visibility } from '../../lib/shares';
+import { readerMark, SEEN_GLYPH, type Visibility } from '../../lib/shares';
 import type { Place } from '../../lib/types';
 import { colors } from '../../theme';
 import { toPerson, type Nav, type RootRoute } from '../../nav';
@@ -325,13 +324,12 @@ export function ListCurator({
 
 /** The row at the card's foot: the heart, Comments, Save a copy, Share, Activity. */
 export function ListFoot({
-  col, owned, isPublic, sharedCount, liked, likes, onHeart, title, canCopy, copy, seen, onWhoSees, navigation, onMap,
+  col, owned, sharedCount, liked, likes, onHeart, title, canCopy, copy, seen, onWhoSees, navigation, onMap,
 }: {
   /** Open the list's map; absent where there is nothing to open. */
   onMap?: () => void;
   col: Collection | null | undefined;
   owned: boolean;
-  isPublic: boolean;
   sharedCount: number;
   liked: boolean;
   likes: Record<string, number>;
@@ -362,7 +360,18 @@ export function ListFoot({
      is most obviously an invitation. */
   // A button on a public list, and on one shared with friends, for the
   // friends and for you — `shares.likeable`.
-  const heart = col && likeable(isPublic, owned, sharedCount) && col.id ? (
+  /* Whoever can open a list may like it (owner, 10 Dec 2026): anybody a
+     public one, the friends a shared one, and its owner whatever it is
+     (`20261210110000_owner_likes_own_list`). A list reaches this page
+     no other way, so the heart is drawn on every list there is.
+
+     Until then a list of your own shared with nobody had none — "a heart
+     only its owner could press would count its owner" — and showed the
+     likes it kept from when it was public as a grey figure that could
+     not be pressed (13 Nov). Three states of one row, and nothing on the
+     card to say why; one rule now, and the kept likes are the heart's
+     own count. */
+  const heart = col && col.id ? (
     <LikeHeart
       brief
       liked={liked}
@@ -374,62 +383,11 @@ export function ListFoot({
     />
   ) : null;
 
-  /* ── the likes a list kept (owner, 13 Nov 2026) ──
-     Since 17 Nov 2026 this is a Private list alone: one shared with
-     friends has the heart above, for them and for its owner, and the
-     row draws the heart before it looks for this (`heart ?? keptHeart`).
-     What follows was written when neither could be liked, and still
-     says why a list nobody else can open shows a figure and not a
-     button.
-
-     A list that gathered likes while public and then went to Friends or
-     Private kept every row in `collection_likes`, and lost them from
-     view: the heart above asks `isPublic`, and so did the count. The
-     count is now returned for your own lists and for the lists shared
-     with you, whatever they are now (`20261113120000_likes_kept_off_
-     public.sql`), and this is where it shows.
-
-     Read-only: the same outline in the same grey and the figure beside
-     it, so the row looks as it did, but a View, not a button. A new like
-     on a list that is not public is refused by the insert policy, so a
-     press here would be a control that does nothing — and a filled heart
-     would claim a state the reader cannot change. The outline whoever is
-     looking, the owner who once liked it included, for the same reason.
-
-     Gated on the count alone, not on who is reading: the server returns
-     a non-public list's count only to its owner and to the friends it is
-     shared with, so a list with no count here is one the reader may not
-     count, or one with no likes, and either way the slot stays empty, as
-     it was. No `col.id` either: the figure is read by slug and nothing is
-     written.
-
-     VoiceOver reads the figure as a sentence, with no role — there is
-     nothing to press. */
-  const keptLikes = col && !isPublic ? likes[col.slug] : undefined;
-  const keptHeart = keptLikes && likesWorthShowing(keptLikes) ? (
-    <View
-      style={s.like}
-      accessible
-      accessibilityLabel={t(
-        keptLikes === 1 ? '1 like' : `${keptLikes} likes`,
-        `${keptLikes} lượt thích`,
-        `${keptLikes}件のいいね`,
-        `${keptLikes} 个赞`, `${keptLikes} 個讚`,
-      )}
-      testID="collection-likes-kept"
-    >
-      <Glyph name="heart-outline" size={ACT_GLYPH} color={colors.textTertiary} />
-      <Text style={s.meta}>{keptLikes}</Text>
-    </View>
-  ) : null;
-
   /* ── the activity row (owner, 13 Nov 2026) ──
      The card's last row, under a hairline: the heart, and on your own
      list the way to who liked and copied it (`activityLink`).
 
-     Kept even when it is empty — a private list, or one lent to you,
-     has no heart, and holds only the likes it kept (`keptHeart`) when
-     it has any — and always `CHIP_H` tall: the row is the activity's
+     Always `CHIP_H` tall, whatever it holds: the row is the activity's
      place, and a card that grew by a row when a list went public, or
      when the activity arrived, would move the grid under it.
 
@@ -447,8 +405,7 @@ export function ListFoot({
      end too. For an hour that day the group moved as it was, heart
      first, which left the heart in the middle of the row and the one
      card in the app whose heart was not its last mark (owner's
-     screenshot): comments, copies, Share, then the heart — the live one
-     or the likes a private list kept, in the one place. */
+     screenshot): comments, copies, Share, then the heart. */
   /* ── "Activity", in the ⋯ (owner, 10 Dec 2026) ──
      Who liked the list and who saved a copy, on a page of its own
      (`CollectionActivity`). It was a link at this row's right end from
@@ -512,7 +469,7 @@ export function ListFoot({
           <CommentsDoor list={col} about={title} onPress={(id) => navigation.navigate('Comments', { subject: { kind: 'collection', id } })} />
           <CopyDoor list={col} canCopy={canCopy} onCopy={copy} navigation={navigation} />
           {shareButton}
-          {heart ?? keptHeart}
+          {heart}
         </View>
       </View>
     </View>
