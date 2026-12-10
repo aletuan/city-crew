@@ -54,7 +54,7 @@ vi.mock('../../components/ui', async () => {
 });
 vi.mock('../../components/ui/glyph', async () => {
   const R = await import('react');
-  return { ICON: { text: 15 }, Glyph: (p: { name: string }) => R.createElement('i', { 'data-glyph': p.name }) };
+  return { ICON: { text: 15, meta: 13 }, Glyph: (p: { name: string }) => R.createElement('i', { 'data-glyph': p.name }) };
 });
 vi.mock('../../components/ui/surfaces', async () => {
   const R = await import('react');
@@ -178,15 +178,31 @@ describe('down: the card in its shell', () => {
     expect(up.setUp).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  // A tab standing out of the card's top edge (owner, 10 Dec 2026).
-  it('wears a chevron that points where a press would take it, on a tab with room to stand in', () => {
+  // A bump on the card's top edge (owner, 10 Dec 2026): only the half
+  // above the edge shows, and the chevron says which way a press goes.
+  it('wears a chevron that points where a press would take it — up to open, down to close', () => {
     const first = show(sheetOf());
     const tab = () => screen.getByTestId('map-sheet-handle');
     expect(tab().querySelector('[data-glyph]')!.getAttribute('data-glyph')).toBe('chevron-up');
-    expect(getComputedStyle(screen.getByTestId('map-sheet').parentElement!).paddingTop).toBe('13px');
     first.unmount();
     show(sheetOf({ up: true }));
     expect(tab().querySelector('[data-glyph]')!.getAttribute('data-glyph')).toBe('chevron-down');
+  });
+
+  it('draws the bump under the card, so its lower half is the card’s, and takes the card’s edge out from under it', () => {
+    show(sheetOf());
+    const room = screen.getByTestId('map-sheet').parentElement!;
+    expect(getComputedStyle(room).paddingTop).toBe('14px');
+    const order = [...room.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
+      .filter((id) => ['map-sheet-bump', 'map-sheet', 'map-sheet-patch', 'map-sheet-handle'].includes(id!));
+    // Later is drawn over earlier: the shell over the bump, the patch and the press over the shell.
+    expect(order).toEqual(['map-sheet-bump', 'map-sheet', 'map-sheet-patch', 'map-sheet-handle']);
+    const bump = getComputedStyle(screen.getByTestId('map-sheet-bump'));
+    expect([bump.width, bump.height, bump.borderTopLeftRadius]).toEqual(['56px', '28px', '14px']);
+    // The patch stands on the shell's top edge, inside the bump's sides.
+    const patch = getComputedStyle(screen.getByTestId('map-sheet-patch'));
+    expect([patch.marginTop, patch.width]).toEqual(['13.5px', '54px']);
+    expect(patch.backgroundColor).toBe(bump.backgroundColor);
   });
 });
 

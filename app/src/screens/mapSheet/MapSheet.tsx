@@ -66,6 +66,15 @@
 // pressed, 56 by 44 to the finger. And the pull is asked for first
 // (`…Capture`) across the whole head, from 12pt.
 //
+// The tab is a bump on the card's edge, not a pill laid over it (owner,
+// 10 Dec 2026, from a sample of his own, the evening it shipped): the
+// half that lay on the card drew an oval's lower edge across the card's
+// head. So what is drawn is under the shell, which covers that half; a
+// patch of the card's ground takes the shell's hairline out from under
+// it, so the two read as one outline; and the chevron — up to open, down
+// to close — sits in the half that shows. What is pressed is a clear
+// seat over all of it, 56 by 44.
+//
 // No "3/7" (it was on a collection's cards): it sat under Directions'
 // disc, and the owner had no use for it.
 //
@@ -102,7 +111,8 @@ const PULL = 12;
 /** The card's own height, for what the sheet adds to it on the map. */
 const CARD_H = 108;
 /** How far the tab stands above the card's edge; the row leaves it room. */
-const TAB_RISE = 13;
+const TAB_RISE = 14;
+const TAB_W = 56;
 
 /** A pull, not a press that wobbled and not the deck's sideways swipe:
  *  past the jitter, and half again as far up or down as across. */
@@ -301,11 +311,18 @@ export function MapSheetCard({ sheet, place, active, next = null, inset = true, 
   })).current;
   return (
     <View style={[s.room, inset && s.gutter]}>
+      {/* Under the shell: only the half above the card's edge shows. */}
+      <View style={s.tabSeat} pointerEvents="none">
+        <View style={s.bump} testID="map-sheet-bump" />
+      </View>
       <View style={[s.shell, up && { height: sheet.height }]} testID="map-sheet">
         <View {...pull.panHandlers}>{children}</View>
         {up && active ? <Body key={place.slug} place={place} next={next} onOpen={onOpen} /> : null}
       </View>
-      {/* After the shell, so it is drawn over the shell's edge. */}
+      {/* Over the shell: its top hairline, taken out from under the bump. */}
+      <View style={s.tabSeat} pointerEvents="none">
+        <View style={s.patch} testID="map-sheet-patch" />
+      </View>
       <PressableScale
         onPress={() => setUp(!up)}
         haptic="selection"
@@ -319,14 +336,15 @@ export function MapSheetCard({ sheet, place, active, next = null, inset = true, 
         contentStyle={s.tab}
         testID="map-sheet-handle"
       >
-        <Glyph name={up ? 'chevron-down' : 'chevron-up'} size={ICON.text} color={colors.textSecondary} />
+        <Glyph name={up ? 'chevron-down' : 'chevron-up'} size={ICON.meta} color={colors.textSecondary} />
       </PressableScale>
     </View>
   );
 }
 
-/** The tab is 56 by 26; this makes it 56 by 44 to the finger. */
-const TAB_SLOP = { top: 9, bottom: 9 };
+/** The seat is the half that shows, 56 by 14; this makes it 56 by 44 to
+ *  the finger, most of it down over the card's own top margin. */
+const TAB_SLOP = { top: 8, bottom: 22 };
 
 const s = StyleSheet.create({
   gutter: { marginHorizontal: space.page },
@@ -341,13 +359,19 @@ const s = StyleSheet.create({
   // at its own edge (`MapDeck`'s list), and a tab drawn outside its item
   // would be cut off at the card's.
   room: { paddingTop: TAB_RISE },
-  // Centred on the shell's top edge, half out of it; the card's ground,
-  // edged as the card is, so it reads as a piece of the card standing up.
+  // Centred on the shell's top edge.
   tabSeat: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
-  tab: {
-    width: 56, height: TAB_RISE * 2, borderRadius: TAB_RISE, alignItems: 'center', justifyContent: 'center',
+  // A whole pill, of which the shell covers the lower half: the card's
+  // ground, edged as the card is.
+  bump: {
+    width: TAB_W, height: TAB_RISE * 2, borderRadius: TAB_RISE,
     backgroundColor: colors.bgElevated, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlassSoft,
   },
+  // The card's ground over the shell's top edge, between the bump's two
+  // sides: a point tall is enough to cover a hairline at any scale.
+  patch: { marginTop: TAB_RISE - 0.5, width: TAB_W - 2, height: 1.5, backgroundColor: colors.bgElevated },
+  // What is pressed and where the chevron stands: the half that shows.
+  tab: { width: TAB_W, height: TAB_RISE, alignItems: 'center', justifyContent: 'center', paddingTop: 2 },
   none: { marginTop: 12, color: colors.textTertiary, fontSize: 13 },
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 12, paddingBottom: 8 },
