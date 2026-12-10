@@ -958,6 +958,27 @@ describe('the figures', () => {
     ]);
   });
 
+  // Each number led by its glyph (owner, 10 Dec 2026), in the accent so
+  // it follows the look chosen in the profile.
+  it('leads each number with its glyph, in the accent, on one centred line', async () => {
+    data.fetchCollectionStats.mockImplementation(async () => [figures()]);
+    await show();
+    const icons = cells().map((c) => [...c.querySelectorAll('[data-icon]')] as HTMLElement[]);
+    expect(icons.map((g) => g.map((x) => x.getAttribute('data-icon')))).toEqual([
+      ['eye-outline'], ['heart-outline'], ['copy-outline'], ['calendar-outline'],
+    ]);
+    expect(icons.flat().map((g) => g.getAttribute('data-color'))).toEqual(Array(4).fill(colors.accent));
+    expect(icons.flat().map((g) => g.getAttribute('data-size'))).toEqual(Array(4).fill('15'));
+    for (const c of cells()) {
+      const head = c.firstElementChild as HTMLElement;
+      expect(viewStyleOf(head)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
+      // The glyph first, then the number, both in the head and not by the word.
+      expect(head.querySelector('[data-icon]')).toBeTruthy();
+      expect(head.querySelector('[data-icon]')!.compareDocumentPosition(head.lastElementChild!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect((c.lastElementChild as HTMLElement).querySelector('[data-icon]')).toBeNull();
+    }
+  });
+
   // Totals only (owner, 10 Dec 2026): a quiet week's "0" is not drawn.
   it('draws no seven days, whatever the week holds', async () => {
     data.fetchCollectionStats.mockImplementation(async () => [figures({ views_7d: 77, likes_7d: 66, copies_7d: 55, trips_7d: 44 })]);
@@ -993,7 +1014,8 @@ describe('the figures', () => {
     expect(cells().map((c) => viewStyleOf(c).borderLeftColor)).toEqual([
       undefined, colors.borderGlassSoft, colors.borderGlassSoft, colors.borderGlassSoft,
     ]);
-    const [n, word] = [...cells()[0].children] as HTMLElement[];
+    const [head, word] = [...cells()[0].children] as HTMLElement[];
+    const n = within(head).getByText('1,284');
     expect(textStyleOf(n)).toMatchObject({ color: colors.text, fontSize: 20 });
     expect(textStyleOf(word)).toMatchObject({ color: colors.textSecondary, fontSize: 13 });
     expect(linesOf(n)).toBe(1);

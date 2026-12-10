@@ -211,7 +211,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Glyph, ICON } from '../components/ui/glyph';
+import { Glyph, type GlyphName, ICON } from '../components/ui/glyph';
 import {
   Avatar, Card, EmptyState, GradientCta, PressableScale, Screen, useTabBarClearance,
 } from '../components/ui';
@@ -460,6 +460,14 @@ export default function CollectionActivityScreen({ navigation, route }: {
  * 1,284"), as it reads. A figure too wide for its quarter shrinks to its
  * line rather than being compacted — see `groupDigits`.
  *
+ * Each figure is led by its glyph (owner, 10 Dec 2026, the day the strip
+ * shipped without them): four bare numbers over four small grey words
+ * made the reader read every word to tell a like from a copy. The glyph
+ * is beside the number, not the word — tried both in a drawing; beside
+ * the 13pt word it pushed "Lượt thích" and "Chuyến đi" to the hairlines
+ * of an 85pt quarter. Decoration to VoiceOver: the column's label already
+ * says the word.
+ *
  * A component of its own for the page's ceiling (`oversize.js`), not for
  * reuse: nothing else draws it.
  */
@@ -483,7 +491,10 @@ function Figures({ stats }: { stats: ListStats }) {
             accessibilityLabel={`${LABEL[k]}, ${n}`}
             testID={`activity-stats-${k}`}
           >
-            <Text style={s.figureN} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+            <View style={s.figureHead}>
+              <Glyph name={FIGURE_GLYPH[k]} size={FIGURE_ICON} color={colors.accent} />
+              <Text style={s.figureN} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+            </View>
             <Text style={s.figureLabel} numberOfLines={1} adjustsFontSizeToFit>{LABEL[k]}</Text>
           </View>
         );
@@ -507,6 +518,19 @@ const waitBody = (t: T) => t(
  *  written there — Facebook and X draw 40 — and the two lines here stand
  *  about its height. */
 const ROW_FACE = 40;
+/** A figure's glyph: the four the Statistics page's tiles wore, so a
+ *  curator who knew that page finds the same marks. `eye-outline` is a
+ *  list's opens here and nowhere a category (`lib/categories`). */
+const FIGURE_GLYPH: Record<StatKind, GlyphName> = {
+  views: 'eye-outline',
+  likes: 'heart-outline',
+  copies: 'copy-outline',
+  trips: 'calendar-outline',
+};
+/** 15 beside a 20pt figure: the step that leads a line of words, so the
+ *  number stays the loudest thing in its quarter. Chosen from the scale,
+ *  not measured on a device. */
+const FIGURE_ICON = ICON.text;
 /** The badge's glyph: Activity's 11, a mark rather than an icon to tap. */
 const BADGE_GLYPH = ICON.tiny;
 /** The badge's ring of page: 2, enough to cut the disc off the face it
@@ -541,7 +565,10 @@ const s = StyleSheet.create({
   // page's figures without out-shouting the list's name above them. The
   // tiles drew 30 with a tile each to stand in; a quarter of a row is
   // about 85pt on a 390pt phone, which holds five digits and a mark at 20.
-  figureN: { color: colors.text, fontSize: 20, fontFamily: display.bold, fontVariant: ['tabular-nums'] },
+  // The glyph and its number, centred as one. 5 between: chosen in the
+  // drawing the owner approved, not measured on a device.
+  figureHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  figureN: { color: colors.text, fontSize: 20, fontFamily: display.bold, fontVariant: ['tabular-nums'], flexShrink: 1 },
   // The caption size the trip screens set their small lines at (13).
   figureLabel: { color: colors.textSecondary, fontSize: 13 },
   row: {
