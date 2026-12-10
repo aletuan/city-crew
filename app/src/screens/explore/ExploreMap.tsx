@@ -33,6 +33,7 @@ import type { useI18n } from '../../lib/i18n';
 import { colors } from '../../theme';
 import type { Nav } from '../../nav';
 import ExploreStrip from './ExploreStrip';
+import { useMapSheet } from '../mapSheet/MapSheet';
 import { s } from './styles';
 import type { ExploreFiltering } from './useExploreFilters';
 
@@ -102,6 +103,8 @@ export function ExploreMap({
     )); return null; }
     return fix.origin;
   };
+  // The card pulled up into a sheet; the map clears what it covers.
+  const sheet = useMapSheet();
   const still = useReducedMotion();
   const shownAs = useRef(new Animated.Value(still ? 1 : 0)).current;
   // In as the map comes up, out when it is leaving — and in again if it
@@ -183,9 +186,9 @@ export function ExploreMap({
           // right is 64, not 40, since the zoom controls took that
           // corner (`MapControls`, 42 wide at the page's gutter): a
           // fitted pin should not land under them.
-          edgePadding={{ top: 24, right: 64, bottom: tabClearance + 124, left: 40 }}
+          edgePadding={{ top: 24, right: 64, bottom: tabClearance + 124 + sheet.rise, left: 40 }}
         />
-        <ExploreStrip filters={filters} navigation={navigation} tabClearance={tabClearance} />
+        <ExploreStrip filters={filters} navigation={navigation} tabClearance={tabClearance} sheet={sheet} />
       </View>
     </Animated.View>
   );

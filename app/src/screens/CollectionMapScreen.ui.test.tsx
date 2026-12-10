@@ -27,6 +27,8 @@ const state = vi.hoisted(() => ({
   visits: [] as { place_slug: string }[],
   checkin: true,
   askToSignIn: null as unknown as ReturnType<typeof vi.fn>,
+  sheet: { on: false, up: false, setUp: () => {}, height: 440, rise: 0 } as { on: boolean; up: boolean; setUp: (up: boolean) => void; height: number; rise: number },
+  sheets: [] as Record<string, unknown>[],
 }));
 
 vi.mock('../lib/i18n', () => ({
@@ -78,6 +80,17 @@ vi.mock('../components/ui', async () => {
 vi.mock('../components/PlacesMap', async () => {
   const R = await import('react');
   return { default: (p: Record<string, unknown>) => { state.map = p; return R.createElement('div', { 'data-testid': 'places-map' }); } };
+});
+vi.mock('./mapSheet/MapSheet', async () => {
+  const R = await import('react');
+  return {
+    useMapSheet: () => state.sheet,
+    MapSheetCard: (p: { place: { slug: string }; active: boolean; next?: string | null; position?: string; inset?: boolean; onOpen: () => void; children: React.ReactNode }) => {
+      state.sheets.push(p as unknown as Record<string, unknown>);
+      return R.createElement('div', { 'data-testid': `sheet-${p.place.slug}`, 'data-active': String(p.active), 'data-next': p.next ?? '', 'data-position': p.position ?? '' },
+        p.children, R.createElement('button', { type: 'button', 'data-testid': `sheet-open-${p.place.slug}`, onClick: p.onOpen }));
+    },
+  };
 });
 vi.mock('../components/MapStrip', async () => {
   const R = await import('react');
@@ -132,6 +145,7 @@ beforeEach(() => {
   state.lang = 'en';
   state.fix = 'denied';
   state.map = null; state.deck = null; state.cards = []; state.row = null;
+  state.sheet = { on: false, up: false, setUp: () => {}, height: 440, rise: 0 }; state.sheets = [];
   state.uid = null; state.saved = new Set(); state.visits = []; state.checkin = true; state.askToSignIn = vi.fn();
 });
 
@@ -572,5 +586,58 @@ describe('the quick filters', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('kind-focus')); });
     expect(shownSlugs()).toEqual([]);
     expect(toast()).toBe('No places match.');
+  });
+});
+
+// Owner, 9–10 Dec 2026: the card pulled up into a sheet, behind `map_sheet`.
+describe('the sheet', () => {
+  const A = { slug: 'a', name_en: 'a', lat: 10.79, lng: 106.7, categories: ['cafes'] } as unknown as Place;
+  const B = { slug: 'b', name_en: 'b', lat: 10.78, lng: 106.7, categories: ['cafes'] } as unknown as Place;
+  const C = { slug: 'c', name_en: 'c', lat: 10.77, lng: 106.7, categories: ['cafes'] } as unknown as Place;
+  const three = () => { state.places = [A, B, C]; state.col = list(A, B, C); };
+  const sheetData = (slug: string) => screen.getByTestId(`sheet-${slug}`).dataset;
+
+  it('is not there while the switch is off: the card as it was, on its own ground', () => {
+    three();
+    show();
+    expect(screen.queryByTestId('sheet-a')).toBeNull();
+    expect(state.cards.at(-1)!.bare).toBe(false);
+    expect(mapProps().edgePadding.bottom).toBe(224);
+  });
+
+  it('wraps each card, bare, and says which the deck rests on, what comes next, and where each stands in the list', () => {
+    three();
+    state.sheet = { ...state.sheet, on: true };
+    show();
+    expect(state.cards.every((c) => c.bare === true)).toBe(true);
+    expect([sheetData('a').active, sheetData('b').active]).toEqual(['true', 'false']);
+    expect([sheetData('a').next, sheetData('b').next, sheetData('c').next]).toEqual(['b', 'c', '']);
+    expect([sheetData('a').position, sheetData('c').position]).toEqual(['1/3', '3/3']);
+    expect(screen.getByTestId('sheet-a').contains(screen.getByTestId('card-a'))).toBe(true);
+    expect(state.sheets.at(-1)!.inset).toBe(false);
+  });
+
+  it('opens the place from the sheet as from the card', () => {
+    three();
+    state.sheet = { ...state.sheet, on: true };
+    const navigation = show();
+    fireEvent.click(screen.getByTestId('sheet-open-a'));
+    expect(navigation.navigate).toHaveBeenCalledExactlyOnceWith('PlaceDetail', { slug: 'a' });
+  });
+
+  it('has no place in a row for a list of one', () => {
+    state.places = [STARBUCKS]; state.col = list(STARBUCKS);
+    state.sheet = { ...state.sheet, on: true };
+    show();
+    expect(sheetData('starbucks').position).toBe('');
+    expect(sheetData('starbucks').active).toBe('true');
+    expect(state.sheets.at(-1)!.inset).toBeUndefined();
+  });
+
+  it('has the map clear what the sheet covers, while it is up', () => {
+    three();
+    state.sheet = { ...state.sheet, on: true, up: true, rise: 332 };
+    show();
+    expect(mapProps().edgePadding.bottom).toBe(224 + 332);
   });
 });

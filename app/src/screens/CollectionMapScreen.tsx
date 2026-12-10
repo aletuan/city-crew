@@ -65,6 +65,7 @@ import { useSavedSlugs, useSaveActions } from '../lib/save';
 import { useFlag } from '../lib/useFlag';
 import { useScheme } from '../lib/theme';
 import type { Nav, RootRoute } from '../nav';
+import { MapSheetCard, useMapSheet } from './mapSheet/MapSheet';
 
 // No kind is chosen here: each pin wears what its place is.
 const NO_KINDS: readonly string[] = [];
@@ -286,17 +287,37 @@ export default function CollectionMapScreen({ navigation, route }: {
   // leaves nothing.
   const pickKind = (k: string | null) => { setKind(k); ask(null); };
 
-  const card = (place: Place, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => (
-    <MapPlaceCard
-      place={place}
-      distanceKm={here && place.lat != null && place.lng != null ? distanceKm(here.lat, here.lng, place.lat, place.lng) : null}
-      kind={chosenKind(place, chosen)}
-      now={new Date()}
-      onPress={() => navigation.navigate('PlaceDetail', { slug: place.slug })}
-      swipe={swipe}
-      inset={inset}
-    />
-  );
+  // The card pulled up into a sheet (`mapSheet/MapSheet`), behind its
+  // switch: the same card, bare, in the sheet's shell, with where it
+  // stands in the list — the list's order is its curator's, so "3/7" is
+  // something to know here, as it is not among a city's hundreds.
+  const sheet = useMapSheet();
+  const card = (place: Place, swipe?: { next?: () => void; previous?: () => void }, inset?: boolean) => {
+    const open = () => navigation.navigate('PlaceDetail', { slug: place.slug });
+    const face = (
+      <MapPlaceCard
+        place={place}
+        distanceKm={here && place.lat != null && place.lng != null ? distanceKm(here.lat, here.lng, place.lat, place.lng) : null}
+        kind={chosenKind(place, chosen)}
+        now={new Date()}
+        onPress={open}
+        swipe={swipe}
+        inset={inset}
+        bare={sheet.on}
+      />
+    );
+    if (!sheet.on) return face;
+    const at = shown.findIndex((p) => p.slug === place.slug);
+    return (
+      <MapSheetCard
+        sheet={sheet} place={place} active={place.slug === selectedSlug}
+        next={shown[at + 1]?.slug} position={shown.length > 1 ? `${at + 1}/${shown.length}` : undefined}
+        inset={inset} onOpen={open}
+      >
+        {face}
+      </MapSheetCard>
+    );
+  };
   const title = col ? t(col.title_en, col.title_vi, col.title_ja) : '';
   // Where the map would open with no pin: never drawn (no pin, no map),
   // but the map asks for one.
@@ -352,7 +373,8 @@ export default function CollectionMapScreen({ navigation, route }: {
               // The header is the screen's own, above the map's box, so the
               // top is breathing room; the foot clears the card and the tab
               // bar under it — Explore's figures, for the same card.
-              edgePadding={{ top: 24, right: 64, bottom: tabClearance + 124, left: 40 }}
+              // And the sheet's rise over the card, while it is up.
+              edgePadding={{ top: 24, right: 64, bottom: tabClearance + 124 + sheet.rise, left: 40 }}
             />
             <MapStrip style={[s.strip, { bottom: tabClearance + 12 }]} onGone={() => setSelectedSlug(null)}>
               {selected ? (
