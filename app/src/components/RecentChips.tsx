@@ -54,9 +54,6 @@ import { CHIP_H, CHIP_SLOP, Glyph, ICON, PressableScale } from './ui';
 
 /** The slop that makes a word in the head row a 44pt target. */
 const WORD_SLOP = { top: 12, bottom: 12, left: 10, right: 10 };
-/** Done's well, and the slop that makes its 30 a 44pt target. */
-const DONE_H = 30;
-const DONE_SLOP = { top: 7, bottom: 7, left: 4, right: 4 };
 
 export default function RecentChips({ terms, onPick, onForget, onClear, testID = 'recents' }: {
   /** What is shown, newest first; nothing is drawn for none. */
@@ -85,7 +82,7 @@ export default function RecentChips({ terms, onPick, onForget, onClear, testID =
               <Text style={s.clear}>{t('Clear all', 'Xoá hết', 'すべて消去', '全部清除', '全部清除')}</Text>
             </PressableScale>
             <PressableScale
-              onPress={() => setEditing(false)} scaleTo={0.94} hitSlop={DONE_SLOP}
+              onPress={() => setEditing(false)} scaleTo={0.94} hitSlop={CHIP_SLOP}
               contentStyle={s.doneWell}
               accessibilityRole="button" testID={`${testID}-done`}
             >
@@ -141,7 +138,8 @@ const s = StyleSheet.create({
   clear: { color: colors.bad, fontSize: 14, fontWeight: font.medium },
   doneWell: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    height: DONE_H, paddingHorizontal: 12, borderRadius: DONE_H / 2,
+    // A button, so on the button scale: the chip's 32 (`controlHeights`).
+    height: CHIP_H, paddingHorizontal: 12, borderRadius: CHIP_H / 2,
     backgroundColor: colors.accentSoft,
   },
   done: { color: colors.accent, fontSize: 14, fontWeight: font.semibold },

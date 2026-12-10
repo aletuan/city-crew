@@ -78,7 +78,7 @@ describe('RecentChips', () => {
     expect(tick).not.toBeNull();
     const well = getComputedStyle(tick.parentElement!);
     expect(well.backgroundColor).toBe(rgb(colors.accentSoft));
-    expect(well.height).toBe('30px');
+    expect(well.height).toBe('32px');
     expect(getComputedStyle(screen.getByText('Done')).color).toBe(rgb(colors.accent));
     // Clear all carries no glyph: the word is the warning.
     expect(screen.getByTestId('recents-clear').querySelector('[data-icon]')).toBeNull();
