@@ -262,7 +262,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
       )}
       foot={(
         <ListFoot
-          col={col} owned={owned} isPublic={isPublic} sharedCount={sharedWith.length} liked={liked}
+          col={col} owned={owned} sharedCount={sharedWith.length} liked={liked}
           likes={likes} onHeart={onHeart} title={title} canCopy={canCopy} copy={copy} seen={seen}
           onWhoSees={() => setWhoSees(true)} navigation={navigation} onMap={openMap}
         />

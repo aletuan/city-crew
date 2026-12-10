@@ -678,8 +678,8 @@ describe('your own list', () => {
     expect(screen.queryByTestId('collection-count')).toBeNull();
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
     expect(screen.queryByText('Public')).toBeNull();
-    // No self-credit and no heart on your own list.
-    expect(screen.queryByRole('button', { name: /like/i })).toBeNull();
+    // Its heart, private as it is (owner, 10 Dec 2026): yours to press.
+    expect(screen.getByRole('button', { name: 'Like' })).toBeTruthy();
   });
 
   it('shows a description written only in Japanese to a Japanese reader', () => {
@@ -939,10 +939,10 @@ describe('Share, at the card’s foot', () => {
     expect(button.getAttribute('aria-label')).toBe('Share, Public');
   });
 
-  // A private list has no heart to stand after: Share leads the row.
-  it('leads the row on a private list, which has no heart', () => {
+  // A private list has its heart too since 10 Dec 2026, after Share.
+  it('stands before the heart on a private list as on a public one', () => {
     show();
-    expect(iconsOf(footer())).toEqual(['paper-plane-outline']);
+    expect(iconsOf(footer())).toEqual(['paper-plane-outline', 'heart-outline']);
     expect(screen.getByTestId('collection-share').getAttribute('aria-label')).toBe('Share, Private');
   });
 
@@ -3137,15 +3137,21 @@ describe('the introduction card', () => {
 
   // Reserved for the list's activity (owner, 13 Nov 2026): drawn on every
   // card, the same height with or without the heart in it.
-  // A list of your own shared with nobody: nobody may like it.
-  it('draws the activity row, one height, with no heart in it', () => {
+  // A list of your own shared with nobody has its heart since 10 Dec
+  // 2026; a list from the launch cache with no id has none.
+  it('draws the activity row at one height, with the heart in it or not', () => {
     state.cols = [];
     state.mine = [theirs({ is_public: false, owner_id: 'me' })];
     show();
     const activity = screen.getByTestId('collection-activity');
-    expect(screen.queryByRole('button', { name: /^(Like|Unlike)$/ })).toBeNull();
-    expect(activity.querySelector('[data-icon^="heart"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Like' })).toBeTruthy();
     expect(viewStyleOf(activity.firstElementChild as HTMLElement).height).toBe(CHIP_H);
+    cleanup();
+    state.mine = [];
+    state.cols = [theirs({ id: undefined } as Partial<Collection>)];
+    show();
+    expect(screen.queryByRole('button', { name: /^(Like|Unlike)$/ })).toBeNull();
+    expect(viewStyleOf(screen.getByTestId('collection-activity').firstElementChild as HTMLElement).height).toBe(CHIP_H);
   });
 
   it('leaves a visitor\u2019s header with the title alone', () => {
@@ -3293,74 +3299,56 @@ describe('the introduction card', () => {
 // counts them for its owner and the friends it is shared with, and the
 // card shows that count as a figure in the heart's place — the same
 // outline, the same grey, no button, since a like there would be refused.
+// A list keeps the likes it gathered while public, and they are its
+// heart's own count whatever it is now. Until 10 Dec 2026 a private
+// list showed them as a grey figure that could not be pressed, and a
+// private list with none had no heart at all; its owner may like it now
+// (`20261210110000_owner_likes_own_list`), so every list has the heart.
 describe('the likes a list kept', () => {
   const kept = () => screen.queryByTestId('collection-likes-kept');
-  /** How a row lays out its glyph and figure. The press's scale adds a
-   *  transform to the public heart's box that a figure has no use for. */
-  const layoutOf = (el: HTMLElement) => {
-    const st = viewStyleOf(el);
-    return { flexDirection: st?.flexDirection, alignItems: st?.alignItems, gap: st?.gap };
-  };
-  /** What a public list's heart is drawn with, read off a public list. */
-  const publicHeart = () => {
-    cleanup();
-    state.mine = [collection({ is_public: true })];
-    show();
-    const h = button('Like');
-    const glyph = h.querySelector('[data-icon]')!;
-    return {
-      // Past the view that swells on a like (`LikeHeart`), to the row.
-      inner: layoutOf(glyph.parentElement!.parentElement as HTMLElement),
-      glyph: [glyph.getAttribute('data-icon'), glyph.getAttribute('data-color')],
-      count: textStyleOf(within(h).getByText('12')),
-    };
-  };
 
-  /** The figure, as a reader meets it: where it sits, what it says, and
-   *  that it is not a control. */
-  const expectKept = (n: number, label: string) => {
-    const el = kept()!;
-    expect(el).toBeTruthy();
-    expect(el.textContent).toBe(String(n));
-    expect(el.getAttribute('aria-label')).toBe(label);
-    // No role, and nothing inside it that is one.
-    expect(el.getAttribute('role')).toBeNull();
-    expect(el.querySelector('[role="button"]')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^(Like|Unlike)$/ })).toBeNull();
-    // Last of the group at the activity row's end, where the public heart stands.
-    expect(screen.getByTestId('collection-activity-end').lastElementChild).toBe(el);
-    // The outline, in the tertiary grey, whatever the reader once did.
-    const glyph = el.querySelector('[data-icon]')!;
-    expect(glyph.getAttribute('data-icon')).toBe('heart-outline');
-    expect(glyph.getAttribute('data-color')).toBe(String(colors.textTertiary));
-    // A press does nothing.
-    fireEvent.click(el);
-    fireEvent.click(glyph);
-    expect(spies.toggleLike).not.toHaveBeenCalled();
-    expect(spies.askToSignIn).not.toHaveBeenCalled();
-  };
-
-  it('shows the owner the likes a Private list kept, read-only', () => {
+  it('gives the owner of a Private list its heart, on the likes it kept', () => {
     state.mine = [collection({ is_public: false })];
     state.likes = { 'old-quarter': 12 };
     show();
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
-    expectKept(12, '12 likes');
+    expect(kept()).toBeNull();
+    const h = button('Like');
+    expect(h.textContent).toBe('12');
+    // The live heart's ink, not the figure's quieter grey.
+    expect(h.querySelector('[data-icon]')!.getAttribute('data-color')).toBe(String(colors.textSecondary));
+    // The last mark of the row, as on a public list.
+    expect(screen.getByTestId('collection-activity-end').lastElementChild!.contains(h)).toBe(true);
+    fireEvent.click(h);
+    expect(spies.toggleLike).toHaveBeenCalledExactlyOnceWith({ id: 'c1', slug: 'old-quarter' });
     // And the way to who they were, in the ⋯.
     openMenu();
     expect(menuTitles()).toContain('Activity');
   });
 
+  it('gives a Private list with no likes its heart too, filled once its owner has liked it', () => {
+    state.mine = [collection({ is_public: false })];
+    state.likes = {};
+    show();
+    const h = button('Like');
+    expect(h.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('heart-outline');
+    cleanup();
+    state.myLikes = ['c1'];
+    state.likes = { 'old-quarter': 1 };
+    show();
+    const mine = button('Unlike');
+    expect(mine.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('heart');
+    expect(mine.textContent).toBe('1');
+  });
+
   // Since 17 Nov 2026 a list shared with friends is liked by them and by
-  // its owner: the likes it kept stand beside a heart that is a button
-  // again, and a new one adds to them.
-  it('gives the owner of a Friends list its heart back, on the likes it kept', () => {
+  // its owner.
+  it('gives the owner of a Friends list its heart, on the likes it kept', () => {
     state.mine = [collection({ is_public: false })];
     state.shares = [{ collection_id: 'c1', user_id: 'lan', created_at: '2026-11-13T10:00:00Z' }];
     state.likes = { 'old-quarter': 12 };
     show();
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Friends');
-    expect(kept()).toBeNull();
     const h = button('Like');
     expect(h.textContent).toBe('12');
     fireEvent.click(h);
@@ -3374,7 +3362,6 @@ describe('the likes a list kept', () => {
     state.likes = { 'old-quarter': 12 };
     show();
     expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you');
-    expect(kept()).toBeNull();
     const h = button('Unlike');
     expect(h.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('heart');
     fireEvent.click(h);
@@ -3382,64 +3369,10 @@ describe('the likes a list kept', () => {
     expect(screen.getByTestId('collection-activity').textContent).toBe('12');
   });
 
-  it('says one like in the singular, and in Vietnamese', () => {
-    state.mine = [collection({ is_public: false })];
-    state.likes = { 'old-quarter': 1 };
-    show();
-    expect(kept()!.getAttribute('aria-label')).toBe('1 like');
-    cleanup();
-    state.lang = 'vi';
-    state.likes = { 'old-quarter': 12 };
-    show();
-    expect(kept()!.getAttribute('aria-label')).toBe('12 lượt thích');
-  });
-
-  // The same shape and size as the live heart, a step quieter in ink:
-  // the tertiary grey, glyph and figure, where the live one is the
-  // secondary (owner, 18 Nov 2026) — a figure, not a button.
-  it('is drawn as the public heart is, a step quieter: the same glyph, gap and size', () => {
-    state.mine = [collection({ is_public: false })];
-    state.likes = { 'old-quarter': 12 };
-    show();
-    const el = kept()!;
-    const glyph = el.querySelector('[data-icon]')!;
-    const mine = {
-      inner: layoutOf(glyph.parentElement as HTMLElement),
-      glyph: [glyph.getAttribute('data-icon'), glyph.getAttribute('data-color')],
-      count: textStyleOf(within(el).getByText('12')),
-    };
-    expect(mine.inner).toEqual({ flexDirection: 'row', alignItems: 'center', gap: 5 });
-    expect(mine.count?.color).toBe(colors.textTertiary);
-    expect(glyph.getAttribute('data-size')).toBe('18');
-    const live = publicHeart();
-    expect(live.inner).toEqual(mine.inner);
-    expect(live.glyph).toEqual(['heart-outline', String(colors.textSecondary)]);
-    expect(live.count).toEqual({ ...mine.count, color: colors.textSecondary });
-  });
-
-  it('shows nothing in the slot at no likes, to the owner or to a friend', () => {
-    for (const likes of [{}, { 'old-quarter': 0 }] as Record<string, number>[]) {
-      cleanup();
-      state.mine = [collection({ is_public: false })];
-      state.shared = [];
-      state.likes = likes;
-      show();
-      expect(kept()).toBeNull();
-      expect(screen.getByTestId('collection-activity').textContent).toBe('');
-      cleanup();
-      state.mine = [];
-      state.shared = [collection({ owner_id: 'lan-id', is_public: false, curator_handle: 'lan' })];
-      show();
-      expect(kept()).toBeNull();
-      expect(screen.getByTestId('collection-activity').textContent).toBe('');
-    }
-  });
-
-  it('leaves a public list its live heart, and no figure beside it', () => {
+  it('leaves a public list its heart, and a list with no id none', () => {
     state.mine = [collection({ is_public: true })];
     state.likes = { 'old-quarter': 12 };
     show();
-    expect(kept()).toBeNull();
     const heart = button('Like');
     expect(within(heart).getByText('12')).toBeTruthy();
     fireEvent.click(heart);
@@ -3448,10 +3381,8 @@ describe('the likes a list kept', () => {
     state.mine = [];
     state.cols = [theirs()];
     show();
-    expect(kept()).toBeNull();
     expect(within(button('Like')).getByText('12')).toBeTruthy();
-    // A public list from the launch cache with no id has no heart, as
-    // before, and is not given the figure in its place.
+    // A public list from the launch cache with no id has no heart, as before.
     cleanup();
     state.cols = [theirs({ id: undefined } as Partial<Collection>)];
     show();
