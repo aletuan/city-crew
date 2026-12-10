@@ -42,8 +42,6 @@ export default function ExploreStrip({ filters, navigation, tabClearance, sheet 
       />
     );
     if (!sheet.on) return face;
-    // No "3/584": the row's order here is the map's and the filters',
-    // and a place's number in it is nothing a reader can use.
     const at = deckPlaces.findIndex((p) => p.slug === place.slug);
     return (
       <MapSheetCard

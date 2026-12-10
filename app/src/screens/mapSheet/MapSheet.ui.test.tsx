@@ -52,6 +52,10 @@ vi.mock('../../components/ui', async () => {
       R.createElement('button', { type: 'button', onClick: p.onPress, 'aria-label': p.accessibilityLabel, 'aria-expanded': p.accessibilityState?.expanded, 'data-testid': p.testID }, p.children),
   };
 });
+vi.mock('../../components/ui/glyph', async () => {
+  const R = await import('react');
+  return { ICON: { text: 15 }, Glyph: (p: { name: string }) => R.createElement('i', { 'data-glyph': p.name }) };
+});
 vi.mock('../../components/ui/surfaces', async () => {
   const R = await import('react');
   return { Avatar: (p: { url?: string | null }) => R.createElement('i', { 'data-testid': 'avatar', 'data-url': p.url ?? '' }) };
@@ -102,14 +106,16 @@ describe('what counts as a pull', () => {
   it('is up or down past the jitter, and not the deck’s sideways swipe', () => {
     expect(wantsPull({ dx: 0, dy: -20 })).toBe(true);
     expect(wantsPull({ dx: 0, dy: 20 })).toBe(true);
-    expect(wantsPull({ dx: 0, dy: -8 })).toBe(false);       // a press that wobbled
+    expect(wantsPull({ dx: 0, dy: -6 })).toBe(false);       // a press that wobbled
+    expect(wantsPull({ dx: 0, dy: -7 })).toBe(true);
     expect(wantsPull({ dx: 20, dy: -20 })).toBe(false);     // diagonal
     expect(wantsPull({ dx: 10, dy: -16 })).toBe(true);
     expect(wantsPull({ dx: 60, dy: 4 })).toBe(false);       // the deck's
   });
 
   it('lets go up, down, or nowhere', () => {
-    expect([pullOf({ dy: -24 }), pullOf({ dy: -23 }), pullOf({ dy: 24 }), pullOf({ dy: 23 }), pullOf({ dy: 0 })])
+    // Twelve points, from 24: the owner's first try of it (10 Dec 2026).
+    expect([pullOf({ dy: -12 }), pullOf({ dy: -11 }), pullOf({ dy: 12 }), pullOf({ dy: 11 }), pullOf({ dy: 0 })])
       .toEqual(['up', null, 'down', null, null]);
   });
 });
@@ -172,12 +178,15 @@ describe('down: the card in its shell', () => {
     expect(up.setUp).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it('says where it stands in a row whose order is somebody’s, and nothing otherwise', () => {
-    const first = show(sheetOf(), { position: '3/7' });
-    expect(screen.getByTestId('map-sheet-position').textContent).toBe('3/7');
+  // A tab standing out of the card's top edge (owner, 10 Dec 2026).
+  it('wears a chevron that points where a press would take it, on a tab with room to stand in', () => {
+    const first = show(sheetOf());
+    const tab = () => screen.getByTestId('map-sheet-handle');
+    expect(tab().querySelector('[data-glyph]')!.getAttribute('data-glyph')).toBe('chevron-up');
+    expect(getComputedStyle(screen.getByTestId('map-sheet').parentElement!).paddingTop).toBe('13px');
     first.unmount();
-    show(sheetOf());
-    expect(screen.queryByTestId('map-sheet-position')).toBeNull();
+    show(sheetOf({ up: true }));
+    expect(tab().querySelector('[data-glyph]')!.getAttribute('data-glyph')).toBe('chevron-down');
   });
 });
 
@@ -192,8 +201,10 @@ describe('the pull on the head', () => {
   it('takes a vertical drag and leaves a sideways one to the deck', () => {
     const cb = pulls();
     show(sheetOf());
-    expect(cb().onMoveShouldSetPanResponder!(ev, g(-30))).toBe(true);
-    expect(cb().onMoveShouldSetPanResponder!(ev, g(-4, 40))).toBe(false);
+    // Asked for first, before the card's press and the deck's scroll.
+    expect(cb().onMoveShouldSetPanResponderCapture!(ev, g(-30))).toBe(true);
+    expect(cb().onMoveShouldSetPanResponderCapture!(ev, g(-4, 40))).toBe(false);
+    expect(cb().onMoveShouldSetPanResponder).toBeUndefined();
   });
 
   it('pulls a card up and not down, a sheet down and not up, and a short pull nowhere', () => {
@@ -202,6 +213,7 @@ describe('the pull on the head', () => {
     const first = show(down);
     cb().onPanResponderRelease!(ev, g(40));
     cb().onPanResponderRelease!(ev, g(-10));
+    cb().onPanResponderRelease!(ev, g(-11));
     expect(down.setUp).not.toHaveBeenCalled();
     cb().onPanResponderRelease!(ev, g(-40));
     expect(down.setUp).toHaveBeenCalledExactlyOnceWith(true);
@@ -221,6 +233,7 @@ describe('up: the sheet', () => {
   it('stands at the sheet’s height, with blank tiles and the pill at once — and asks only once the deck has rested', async () => {
     show(up(), { next: 'omu' });
     expect(screen.getByTestId('map-sheet').style.height).toBe('440px');
+    expect(screen.queryByTestId('map-sheet-none')).toBeNull();
     expect(screen.getByTestId('map-sheet-tiles').querySelectorAll('img')).toHaveLength(0);
     expect(screen.getByTestId('map-sheet-desc').textContent).toBe('A small café in a courtyard.');
     expect(screen.getByTestId('pill')).toBeTruthy();
@@ -280,6 +293,7 @@ describe('up: the sheet', () => {
     const tile = screen.getByTestId('map-sheet-tile-0').parentElement!;
     expect(getComputedStyle(tile).aspectRatio).toBe('0.82');
     expect(screen.queryByTestId('map-sheet-guests')).toBeNull();
+    expect(screen.getByTestId('map-sheet-none').textContent).toBe('No check-ins here yet.');
     expect(getComputedStyle(screen.getByTestId('map-sheet-desc')).getPropertyValue('-webkit-line-clamp')).toBe('4');
   });
 
@@ -292,6 +306,14 @@ describe('up: the sheet', () => {
     expect([...guests.querySelectorAll('[data-testid="avatar"]')].map((a) => a.getAttribute('data-url'))).toEqual(['https://x/trang.jpg', 'https://x/phuong.jpg']);
     expect(getComputedStyle(screen.getByTestId('map-sheet-tile-0').parentElement!).aspectRatio).toBe('1');
     expect(getComputedStyle(screen.getByTestId('map-sheet-desc')).getPropertyValue('-webkit-line-clamp')).toBe('2');
+  });
+
+  it('keeps the count and says nothing more where people have been and this reader may read none of it', async () => {
+    state.glance.dom = glanceOf({ count: 3 });
+    show(up());
+    await rest();
+    expect(screen.getByTestId('map-sheet-guests').textContent).toBe('Check-ins · 3');
+    expect(screen.queryByTestId('map-sheet-none')).toBeNull();
   });
 
   it('has no line for words a place does not have', async () => {

@@ -387,6 +387,21 @@ describe('PlacesMap', () => {
     expect(spies.fitToCoordinates).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ animated: false }));
   });
 
+  // Owner, 10 Dec 2026: the card growing into a sheet zoomed the map out.
+  it('leaves the pins where they are when padding changes under a chosen place — and fits a new set even then', () => {
+    const two = [place('a', 21, 105), place('b', 21.1, 105.1)];
+    const map = (over: Partial<React.ComponentProps<typeof PlacesMap>>) => (
+      <PlacesMap places={two} selectedSlug="a" onSelect={() => {}} categories={[]} origin={null} cities={[]} onPickCity={() => {}} fallback={HANOI} {...over} />
+    );
+    const { rerender } = render(map({}));
+    markMapReady();
+    expect(spies.fitToCoordinates).toHaveBeenCalledTimes(1);
+    rerender(map({ edgePadding: { top: 24, right: 64, bottom: 540, left: 40 } }));
+    expect(spies.fitToCoordinates).toHaveBeenCalledTimes(1);
+    rerender(map({ edgePadding: { top: 24, right: 64, bottom: 540, left: 40 }, places: [...two, place('c', 21.2, 105.2)] }));
+    expect(spies.fitToCoordinates).toHaveBeenCalledTimes(2);
+  });
+
   it('does not refit when the same pins reappear in a different order', () => {
     const { rerender } = render(<PlacesMap places={[place('a', 21, 105), place('b', 21.1, 105.1)]} selectedSlug={null} onSelect={() => {}} categories={[]} origin={null} cities={[]} onPickCity={() => {}} fallback={HANOI} />);
     markMapReady();
