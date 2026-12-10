@@ -669,12 +669,12 @@ describe('your own list', () => {
     // Under the handle — not under the title, and not at the foot any
     // more (owner, 13 Nov 2026). The count is at the end of the kinds'
     // row, and the activity row under them holds no heart on a private
-    // list — only the way to its activity, which is yours to open.
+    // list. The way to its activity is in the ⋯ since 10 Dec 2026.
     // The state's mark alone, with no word (owner, 17 Nov 2026): the
     // padlock, named Private for VoiceOver.
     expect(screen.getByTestId('collection-meta').textContent).toBe('');
     expect(screen.getByTestId('collection-meta').querySelector('[data-icon="lock-closed-outline"]')).toBeTruthy();
-    expect(screen.getByTestId('collection-activity').textContent).toBe('Activity');
+    expect(screen.getByTestId('collection-activity').textContent).toBe('');
     expect(screen.queryByTestId('collection-count')).toBeNull();
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
     expect(screen.queryByText('Public')).toBeNull();
@@ -794,7 +794,7 @@ describe('your own list', () => {
     // Every act on the list, then the views, then Delete (owner, 16 Nov
     // 2026; the views stood between the acts until then).
     expect(menuTitles()).toEqual([
-      'Add place', 'Plan a trip', 'Edit collection', 'Grid', 'List', 'Delete collection',
+      'Add place', 'Plan a trip', 'Edit collection', 'Activity', 'Grid', 'List', 'Delete collection',
     ]);
     // Delete alone in the warning red, and alone in its card.
     const red = menuRows().filter((r) => r.querySelector(`[data-color="${String(colors.bad)}"]`));
@@ -921,12 +921,12 @@ describe('Share, at the card’s foot', () => {
   const iconsOf = (el: Element) => [...el.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'));
   const share = (id: string) => ({ collection_id: 'c1', user_id: id, created_at: '2026-11-13T10:00:00Z' });
 
-  it('stands after the heart and before Activity on your own list, in the heart’s grey and size', () => {
+  it('stands after the heart at the row’s end on your own list, in the heart’s grey and size', () => {
     state.mine = [collection({ is_public: true })];
     show();
     const button = screen.getByTestId('collection-share');
     expect(footer().contains(button)).toBe(true);
-    expect(iconsOf(footer())).toEqual(['heart-outline', 'paper-plane-outline', 'chevron-forward']);
+    expect(iconsOf(footer())).toEqual(['heart-outline', 'paper-plane-outline']);
     // 18 in the secondary grey, both (owner, 18 Nov 2026): at 15 in the
     // byline's grey a liked heart stood beside a Share that had gone.
     const worn = (el: Element) => { const g = el.querySelector('[data-icon]')!; return [g.getAttribute('data-size'), g.getAttribute('data-color')]; };
@@ -941,7 +941,7 @@ describe('Share, at the card’s foot', () => {
   // A private list has no heart to stand after: Share leads the row.
   it('leads the row on a private list, which has no heart', () => {
     show();
-    expect(iconsOf(footer())).toEqual(['paper-plane-outline', 'chevron-forward']);
+    expect(iconsOf(footer())).toEqual(['paper-plane-outline']);
     expect(screen.getByTestId('collection-share').getAttribute('aria-label')).toBe('Share, Private');
   });
 
@@ -1058,7 +1058,7 @@ describe('Share, at the card’s foot', () => {
     state.cols = [collection({ is_public: true, owner_id: 'curator', curator_handle: '@maydidaudo' })];
     show();
     expect(screen.queryByTestId('collection-share')).toBeNull();
-    expect(iconsOf(footer())).toEqual(['heart-outline', 'copy-outline', 'chevron-forward']);
+    expect(iconsOf(footer())).toEqual(['heart-outline', 'copy-outline']);
   });
 });
 
@@ -1132,7 +1132,7 @@ describe('publishing', () => {
     show();
     const row = screen.getByTestId('collection-activity');
     expect([...row.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon')))
-      .toEqual(['heart-outline', 'paper-plane-outline', 'chevron-forward']);
+      .toEqual(['heart-outline', 'paper-plane-outline']);
     expect(row.contains(screen.getByRole('button', { name: 'Like' }))).toBe(true);
     cleanup();
     state.mine = [collection({ is_public: false })];
@@ -2298,7 +2298,7 @@ describe("somebody else's list", () => {
   it('offers Save a copy and Report — never Edit, Reorder, Publish, Share or Delete', () => {
     show();
     openMenu();
-    expect(menuTitles()).toEqual(['Plan a trip', 'Save a copy', 'Grid', 'List', 'Report this list']);
+    expect(menuTitles()).toEqual(['Plan a trip', 'Save a copy', 'Activity', 'Grid', 'List', 'Report this list']);
     expect(screen.queryByTestId('collection-menu-share')).toBeNull();
     expect(screen.queryByTestId('collection-share')).toBeNull();
     expect(menuRow('Report this list').textContent).toBe('Report this list');
@@ -2369,7 +2369,7 @@ describe("somebody else's list", () => {
     const { raw } = show();
     openMenu();
     // A row that could only close the menu is not offered.
-    expect(menuTitles()).toEqual(['Plan a trip', 'Grid', 'List', 'Report this list']);
+    expect(menuTitles()).toEqual(['Plan a trip', 'Activity', 'Grid', 'List', 'Report this list']);
     expect(screen.queryByText('Save a copy')).toBeNull();
     expect(raw.navigate).not.toHaveBeenCalled();
   });
@@ -2591,9 +2591,9 @@ describe('a friend’s list, shared with you', () => {
     show();
     expect(screen.getByTestId('collection-handle').textContent).toBe('lan');
     expect(screen.getByTestId('collection-meta').textContent).toBe('Shared with you');
-    // The activity row holds the heart and the way to the list's activity.
+    // The activity row holds the heart.
     const row = screen.getByTestId('collection-activity');
-    expect(row.textContent).toBe('Activity');
+    expect(row.textContent).toBe('');
     expect(row.contains(screen.getByRole('button', { name: 'Like' }))).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Like' }));
     expect(spies.toggleLike).toHaveBeenCalledTimes(1);
@@ -2605,32 +2605,34 @@ describe('a friend’s list, shared with you', () => {
     show();
     const card = screen.getByTestId('collection-desc');
     expect(card.contains(screen.getByTestId('collection-more'))).toBe(true);
-    // Three buttons on the card: the ⋯, the heart, and the way to the
-    // list's activity.
-    expect(card.querySelectorAll('[role="button"]')).toHaveLength(3);
+    // Two buttons on the card: the ⋯ and the heart.
+    expect(card.querySelectorAll('[role="button"]')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Save a copy' })).toBeNull();
   });
 
-  it('keeps the menu to planning and the two views: no copy, Share or Report', () => {
+  it('keeps the menu to planning, the activity and the two views: no copy, Share or Report', () => {
     show();
     openMenu();
-    expect(menuTitles()).toEqual(['Plan a trip', 'Grid', 'List']);
+    expect(menuTitles()).toEqual(['Plan a trip', 'Activity', 'Grid', 'List']);
     expect(screen.queryByText('Save a copy')).toBeNull();
     expect(screen.queryByTestId('collection-menu-share')).toBeNull();
     expect(screen.queryByText('Report this list')).toBeNull();
   });
 
-  // The card of acts above the views has nothing in it, and is not drawn:
-  // the sheet goes from the list's name straight to the views'.
-  it('heads the menu with the views when there is nothing to plan from', () => {
+  // With nothing to plan from, the card of acts above the views holds
+  // the way to the list's activity alone (it held nothing, and was not
+  // drawn, until that row came in on 10 Dec 2026).
+  it('heads the menu with the activity alone when there is nothing to plan from', () => {
     state.shared = [lent({}, [])];
     show();
     openMenu();
-    expect(menuTitles()).toEqual(['Grid', 'List']);
+    expect(menuTitles()).toEqual(['Activity', 'Grid', 'List']);
     const heading = screen.getByRole('heading', { name: 'View' });
     expect(heading.closest('[aria-modal]')).toBeTruthy();
+    // The list's name, the one act, then the views under their own name.
     const title = screen.getByRole('heading', { name: 'Old Quarter eats' });
-    expect(title.nextElementSibling).toBe(heading);
+    expect(title.nextElementSibling!.contains(menuRow('Activity'))).toBe(true);
+    expect(title.nextElementSibling!.nextElementSibling).toBe(heading);
   });
 
   // The friend's face opens the friend's page (16 Nov 2026); the block
@@ -2672,7 +2674,7 @@ describe('a friend’s list, shared with you', () => {
     show();
     expect(screen.getByRole('button', { name: 'Like' })).toBeTruthy();
     openMenu();
-    expect(menuTitles()).toEqual(['Plan a trip', 'Save a copy', 'Grid', 'List', 'Report this list']);
+    expect(menuTitles()).toEqual(['Plan a trip', 'Save a copy', 'Activity', 'Grid', 'List', 'Report this list']);
   });
 
   it('is never the reader’s own list, even where both catalogs hold it', () => {
@@ -2796,32 +2798,35 @@ describe('the chips', () => {
     const door = () => screen.queryByTestId('collection-map-door');
     afterEach(() => { mapState.canDrawMap = true; });
 
-    it('is a pill at the row’s end, Explore’s own, and opens the map of this list', () => {
+    // At the start of the card's last row, bare (owner, 10 Dec 2026);
+    // Explore's pill at the end of the kinds' row for two days before.
+    it('is a glyph and its word at the start of the card’s last row, and opens the map of this list', () => {
       eatery(); stand();
-      state.mine = [collection({}, pinned())];
+      state.mine = [collection({ is_public: true }, pinned())];
       const { raw } = show();
-      const pill = door()!;
-      expect(pill.getAttribute('role')).toBe('button');
-      expect(pill.getAttribute('aria-label')).toBe('Map');
-      expect(pill.textContent).toBe('Map');
-      expect(pill.querySelector('[data-icon="map-outline"]')).toBeTruthy();
-      // One row: the kinds' column, then the pill, and nothing after it.
-      const kindsColumn = screen.getByTestId('collection-kinds').parentElement!;
-      const line = kindsColumn.parentElement!;
-      expect(line.firstElementChild).toBe(kindsColumn);
-      expect(line.lastElementChild!.contains(pill)).toBe(true);
-      expect(line.children).toHaveLength(2);
-      expect(viewStyleOf(line)).toMatchObject({ flexDirection: 'row', alignItems: 'flex-start', gap: 12 });
-      expect(viewStyleOf(kindsColumn).flex).toBe(1);
-      // One line of kinds on the pill's centre line (owner, 10 Dec 2026):
-      // the column is the pill's height and centres what it holds, with
-      // 2pt above to answer the 2pt rule under a kind's word.
-      expect(viewStyleOf(kindsColumn)).toMatchObject({ minHeight: 32, justifyContent: 'center', paddingTop: 2 });
-      expect(viewStyleOf(screen.getByTestId('collection-kinds')).flexWrap).toBe('wrap');
-      // A chip's height, and never squeezed by a long row of kinds.
-      const drawn = propsWhere((p) => p.testID === 'collection-map-door').contentStyle as Record<string, unknown>;
-      expect(drawn).toMatchObject({ height: 32, flexShrink: 0, backgroundColor: colors.surfaceGlassStrong });
-      fireEvent.click(pill);
+      const map = door()!;
+      expect(map.getAttribute('role')).toBe('button');
+      expect(map.getAttribute('aria-label')).toBe('Map');
+      expect(map.textContent).toBe('Map');
+      const glyph = map.querySelector('[data-icon="map-outline"]')!;
+      expect([glyph.getAttribute('data-size'), glyph.getAttribute('data-color')]).toEqual(['18', String(colors.text)]);
+      // First in the row, and everything else in a group pushed to its end.
+      const row = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
+      expect(row.firstElementChild!.contains(map)).toBe(true);
+      const end = screen.getByTestId('collection-activity-end');
+      expect(row.lastElementChild).toBe(end);
+      expect(row.children).toHaveLength(2);
+      expect(viewStyleOf(end)).toMatchObject({ flexDirection: 'row', marginLeft: 'auto', gap: 20 });
+      expect(end.contains(screen.getByRole('button', { name: 'Like' }))).toBe(true);
+      expect(end.contains(map)).toBe(false);
+      // No pill under it: the row's height, no ground, no edge; 44 to the thumb.
+      const drawn = propsWhere((p) => p.testID === 'collection-map-door');
+      expect(drawn.contentStyle).toEqual({ flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H });
+      expect(drawn.hitSlop).toEqual(CHIP_SLOP);
+      expect(textStyleOf(within(map).getByText('Map'))).toMatchObject({ color: colors.text, fontSize: 14 });
+      // The kinds have their row to themselves.
+      expect(screen.getByTestId('collection-kinds').parentElement!.contains(map)).toBe(false);
+      fireEvent.click(map);
       expect(raw.navigate).toHaveBeenCalledExactlyOnceWith('CollectionMap', { slug: 'old-quarter' });
     });
 
@@ -3019,7 +3024,7 @@ describe('the chips', () => {
     state.cols = [theirs({ desc_en: null }, four)];
     show();
     const card = screen.getByTestId('collection-desc');
-    expect(card.textContent).toBe('hanoicrewEatsCafésCultureNightlifeActivity');
+    expect(card.textContent).toBe('hanoicrewEatsCafésCultureNightlife');
     expect(card.querySelector('[data-icon="document-text-outline"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit description' })).toBeNull();
   });
@@ -3053,18 +3058,19 @@ describe('the introduction card', () => {
   });
   const sheetRow = (name: string | RegExp) => screen.queryByRole('button', { name });
 
-  // The heart leads the activity row (owner, 12 Nov 2026), as a like
-  // leads the row on Instagram or Threads; the count left it for the
-  // kinds' row on 13 Nov, and who can see the list for the head.
-  it('keeps the heart in the activity row, first, and the way to the activity after it on a visitor\u2019s', () => {
+  // The heart and its fellows stand at the activity row's end, the
+  // heart first among them (owner, 10 Dec 2026). They led the row from
+  // 12 Nov, as a like leads on Instagram or Threads.
+  it('keeps the heart in the activity row, first of the group at its end, on a visitor\u2019s', () => {
     show();
-    const foot = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
-    // The copy between them since 20 Nov 2026 (`CopyDoor`).
+    const foot = screen.getByTestId('collection-activity-end');
+    // The copy after it since 20 Nov 2026 (`CopyDoor`).
     expect([...foot.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon')))
-      .toEqual(['heart-outline', 'copy-outline', 'chevron-forward']);
-    // In that order on screen too, from the start of the row.
+      .toEqual(['heart-outline', 'copy-outline']);
+    expect(foot.parentElement).toBe(screen.getByTestId('collection-activity').firstElementChild);
+    // In that order on screen too, and pushed to the row's end.
     expect(getComputedStyle(foot).flexDirection).toBe('row');
-    expect(getComputedStyle(foot).justifyContent).not.toBe('space-between');
+    expect(viewStyleOf(foot).marginLeft).toBe('auto');
     // The spacing measured in ink (owner, 12 Nov 2026): 6.5 from each
     // glyph to its count, 24 between the pairs. Those are made of these
     // gaps and the glyphs' own bearings; see `activityRow`.
@@ -3320,9 +3326,8 @@ describe('the likes a list kept', () => {
     expect(el.getAttribute('role')).toBeNull();
     expect(el.querySelector('[role="button"]')).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Like|Unlike)$/ })).toBeNull();
-    // First in the activity row, where the public heart stands.
-    const row = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
-    expect(row.firstElementChild).toBe(el);
+    // First of the group at the activity row's end, where the public heart stands.
+    expect(screen.getByTestId('collection-activity-end').firstElementChild).toBe(el);
     // The outline, in the tertiary grey, whatever the reader once did.
     const glyph = el.querySelector('[data-icon]')!;
     expect(glyph.getAttribute('data-icon')).toBe('heart-outline');
@@ -3340,9 +3345,9 @@ describe('the likes a list kept', () => {
     show();
     expect(screen.getByTestId('collection-visibility').getAttribute('aria-label')).toBe('Private');
     expectKept(12, '12 likes');
-    // And the way to who they were, after it.
-    const row = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
-    expect(row.lastElementChild).toBe(screen.getByTestId('collection-activity-link'));
+    // And the way to who they were, in the ⋯.
+    openMenu();
+    expect(menuTitles()).toContain('Activity');
   });
 
   // Since 17 Nov 2026 a list shared with friends is liked by them and by
@@ -3373,9 +3378,7 @@ describe('the likes a list kept', () => {
     expect(h.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('heart');
     fireEvent.click(h);
     expect(spies.toggleLike).toHaveBeenCalledExactlyOnceWith({ id: 'c1', slug: 'old-quarter' });
-    // And the way to who liked it, a reader's as the owner's (15 Nov 2026).
-    expect(screen.getByTestId('collection-activity-link')).toBeTruthy();
-    expect(screen.getByTestId('collection-activity').textContent).toBe('12Activity');
+    expect(screen.getByTestId('collection-activity').textContent).toBe('12');
   });
 
   it('says one like in the singular, and in Vietnamese', () => {
@@ -3421,13 +3424,13 @@ describe('the likes a list kept', () => {
       state.likes = likes;
       show();
       expect(kept()).toBeNull();
-      expect(screen.getByTestId('collection-activity').textContent).toBe('Activity');
+      expect(screen.getByTestId('collection-activity').textContent).toBe('');
       cleanup();
       state.mine = [];
       state.shared = [collection({ owner_id: 'lan-id', is_public: false, curator_handle: 'lan' })];
       show();
       expect(kept()).toBeNull();
-      expect(screen.getByTestId('collection-activity').textContent).toBe('Activity');
+      expect(screen.getByTestId('collection-activity').textContent).toBe('');
     }
   });
 
@@ -3452,52 +3455,52 @@ describe('the likes a list kept', () => {
     state.cols = [theirs({ id: undefined } as Partial<Collection>)];
     show();
     expect(kept()).toBeNull();
-    expect(screen.getByTestId('collection-activity').textContent).toBe('Activity');
+    expect(screen.getByTestId('collection-activity').textContent).toBe('');
   });
 });
 
-// "View activity ›" (owner, 13 Nov 2026): at the activity row's right
-// end, for the list's owner alone, opening who liked and copied it.
+// Who liked and copied the list, on a page of its own. A link at the
+// activity row's right end from 13 Nov 2026; a row of the ⋯'s sheet
+// since 10 Dec (owner), for whoever is signed in and can open the list.
 describe('the way to the list’s activity', () => {
   const link = () => screen.queryByTestId('collection-activity-link');
+  const row = () => document.querySelector<HTMLElement>('[aria-modal] [data-testid="collection-menu-activity"]');
 
-  it('is drawn on your own list, public or private, at the row’s end after the heart', () => {
+  it('is a row of the ⋯ on your own list, public or private, and no longer on the card', () => {
     state.mine = [collection({ is_public: true })];
     show();
-    const row = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
-    expect(row.lastElementChild).toBe(link());
-    expect(row.firstElementChild).toBe(screen.getByRole('button', { name: 'Like' }));
-    // Pushed to the end whatever stands before it.
-    expect(viewStyleOf(link()!).marginLeft).toBe('auto');
+    expect(link()).toBeNull();
+    expect(screen.queryByText('Activity')).toBeNull();
+    openMenu();
+    expect(row()).toBeTruthy();
     cleanup();
     state.mine = [collection({ is_public: false })];
     show();
-    expect(link()).toBeTruthy();
+    openMenu();
+    expect(row()).toBeTruthy();
   });
 
-  // "Activity" drawn, "View activity" spoken (owner, 18 Nov 2026).
-  it('says Activity with a chevron, and in Vietnamese', () => {
+  it('says Activity, and in Vietnamese', () => {
     state.mine = [collection()];
     show();
-    expect(link()!.textContent).toBe('Activity');
-    expect(link()!.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('chevron-forward');
-    expect(button('View activity')).toBe(link());
+    openMenu();
+    expect(row()!.getAttribute('aria-label')).toBe('Activity');
+    expect(row()!.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('pulse-outline');
     cleanup();
     state.lang = 'vi';
     show();
-    expect(link()!.textContent).toBe('Hoạt động');
-    expect(link()!.getAttribute('aria-label')).toBe('Xem hoạt động');
+    fireEvent.click(screen.getByTestId('collection-more'));
+    expect(row()!.getAttribute('aria-label')).toBe('Hoạt động');
   });
 
   it('opens the list’s activity, by its slug', () => {
     state.mine = [collection()];
     const { raw } = show();
-    fireEvent.click(link()!);
+    openMenu();
+    pick('Activity');
     expect(raw.navigate).toHaveBeenCalledExactlyOnceWith('CollectionActivity', { slug: 'old-quarter' });
   });
 
-  // The link is the target and the heart keeps its own: a tap on one is
-  // never the other.
   it('fills the heart in the like’s own red once you have liked the list', () => {
     state.mine = [collection({ is_public: true })];
     state.myLikes = ['c1'];
@@ -3506,63 +3509,36 @@ describe('the way to the list’s activity', () => {
     expect([g.getAttribute('data-icon'), g.getAttribute('data-size'), g.getAttribute('data-color')]).toEqual(['heart', '18', String(colors.like)]);
   });
 
-  it('leaves the heart its own press', () => {
+  it('leaves the heart its own press, in a row that is not a button', () => {
     state.mine = [collection({ is_public: true })];
     const { raw } = show();
     fireEvent.click(button('Like'));
     expect(spies.toggleLike).toHaveBeenCalledExactlyOnceWith({ id: 'c1', slug: 'old-quarter' });
     expect(raw.navigate).not.toHaveBeenCalled();
-    fireEvent.click(link()!);
-    expect(spies.toggleLike).toHaveBeenCalledTimes(1);
-    // The row itself is not a button around the two.
     expect(screen.getByTestId('collection-activity').getAttribute('role')).toBeNull();
     expect((screen.getByTestId('collection-activity').firstElementChild as HTMLElement).getAttribute('role')).toBeNull();
-  });
-
-  it('is in the meta size and the byline’s grey, glyph and word alike', () => {
-    state.mine = [collection()];
-    show();
-    const word = within(link()!).getByText('Activity');
-    expect(textStyleOf(word)).toMatchObject({ fontSize: 15, color: colors.textTertiary });
-    const glyph = link()!.querySelector('[data-icon]')!;
-    expect([glyph.getAttribute('data-size'), glyph.getAttribute('data-color')]).toEqual(['15', String(colors.textTertiary)]);
-  });
-
-  // The ink, not the box, at the card's padding: the chevron's own
-  // empty edge is 160 of its 512 (Ionicons, read off the font).
-  it('hangs the chevron’s ink to the card’s padding', () => {
-    state.mine = [collection()];
-    show();
-    expect(viewStyleOf(link()!).marginRight).toBeCloseTo(-15 * 160 / 512, 5);
-  });
-
-  it('is `CHIP_H` drawn and 44 to the thumb, keeping the row its height', () => {
-    state.mine = [collection({ is_public: true })];
-    show();
-    const face = link()!.firstElementChild as HTMLElement;
-    expect(viewStyleOf(face).height).toBe(CHIP_H);
-    expect(propsWhere((p) => p.testID === 'collection-activity-link').hitSlop).toEqual(CHIP_SLOP);
     expect(viewStyleOf(screen.getByTestId('collection-activity').firstElementChild as HTMLElement).height).toBe(CHIP_H);
   });
 
   // A reader's too (owner, 15 Nov 2026): whoever is signed in and can
-  // open the list opens its activity, as on the app this row is taken
-  // from. It was the owner's alone until then.
-  it('is drawn on somebody else’s list, and opens that list’s activity', () => {
+  // open the list opens its activity.
+  it('is in the ⋯ on somebody else’s list, and opens that list’s activity', () => {
     state.mine = [];
     state.cols = [theirs()];
     const { raw } = show();
     expect(screen.getByRole('button', { name: 'Like' })).toBeTruthy();
-    fireEvent.click(link()!);
+    openMenu();
+    pick('Activity');
     expect(raw.navigate).toHaveBeenCalledWith('CollectionActivity', { slug: 'old-quarter' });
   });
 
-  it('is drawn on a friend’s list lent to you, and not for a guest', () => {
+  it('is in the ⋯ on a friend’s list lent to you, and not for a guest', () => {
     state.mine = [];
     state.shared = [collection({ owner_id: 'lan', is_public: false })];
     show();
     expect(screen.getByText('Old Quarter eats')).toBeTruthy();
-    expect(link()).toBeTruthy();
+    openMenu();
+    expect(row()).toBeTruthy();
     cleanup();
     // Signed out: the page behind it is people with a friend button, and
     // answers signed-in callers only.
@@ -3571,8 +3547,9 @@ describe('the way to the list’s activity', () => {
     state.cols = [collection({ is_public: true })];
     show();
     expect(screen.getByRole('button', { name: 'Like' })).toBeTruthy();
-    expect(link()).toBeNull();
-    expect(screen.queryByText('View activity')).toBeNull();
+    openMenu();
+    expect(row()).toBeNull();
+    expect(menuTitles()).not.toContain('Activity');
   });
 
   // What the link opens is asked for when the page opens, not when the
@@ -4211,9 +4188,9 @@ describe('the grid', () => {
     state.cols = [theirs({ city_id: null } as Partial<Collection>, [])];
     show();
     openMenu();
-    // Nothing left to do with it here but look and report: no card of
-    // acts at all, and the views lead under the list's name.
-    expect(menuTitles()).toEqual(['Grid', 'List', 'Report this list']);
+    // Nothing left to do with it here but look and report: the card of
+    // acts holds the way to its activity alone (10 Dec 2026).
+    expect(menuTitles()).toEqual(['Activity', 'Grid', 'List', 'Report this list']);
     const heading = screen.getByRole('heading', { name: 'View' });
     expect(heading.nextElementSibling).toBe(menuRow('Grid').parentElement);
     expect(heading.compareDocumentPosition(menuRow('Report this list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -4432,20 +4409,20 @@ describe('the way into the comments', () => {
   // Heart, comments, Share, as a feed card has heart then comments: the
   // two tallies together, and the plane not between them, where its own
   // figure read as a third (owner, 19 Nov 2026).
-  it('stands after the heart and before Share and Activity on a public list, and opens the list\'s thread', async () => {
+  it('stands after the heart and before Share on a public list, and opens the list\'s thread', async () => {
     appFlags.set('comments', true);
     state.mine = [collection({ is_public: true })];
     const { raw } = show();
     // The count lands: the thread has comments, so the door opens it.
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const row = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
-    // Where each stands among the row's own children, wherever it sits
+    const row = screen.getByTestId('collection-activity-end');
+    // Where each stands among the group's own children, wherever it sits
     // in its wrapper. The heart has no id of its own on this page: it is
-    // the one that is none of the other three, and it leads.
+    // the one that is none of the other two, and it leads.
     const cells = [...row.children];
     const at = (id: string) => cells.findIndex((c) => c.matches(`[data-testid="${id}"]`) || !!c.querySelector(`[data-testid="${id}"]`));
-    expect(cells).toHaveLength(4);
-    expect(['collection-comments', 'collection-share', 'collection-activity-link'].map(at)).toEqual([1, 2, 3]);
+    expect(cells).toHaveLength(3);
+    expect(['collection-comments', 'collection-share'].map(at)).toEqual([1, 2]);
     fireEvent.click(door()!);
     expect(raw.navigate).toHaveBeenCalledExactlyOnceWith('Comments', { subject: { kind: 'collection', id: 'c1' } });
   });
@@ -4466,7 +4443,7 @@ describe('the way into the comments', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     openMenu();
     expect(menuTitles()).toEqual([
-      'Add place', 'Plan a trip', 'Edit collection', 'Comments', 'Grid', 'List', 'Delete collection',
+      'Add place', 'Plan a trip', 'Edit collection', 'Comments', 'Activity', 'Grid', 'List', 'Delete collection',
     ]);
     expect(menuRow('Comments').textContent).toContain('On');
     // It opens the thread's own sheet, the two states with a tick.

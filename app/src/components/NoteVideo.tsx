@@ -206,6 +206,22 @@ export function NoteVideoMark({ video, testID = 'note-video-mark' }: { video: No
   );
 }
 
+/**
+ * Whose video, under a cover that says nothing of it (owner, 10 Dec
+ * 2026): the mark, where `NoteVideoCard` draws the picture or its frame.
+ * Nothing where it draws the chip, which is the same words already.
+ *
+ * The cover lost these words on the day it was first drawn — they stood
+ * on the picture, over a scrim, under a title that was the channel's
+ * name again. Off the picture and alone, on the card's foot beside the
+ * heart, they are what Explore's shelf says of the same visit, and a
+ * reader no longer has to play a video to learn it is somebody else's.
+ */
+export function NoteVideoSource({ video, testID = 'note-video-source' }: { video: NoteVideo; testID?: string }) {
+  const { data, making } = useVideoPreview(video);
+  return data || making ? <NoteVideoMark video={video} testID={testID} /> : null;
+}
+
 // The play mark on a cover: 44 across — the size a single frosted disc
 // is in the players this was weighed against, and small enough on a
 // 16:9 cover (a quarter of its height on the narrowest phone) to be a

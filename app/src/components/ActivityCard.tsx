@@ -502,10 +502,18 @@ const s = StyleSheet.create({
   goesTitle: { flexShrink: 1 },
   meta: { color: colors.textTertiary, fontSize: 13, lineHeight: 18 },
   desc: { color: colors.textSecondary, ...type.meta, lineHeight: 20, marginTop: 2 },
-  // The heart's row: 44 tall, the heart at the words' edge.
+  // The heart's row: 44 tall, its marks at the row's end (owner, 10 Dec
+  // 2026). They stood at the words' edge, at the start; that day the
+  // heart of a collection's own card and of a place's review went to the
+  // end of their rows, and a card in a feed that kept its heart at the
+  // start would have been the one place in the app it was. The order is
+  // unchanged: heart, comments, copy.
   // 18 between the heart and the bubble: with each one's 6 to its own
   // figure, the two read as two things and not as one row of four.
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 18, minHeight: 44, paddingHorizontal: space.cardPadding },
+  foot: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 18,
+    minHeight: 44, paddingHorizontal: space.cardPadding,
+  },
   heart: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   count: { color: colors.textSecondary, fontSize: 14, fontWeight: font.medium, fontVariant: ['tabular-nums'] },
 });

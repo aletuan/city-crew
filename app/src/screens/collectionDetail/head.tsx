@@ -38,7 +38,7 @@ import { toPerson, type Nav, type RootRoute } from '../../nav';
 import { CommentsDoor } from './CommentsDoor';
 import { CopyDoor } from './CopyDoor';
 import { ReaderSeen, readerWord, ShareButton, whoHint } from './Share';
-import { ACT_GLYPH, ACTIVITY_CHEVRON, BYLINE_SLOP, CARD_OVER_COVER, FACE, s } from './styles';
+import { ACT_GLYPH, BYLINE_SLOP, CARD_OVER_COVER, FACE, s } from './styles';
 
 /* ── the way to your own page, from your own list (owner, 16 Nov 2026) ──
    Somebody else's head opens their page, the whole of it one press. Your
@@ -325,10 +325,11 @@ export function ListCurator({
 
 /** The row at the card's foot: the heart, Comments, Save a copy, Share, Activity. */
 export function ListFoot({
-  col, uid, owned, isPublic, sharedCount, liked, likes, onHeart, title, canCopy, copy, seen, onWhoSees, navigation,
+  col, owned, isPublic, sharedCount, liked, likes, onHeart, title, canCopy, copy, seen, onWhoSees, navigation, onMap,
 }: {
+  /** Open the list's map; absent where there is nothing to open. */
+  onMap?: () => void;
   col: Collection | null | undefined;
-  uid: string | undefined;
   owned: boolean;
   isPublic: boolean;
   sharedCount: number;
@@ -437,61 +438,44 @@ export function ListFoot({
      see it to the line under your handle (`visibility`) the same day, so
      what is left is the one fact about how the list is doing.
 
-     The heart leads (owner, 12 Nov 2026). It sat at the end, "where a
-     thumb finds a gesture", but the apps this reads beside — Instagram,
-     Threads, X — put the like first in the row, and first it stands in
-     one place whether the list is yours or somebody else's. */
-  /* ── "View activity ›" (owner, 13 Nov 2026) ──
-     At the row's right end: who liked the list and who saved a copy, on
-     a page of its own (`CollectionActivity`), with its figures behind it.
+     The heart and its fellows stand at the row's end (owner, 10 Dec
+     2026), the heart first among them. From 12 Nov they led the row, as
+     Instagram, Threads and X put the like — and before that the heart
+     sat at the end, "where a thumb finds a gesture". The end again: the
+     way to the map took the row's start, and a place's reviews and
+     Explore's cards keep their hearts at the end too. */
+  /* ── "Activity", in the ⋯ (owner, 10 Dec 2026) ──
+     Who liked the list and who saved a copy, on a page of its own
+     (`CollectionActivity`). It was a link at this row's right end from
+     13 Nov — "Activity ›", for whoever is signed in and can open the
+     list (15 Nov, after a screenshot of Threads' link on somebody else's
+     post). It is a row of the ⋯'s sheet now (`useListMenu`), on the same
+     condition: the least used thing on the card held the row's best
+     place, and the row's end is where the heart and its fellows went.
+     The cost, known when it was chosen: a reader who never opens the ⋯
+     does not learn the page exists. */
+  /* ── the way to the map, at the row's start (owner, 10 Dec 2026) ──
+     The list's places on a map (`CollectionMapScreen`): what is near
+     what, which the grid of covers cannot say. It stood at the end of
+     the kinds' row from 8 Dec, in Explore's pill; here the kinds have
+     their row to themselves and wrap less, and the map, which is an act,
+     stands with the acts. Bare — see `s.mapDoor`.
 
-     For whoever is signed in and can open the list (owner, 15 Nov 2026).
-     It was the author's alone, and this comment said why: "Threads draws
-     its 'View activity' the same way and to the author alone." It does
-     not. The owner sent a screenshot of the link on somebody else's post
-     and asked for the same here, all of it, as the author sees it. The
-     harder reason it gave has gone too: `likes_on_mine` and
-     `copies_of_mine` answer only the owner, and a reader's page now asks
-     `likes_on_list` and `copies_of_list`, which answer whoever can read
-     the list (`20261115090000_list_activity_for_readers`).
-
-     Not a guest: the page is people with a friend button on each row,
-     and the three functions behind it answer signed-in callers only.
-
-     On a private list too, and since 13 Nov 2026 its page lists the
-     likes and copies the list gathered while it was public — the two
-     functions answer the owner whatever the list is now — which is the
-     one thing an owner wondering where the likes went needs to see. The
-     row keeps one look whatever the list's state.
-
-     The link is the target, not the row. The heart is in the same row,
-     and a row-wide press would turn a thumb that just missed the heart
-     into a trip to another screen; and a row that is a button with a
-     button inside is one VoiceOver element, which swallows the heart.
-
-     The meta size in the byline's grey, as Threads sets it: a way in, not
-     a call to act, so not the accent a tier-4 link wears (`docs/
-     architecture.md`, "Bốn cấp nút") — beside the heart's coral when the
-     list is liked, a second coral would read as a second state. `CHIP_H`
-     drawn, the row's own height, and 44 to the thumb with `CHIP_SLOP`.
-
-     "Activity", where it said "View activity" (owner, 18 Nov 2026): the
-     chevron says "open", a person's page already calls the same thing
-     "Activity", and the row needed the room for Share's word. VoiceOver
-     is still told "View activity". */
-  const activityLink = uid && col ? (
+     Not on a list with nothing to pin, nor where the binary draws no
+     map: the screen decides, and hands no `onMap`. */
+  const mapDoor = onMap ? (
     <PressableScale
-      onPress={() => navigation.navigate('CollectionActivity', { slug: col.slug })}
+      onPress={onMap}
+      scaleTo={0.94}
       haptic="selection"
       hitSlop={CHIP_SLOP}
-      style={s.activityLinkHang}
-      contentStyle={s.activityLink}
+      contentStyle={s.mapDoor}
       accessibilityRole="button"
-      accessibilityLabel={t('View activity', 'Xem hoạt động', 'アクティビティを見る', '查看动态', '檢視動態')}
-      testID="collection-activity-link"
+      accessibilityLabel={t('Map', 'Bản đồ', '地図', '地图', '地圖')}
+      testID="collection-map-door"
     >
-      <Text style={s.activityLinkText}>{t('Activity', 'Hoạt động', 'アクティビティ', '动态', '動態')}</Text>
-      <Glyph name="chevron-forward" size={ACTIVITY_CHEVRON} color={colors.textTertiary} />
+      <Glyph name="map-outline" size={ACT_GLYPH} color={colors.text} />
+      <Text style={s.mapDoorText}>{t('Map', 'Bản đồ', '地図', '地图', '地圖')}</Text>
     </PressableScale>
   ) : null;
   // Share: who can see the list, and sending it —
@@ -517,7 +501,15 @@ export function ListFoot({
     : null;
   const activity = (
     <View style={s.activity} testID="collection-activity">
-      <View style={s.activityRow}>{heart ?? keptHeart}<CommentsDoor list={col} about={title} onPress={(id) => navigation.navigate('Comments', { subject: { kind: 'collection', id } })} /><CopyDoor list={col} canCopy={canCopy} onCopy={copy} navigation={navigation} />{shareButton}{activityLink}</View>
+      <View style={s.activityRow}>
+        {mapDoor}
+        <View style={s.activityEnd} testID="collection-activity-end">
+          {heart ?? keptHeart}
+          <CommentsDoor list={col} about={title} onPress={(id) => navigation.navigate('Comments', { subject: { kind: 'collection', id } })} />
+          <CopyDoor list={col} canCopy={canCopy} onCopy={copy} navigation={navigation} />
+          {shareButton}
+        </View>
+      </View>
     </View>
   );
   return activity;

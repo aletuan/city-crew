@@ -24,6 +24,9 @@ export type ListMenuArgs = {
   col: Collection | null | undefined;
   owned: boolean;
   sharedToMe: boolean;
+  /** Whether anybody is signed in: the activity page is people, with a
+   *  friend button on each row. */
+  signedIn: boolean;
   /** The view in force, and the press that changes it. */
   grid: boolean;
   pickView: (v: 'list' | 'grid') => void;
@@ -41,7 +44,7 @@ export type ListMenuArgs = {
 };
 
 export function useListMenu({
-  col, owned, sharedToMe, grid, pickView, title, desc, navigation, t,
+  col, owned, sharedToMe, signedIn, grid, pickView, title, desc, navigation, t,
   canPlan, plan, canCopy, copy, remove, canReport, report,
 }: ListMenuArgs) {
   /*
@@ -204,6 +207,17 @@ export function useListMenu({
     testID: 'collection-menu-plan',
   } : null;
   const commentsSetting = useCommentsSetting(col, owned);
+  /* Who liked the list and who saved a copy (`CollectionActivity`): a
+     link on the card's last row until 10 Dec 2026 (`head` › `ListFoot`
+     has why it moved). For whoever is signed in and can open the list,
+     as the link was; last among the acts, since it changes nothing. */
+  const activityRow: SheetAction | null = signedIn && col ? {
+    key: 'activity',
+    icon: 'pulse-outline',
+    title: t('Activity', 'Hoạt động', 'アクティビティ', '动态', '動態'),
+    onPress: () => navigation.navigate('CollectionActivity', { slug: col.slug }),
+    testID: 'collection-menu-activity',
+  } : null;
   const [actsBefore, actsAfter]: SheetAction[][] = owned
     ? [
       present([
@@ -223,6 +237,7 @@ export function useListMenu({
           testID: 'collection-menu-edit',
         },
         commentsSetting.row,
+        activityRow,
       ]),
       [
         {
@@ -245,6 +260,7 @@ export function useListMenu({
           onPress: copy,
           testID: 'collection-menu-copy',
         },
+        activityRow,
       ]),
       present([
         reportRow && { ...reportRow, desc: undefined, destructive: true, testID: 'collection-menu-report' },

@@ -71,7 +71,6 @@ const TALLY_LINE = 18;
  *  did in the foot, and how much higher off the card's bottom: 7. */
 const ROW_AIR = (CHIP_H - TALLY_LINE) / 2;
 /** "View activity ›"'s chevron, at the words' 15. */
-export const ACTIVITY_CHEVRON = ICON.text;
 /**
  * The heart and Share at the card's foot: 18, in the secondary grey
  * (owner, 18 Nov 2026).
@@ -89,13 +88,6 @@ export const ACTIVITY_CHEVRON = ICON.text;
  * has no room.
  */
 export const ACT_GLYPH = ICON.action;
-/** How far the chevron's ink stops short of its box's right edge, read
- *  off the icon font itself (13 Nov 2026): Ionicons' `chevron-forward`
- *  is drawn from 159 to 352 of a 512 advance, so 160/512 = 0.312 of the
- *  size is empty after the ink — 4.7 at 15. The same measure gives the
- *  back chevron's 6.75 at 22 (`BACK_HANG`), its mirror image. */
-const CHEVRON_GAP_END = ACTIVITY_CHEVRON * (160 / 512);
-
 export const s = StyleSheet.create({
   // No `screen`, no `header`, no `title`. This screen drew its own header
   // and it drifted: a 20pt title where every other pushed screen has 26,
@@ -142,35 +134,16 @@ export const s = StyleSheet.create({
   // room the dashed slot it replaced kept above it.
   // The chips and, while something is chosen, the count line under them.
   kindsBlock: { gap: 10 },
-  // The kinds in a column that wraps, the Map button fixed to its right,
-  // 12 from the last kind.
-  kindsLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  // One line of kinds stands on the Map button's centre line (owner,
-  // 10 Dec 2026). Top to top, as it was, the words sat 4pt above it: a
-  // kind is its word between two 4pt paddings and a 2pt rule under them
-  // (`KindPill` › `rule`), 26 or so in all with the word's centre 12
-  // down, beside a button of 32 whose centre is 16 down — measured the
-  // same on the owner's screenshot, 13px at 3×. So the column is at
-  // least the button's height and centres what it holds, and 2pt of
-  // padding above answers the rule below, which puts the word's centre
-  // on the column's whatever the font makes of 13pt.
-  //
-  // The row still aligns at the top, so with kinds on two lines the
-  // button stays beside the first and does not drift to the middle of
-  // the pair; the first line is then 2pt above the button's centre,
-  // where it was 4.
-  kindsLeft: { flex: 1, minHeight: CHIP_H, justifyContent: 'center', paddingTop: 2 },
-  // Explore's switch to its map, to the figure (`explore/styles` ›
-  // `viewBtn`): a chip's height, and the 6pt slop makes the target 44.
-  // `flexShrink: 0` so a long row of kinds wraps beside it and never
-  // squeezes the word.
-  mapDoor: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0,
-    paddingHorizontal: 14, height: CHIP_H, borderRadius: radius.pill,
-    backgroundColor: colors.surfaceGlassStrong,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderGlass,
-  },
-  mapDoorText: { color: colors.text, fontSize: 13, fontWeight: font.semibold },
+  // The way to the list's map, at the start of the card's last row
+  // (owner, 10 Dec 2026): its glyph and its word, bare. It was Explore's
+  // pill at the end of the kinds' row for two days; on a row whose other
+  // controls are bare glyphs a bordered pill was the heaviest thing
+  // there and not the row's main act. The word stays — a map glyph alone
+  // does not say what it opens — and the ink is the page's full ink,
+  // a step over the tallies beside it, so it reads as a thing to press.
+  // The row's height, and `CHIP_SLOP` makes the target 44.
+  mapDoor: { flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H },
+  mapDoorText: { color: colors.text, fontSize: 14, fontWeight: font.semibold },
   filterCount: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterCountText: { color: colors.textTertiary, fontSize: 13 },
   filterClear: { color: colors.accent, fontSize: 13, fontWeight: font.semibold },
@@ -276,15 +249,9 @@ export const s = StyleSheet.create({
   // twice the 9.5 inside one. Now each glyph sits 6.5 from its count and
   // the pairs 24 apart, nearly four times that.
   activityRow: { flexDirection: 'row', alignItems: 'center', gap: 20, height: CHIP_H },
-  // To the row's end whether a heart is before it or not, and hung past
-  // the card's padding by the chevron's empty edge (`CHEVRON_GAP_END`),
-  // so the ink ends where the words above it do, as the ⋯'s does.
-  activityLinkHang: { marginLeft: 'auto', marginRight: -CHEVRON_GAP_END },
-  // 2 between the word and the chevron's box: with the glyph's own 4.7 of
-  // bearing (`CHEVRON_GAP_END`, the same each side) that is 6.7 of air
-  // from the word to the ink, the 6.5 the heart keeps to its tally.
-  activityLink: { flexDirection: 'row', alignItems: 'center', gap: 2, height: CHIP_H },
-  activityLinkText: { color: colors.textTertiary, ...type.meta },
+  // The heart, the comments, the copies and Share, at the row's end
+  // (owner, 10 Dec 2026) — see `ListFoot`.
+  activityEnd: { flexDirection: 'row', alignItems: 'center', gap: 20, marginLeft: 'auto' },
   // Justified (owner, 3 Nov 2026), the owner's call over the case put
   // against it: a 318pt column holds some 44 characters, iOS does not
   // hyphenate Vietnamese, and the up-to-25pt each ragged line stopped

@@ -258,6 +258,25 @@ describe('GuestReviews', () => {
     expect(heart.getAttribute('aria-label')).toBe('Like');
   });
 
+  // The heart is on the review's last row, at its end (owner, 10 Dec
+  // 2026) — under the words and the photographs, not beside the day,
+  // and there for a review with no video as for one with.
+  it('keeps the heart on the review’s last row, at its end, whatever the review holds', async () => {
+    data.reviews = { count: 1, visits: [review()] };
+    await show();
+    const card = screen.getByTestId('guest-review');
+    const foot = within(card).getByTestId('guest-review-foot');
+    const heart = within(card).getByTestId('guest-review-heart');
+    expect(card.lastElementChild).toBe(foot);
+    expect(foot.contains(heart)).toBe(true);
+    expect(foot.lastElementChild!.contains(heart) || foot.lastElementChild === heart).toBe(true);
+    expect(getComputedStyle(foot).flexDirection).toBe('row');
+    // Out of the first row, where it stood after the day.
+    expect(within(card).getByTestId('guest-review-day').parentElement!.contains(heart)).toBe(false);
+    // No source where there is no video.
+    expect(within(foot).queryByTestId('guest-review-source')).toBeNull();
+  });
+
   // The owner's check-in (26 Nov 2026): the pill turned, the card did not.
   describe('asked again when the reader’s own visits here change', () => {
     const again = async (page: Awaited<ReturnType<typeof show>>, next: unknown[]) => {
@@ -340,6 +359,8 @@ describe('GuestReviews', () => {
       expect(within(card).getByTestId('guest-review-note').textContent).toBe('Love the moment');
       const chip = within(card).getByTestId('guest-review-video');
       expect(chip.textContent).toBe('TikTok · @damdalat_');
+      // The chip is the source already: the last row does not say it again.
+      expect(within(card).queryByTestId('guest-review-source')).toBeNull();
       // Under the words, over the photographs.
       const order = [...card.querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
         .filter((id) => id === 'guest-review-note' || id === 'guest-review-video' || id === 'guest-review-photos');
@@ -357,6 +378,13 @@ describe('GuestReviews', () => {
       expect(video.textContent).toBe('');
       expect(video.getAttribute('aria-label')).toContain('1 ngày thật ĐẬM lạt');
       expect(video.querySelector('img')?.getAttribute('src')).toBe(data.cover.uri);
+      // Whose video it is, on the last row before the heart (owner,
+      // 10 Dec 2026): the cover says nothing of it.
+      const foot = screen.getByTestId('guest-review-foot');
+      const source = within(foot).getByTestId('guest-review-source');
+      expect(source.textContent).toBe('TikTok · @damdalat_');
+      expect(foot.firstElementChild).toBe(source);
+      expect(source.compareDocumentPosition(screen.getByTestId('guest-review-heart')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       await act(async () => { fireEvent.click(video); await Promise.resolve(); });
       expect(open).toHaveBeenCalledWith(FULL);
       data.cover = null;
