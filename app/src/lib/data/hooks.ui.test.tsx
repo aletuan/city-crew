@@ -969,6 +969,25 @@ describe('a place at a glance, kept per place and reader', () => {
     }
   });
 
+  // The owner's recording, 10 Dec 2026: a place was not drawn what was held for it.
+  it('told not to ask, sends nothing and still answers with what is held — and hears of an answer when one lands', async () => {
+    function Beside({ slug }: { slug: string }) {
+      const f = usePlaceGlance(slug, 'u1', false);
+      frames.push(`${f.data?.photoCount ?? '-'}|${f.loading}`);
+      return null;
+    }
+    ask.mockResolvedValue(DOM);
+    render(<Beside slug="dom" />);
+    await act(async () => {});
+    expect(frames.at(-1)).toBe('-|false');
+    expect(ask).not.toHaveBeenCalled();
+    // Somebody else asks: the reader beside is drawn the answer.
+    render(<Sheet slug="dom" reader="u1" />);
+    await waitFor(() => expect(frames.at(-1)).toBe('10|false'));
+    expect(frames).toContain('10|false');
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
   it('asked ahead, the place a swipe lands on is there on its first frame — and is not asked ahead twice', async () => {
     ask.mockResolvedValue(DOM);
     prefetchPlaceGlance('dom', 'u1');

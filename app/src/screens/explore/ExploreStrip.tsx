@@ -46,7 +46,7 @@ export default function ExploreStrip({ filters, navigation, tabClearance, sheet 
     return (
       <MapSheetCard
         sheet={sheet} place={place} active={place.slug === selectedSlug}
-        next={at < 0 ? null : deckPlaces[at + 1]?.slug} inset={inset} onOpen={open}
+        beside={at < 0 ? undefined : [deckPlaces[at - 1]?.slug ?? null, deckPlaces[at + 1]?.slug ?? null]} inset={inset} onOpen={open}
       >
         {face}
       </MapSheetCard>
