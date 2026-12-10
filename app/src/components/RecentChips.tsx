@@ -35,7 +35,16 @@
 // was refused one (`ui/glyph`) and why this takes it; Clear all in the
 // theme's `bad`, the colour every other removal in the app is written in;
 // Done a tick in a well of the accent, the only filled thing in the row,
-// because it is the one to reach for. Rejected with it: the three as bare
+// because it is the one to reach for.
+//
+// The pen is `create-outline`, the pen on a square, at 15. It was
+// `pencil-outline` at 13 for a morning: Ionicons draws that one as a
+// thin solid shaft on the diagonal, and on the device it was a slash
+// before the word, nothing like the hollow pencil of the drawing it was
+// chosen from (owner's screenshot, 10 Dec 2026). No Ionicons pencil has
+// a hollow body — all five were drawn at 13, 15 and 18 to look. A pencil
+// drawn for this alone would match the reference and was passed over:
+// one font, one weight of line, settled on 12 Nov (`ui/glyph`). Rejected with it: the three as bare
 // icon discs — a bin and a tick side by side, 44pt apart, is the mistake
 // the words were there to prevent.
 //
@@ -98,7 +107,7 @@ export default function RecentChips({ terms, onPick, onForget, onClear, testID =
             accessibilityLabel={t('Edit recent searches', 'Sửa tìm kiếm gần đây', '最近の検索を編集', '编辑最近搜索', '編輯最近搜尋')}
             testID={`${testID}-edit`}
           >
-            <Glyph name="pencil-outline" size={ICON.meta} color={colors.textSecondary} />
+            <Glyph name="create-outline" size={ICON.text} color={colors.textSecondary} />
             <Text style={s.quiet}>{t('Edit', 'Sửa', '編集', '编辑', '編輯')}</Text>
           </PressableScale>
         )}
