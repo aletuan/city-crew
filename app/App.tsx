@@ -58,7 +58,6 @@ import CollectionDetailScreen from './src/screens/CollectionDetailScreen';
 import CollectionActivityScreen from './src/screens/CollectionActivityScreen';
 import CollectionMapScreen from './src/screens/CollectionMapScreen';
 import CommentsScreen from './src/screens/CommentsScreen';
-import CollectionStatsScreen from './src/screens/CollectionStatsScreen';
 import PersonScreen from './src/screens/PersonScreen';
 import IdeasScreen from './src/screens/IdeasScreen';
 import SketchingScreen from './src/screens/SketchingScreen';
@@ -188,7 +187,6 @@ function ExploreStack() {
       <Stack.Screen name="CollectionActivity" component={CollectionActivityScreen} />
       <Stack.Screen name="CollectionMap" component={CollectionMapScreen} />
       {/* And the statistics its activity page opens, for the same reason. */}
-      <Stack.Screen name="CollectionStats" component={CollectionStatsScreen} />
       {/* A list's thread of comments: its door is on the list's page, so
           it is in every stack that page is. */}
       <Stack.Screen name="Comments" component={CommentsScreen} />
@@ -210,10 +208,9 @@ function CollectionsStack() {
       <Stack.Screen name="CollectionForm" component={CollectionFormScreen} />
       <Stack.Screen name="CollectionDetail" component={CollectionDetailScreen} options={detailOptions} />
       {/* Who liked and copied a list of yours: its card's "View activity",
-          and the figures that page's "Statistics" opens. */}
+          with the list's four figures over them for its owner. */}
       <Stack.Screen name="CollectionActivity" component={CollectionActivityScreen} />
       <Stack.Screen name="CollectionMap" component={CollectionMapScreen} />
-      <Stack.Screen name="CollectionStats" component={CollectionStatsScreen} />
       {/* A list's thread of comments: its door is on the list's page, so
           it is in every stack that page is. */}
       <Stack.Screen name="Comments" component={CommentsScreen} />
@@ -258,7 +255,6 @@ function ProfileStack() {
       <Stack.Screen name="CollectionForm" component={CollectionFormScreen} />
       <Stack.Screen name="CollectionActivity" component={CollectionActivityScreen} />
       <Stack.Screen name="CollectionMap" component={CollectionMapScreen} />
-      <Stack.Screen name="CollectionStats" component={CollectionStatsScreen} />
       {/* A list's thread of comments: its door is on the list's page, so
           it is in every stack that page is. */}
       <Stack.Screen name="Comments" component={CommentsScreen} />

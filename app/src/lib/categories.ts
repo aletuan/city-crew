@@ -151,7 +151,7 @@ const STYLES = {
   // holds is a hill, a bridge or a riverbank with no tower in sight.
   // Binoculars say the act, looking out, which is what the five names
   // say. Not `eye-outline`: that is a collection's view count
-  // (`CollectionStatsScreen`) and "who can see this". Not
+  // (where one is drawn) and "who can see this". Not
   // `telescope-outline`: it reads as stars. Not `image-outline`: that is
   // a photograph (`photoKind`).
   views: {

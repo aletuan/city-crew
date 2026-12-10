@@ -7,13 +7,9 @@ const row = (over: Partial<StatsRow> = {}): StatsRow => ({
 });
 
 describe('statsOf', () => {
-  it('pairs each total with its own seven days', () => {
-    expect(statsOf([row()])).toEqual({
-      views: { total: 120, week: 15 },
-      likes: { total: 4, week: 1 },
-      copies: { total: 2, week: 0 },
-      trips: { total: 3, week: 2 },
-    });
+  // The week's four are answered and not read (owner, 10 Dec 2026).
+  it('reads each total, and none of the seven days', () => {
+    expect(statsOf([row()])).toEqual({ views: 120, likes: 4, copies: 2, trips: 3 });
   });
 
   // No row is the server saying "not yours", not "nothing yet".
@@ -31,6 +27,10 @@ describe('nothingCounted', () => {
 
   it('is true of a list with nothing at all', () => {
     expect(nothingCounted(statsOf([zero])!)).toBe(true);
+  });
+
+  it('is true of a list whose only counts are the week’s, which no total can lack', () => {
+    expect(nothingCounted(statsOf([{ ...zero, views_7d: 3 }])!)).toBe(true);
   });
 
   it('is false the moment any one figure has something', () => {

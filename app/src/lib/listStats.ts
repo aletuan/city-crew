@@ -1,12 +1,13 @@
 // A list's statistics, for its owner (owner, 13 Nov 2026): four figures —
-// opens, likes, copies, trips started from it — each all time and over
-// the last seven days, on the page "Statistics ›" opens from a list's
-// Activity (`CollectionStatsScreen`).
+// opens, likes, copies, trips started from it — all time, on the strip a
+// list's Activity page draws over the people (`CollectionActivityScreen`).
+// Until 10 Dec 2026 each also carried its last seven days, on a page of
+// its own; why the week went is written on that screen.
 //
 // Pure, so the gate can hold it: the answer arrives as Postgres sends it
 // (`collection_stats`, through `lib/data/stats`), one row of eight
-// integers or no row at all, and this turns it into the four pairs the
-// page draws. What "seven days" means, and who is counted, is the
+// integers or no row at all, and this turns it into the four totals the
+// page draws; the four `_7d` columns are answered and not read. What "seven days" means, and who is counted, is the
 // function's (`20261113160000_collection_stats.sql`): views and trips
 // count everyone, the owner too; likes and copies leave out the owner's
 // own and anybody the owner blocked, as the Activity page does.
@@ -21,13 +22,11 @@
 
 import type { Lang } from './lang';
 
-/** One figure: how many, all time and in the last seven days. */
-export type Figure = { total: number; week: number };
-
 /** The four, in the order the page draws them. */
 export const STAT_KINDS = ['views', 'likes', 'copies', 'trips'] as const;
 export type StatKind = (typeof STAT_KINDS)[number];
-export type ListStats = Record<StatKind, Figure>;
+/** How many of each, all time. */
+export type ListStats = Record<StatKind, number>;
 
 /** The row `collection_stats` returns. */
 export type StatsRow = {
@@ -42,20 +41,17 @@ export function statsOf(rows: readonly StatsRow[]): ListStats | null {
   const r = rows[0];
   if (!r) return null;
   return {
-    views: { total: r.views_total, week: r.views_7d },
-    likes: { total: r.likes_total, week: r.likes_7d },
-    copies: { total: r.copies_total, week: r.copies_7d },
-    trips: { total: r.trips_total, week: r.trips_7d },
+    views: r.views_total,
+    likes: r.likes_total,
+    copies: r.copies_total,
+    trips: r.trips_total,
   };
 }
 
-/**
- * Whether nothing at all has been counted: the page then says so in a
- * sentence instead of four zeros. The totals are enough to ask — a week
- * is part of all time, so no week can hold what the total does not.
- */
+/** Whether nothing at all has been counted: the page then draws no
+ *  strip instead of four zeros. */
 export function nothingCounted(s: ListStats): boolean {
-  return STAT_KINDS.every((k) => s[k].total === 0);
+  return STAT_KINDS.every((k) => s[k] === 0);
 }
 
 /**
