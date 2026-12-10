@@ -921,12 +921,13 @@ describe('Share, at the card’s foot', () => {
   const iconsOf = (el: Element) => [...el.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon'));
   const share = (id: string) => ({ collection_id: 'c1', user_id: id, created_at: '2026-11-13T10:00:00Z' });
 
-  it('stands after the heart at the row’s end on your own list, in the heart’s grey and size', () => {
+  it('stands before the heart at the row’s end on your own list, in the heart’s grey and size', () => {
     state.mine = [collection({ is_public: true })];
     show();
     const button = screen.getByTestId('collection-share');
     expect(footer().contains(button)).toBe(true);
-    expect(iconsOf(footer())).toEqual(['heart-outline', 'paper-plane-outline']);
+    // The heart is the row's last mark (owner, 10 Dec 2026).
+    expect(iconsOf(footer())).toEqual(['paper-plane-outline', 'heart-outline']);
     // 18 in the secondary grey, both (owner, 18 Nov 2026): at 15 in the
     // byline's grey a liked heart stood beside a Share that had gone.
     const worn = (el: Element) => { const g = el.querySelector('[data-icon]')!; return [g.getAttribute('data-size'), g.getAttribute('data-color')]; };
@@ -1058,7 +1059,7 @@ describe('Share, at the card’s foot', () => {
     state.cols = [collection({ is_public: true, owner_id: 'curator', curator_handle: '@maydidaudo' })];
     show();
     expect(screen.queryByTestId('collection-share')).toBeNull();
-    expect(iconsOf(footer())).toEqual(['heart-outline', 'copy-outline']);
+    expect(iconsOf(footer())).toEqual(['copy-outline', 'heart-outline']);
   });
 });
 
@@ -1132,7 +1133,7 @@ describe('publishing', () => {
     show();
     const row = screen.getByTestId('collection-activity');
     expect([...row.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon')))
-      .toEqual(['heart-outline', 'paper-plane-outline']);
+      .toEqual(['paper-plane-outline', 'heart-outline']);
     expect(row.contains(screen.getByRole('button', { name: 'Like' }))).toBe(true);
     cleanup();
     state.mine = [collection({ is_public: false })];
@@ -3059,14 +3060,14 @@ describe('the introduction card', () => {
   const sheetRow = (name: string | RegExp) => screen.queryByRole('button', { name });
 
   // The heart and its fellows stand at the activity row's end, the
-  // heart first among them (owner, 10 Dec 2026). They led the row from
-  // 12 Nov, as a like leads on Instagram or Threads.
-  it('keeps the heart in the activity row, first of the group at its end, on a visitor\u2019s', () => {
+  // heart last of them, at the card's edge (owner, 10 Dec 2026). They
+  // led the row from 12 Nov, as a like leads on Instagram or Threads.
+  it('keeps the heart in the activity row, last of the group at its end, on a visitor\u2019s', () => {
     show();
     const foot = screen.getByTestId('collection-activity-end');
-    // The copy after it since 20 Nov 2026 (`CopyDoor`).
+    // The copy before it (`CopyDoor`, 20 Nov 2026).
     expect([...foot.querySelectorAll('[data-icon]')].map((i) => i.getAttribute('data-icon')))
-      .toEqual(['heart-outline', 'copy-outline']);
+      .toEqual(['copy-outline', 'heart-outline']);
     expect(foot.parentElement).toBe(screen.getByTestId('collection-activity').firstElementChild);
     // In that order on screen too, and pushed to the row's end.
     expect(getComputedStyle(foot).flexDirection).toBe('row');
@@ -3326,8 +3327,8 @@ describe('the likes a list kept', () => {
     expect(el.getAttribute('role')).toBeNull();
     expect(el.querySelector('[role="button"]')).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Like|Unlike)$/ })).toBeNull();
-    // First of the group at the activity row's end, where the public heart stands.
-    expect(screen.getByTestId('collection-activity-end').firstElementChild).toBe(el);
+    // Last of the group at the activity row's end, where the public heart stands.
+    expect(screen.getByTestId('collection-activity-end').lastElementChild).toBe(el);
     // The outline, in the tertiary grey, whatever the reader once did.
     const glyph = el.querySelector('[data-icon]')!;
     expect(glyph.getAttribute('data-icon')).toBe('heart-outline');
@@ -4409,7 +4410,7 @@ describe('the way into the comments', () => {
   // Heart, comments, Share, as a feed card has heart then comments: the
   // two tallies together, and the plane not between them, where its own
   // figure read as a third (owner, 19 Nov 2026).
-  it('stands after the heart and before Share on a public list, and opens the list\'s thread', async () => {
+  it('stands before Share and the heart on a public list, and opens the list\'s thread', async () => {
     appFlags.set('comments', true);
     state.mine = [collection({ is_public: true })];
     const { raw } = show();
@@ -4418,11 +4419,12 @@ describe('the way into the comments', () => {
     const row = screen.getByTestId('collection-activity-end');
     // Where each stands among the group's own children, wherever it sits
     // in its wrapper. The heart has no id of its own on this page: it is
-    // the one that is none of the other two, and it leads.
+    // the one that is none of the other two, and it is last.
     const cells = [...row.children];
     const at = (id: string) => cells.findIndex((c) => c.matches(`[data-testid="${id}"]`) || !!c.querySelector(`[data-testid="${id}"]`));
     expect(cells).toHaveLength(3);
-    expect(['collection-comments', 'collection-share'].map(at)).toEqual([1, 2]);
+    expect(['collection-comments', 'collection-share'].map(at)).toEqual([0, 1]);
+    expect(cells[2].contains(screen.getByRole('button', { name: 'Like' }))).toBe(true);
     fireEvent.click(door()!);
     expect(raw.navigate).toHaveBeenCalledExactlyOnceWith('Comments', { subject: { kind: 'collection', id: 'c1' } });
   });

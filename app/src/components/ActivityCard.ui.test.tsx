@@ -49,18 +49,17 @@ describe('a card with no thread to open', () => {
 });
 
 describe('the way into the thread', () => {
-  it('stands after the heart with no figure while nobody has commented', () => {
+  it('stands before the heart with no figure while nobody has commented', () => {
     show();
     expect(bubble()!.getAttribute('aria-label')).toBe('Comments');
     expect(screen.queryByTestId('activity-comments-count')).toBeNull();
     expect(screen.queryByTestId('activity-previews')).toBeNull();
     const foot = bubble()!.parentElement!;
-    expect(foot.contains(screen.getByTestId('activity-heart'))).toBe(true);
-    expect(foot.lastElementChild!.contains(bubble())).toBe(true);
-    // At the row's end, the heart still before the bubble (owner, 10 Dec 2026).
+    const heart = screen.getByTestId('activity-heart');
+    // At the row's end, and the heart the last mark in it (owner, 10 Dec 2026).
     expect(getComputedStyle(foot).justifyContent).toBe('flex-end');
-    expect(foot.firstElementChild!.contains(screen.getByTestId('activity-heart'))
-      || foot.firstElementChild === screen.getByTestId('activity-heart')).toBe(true);
+    expect(foot.firstElementChild!.contains(bubble())).toBe(true);
+    expect(foot.lastElementChild === heart || foot.lastElementChild!.contains(heart)).toBe(true);
   });
 
   it('counts the comments, one in the singular', () => {
