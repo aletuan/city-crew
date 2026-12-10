@@ -306,16 +306,6 @@ export default function ActivityCard({
       )}
       {onHeart ? (
         <View style={s.foot}>
-          <LikeHeart
-            liked={liked}
-            count={likes}
-            onPress={onHeart}
-            contentStyle={s.heart}
-            countStyle={s.count}
-            hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-            testID="activity-heart"
-            countTestID="activity-likes"
-          />
           {onComments || commentsOff ? (
             <PressableScale
               onPress={commentsOff ? undefined : onComments}
@@ -338,6 +328,16 @@ export default function ActivityCard({
             </PressableScale>
           ) : null}
           {copy ? <CopyFoot copy={copy} /> : null}
+          <LikeHeart
+            liked={liked}
+            count={likes}
+            onPress={onHeart}
+            contentStyle={s.heart}
+            countStyle={s.count}
+            hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+            testID="activity-heart"
+            countTestID="activity-likes"
+          />
         </View>
       ) : likesWorthShowing(likes) ? (
         <View
@@ -506,8 +506,9 @@ const s = StyleSheet.create({
   // 2026). They stood at the words' edge, at the start; that day the
   // heart of a collection's own card and of a place's review went to the
   // end of their rows, and a card in a feed that kept its heart at the
-  // start would have been the one place in the app it was. The order is
-  // unchanged: heart, comments, copy.
+  // start would have been the one place in the app it was. The heart is
+  // the last of them, at the card's edge, as on those rows: comments,
+  // copy, heart.
   // 18 between the heart and the bubble: with each one's 6 to its own
   // figure, the two read as two things and not as one row of four.
   foot: {

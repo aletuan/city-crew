@@ -439,11 +439,16 @@ export function ListFoot({
      what is left is the one fact about how the list is doing.
 
      The heart and its fellows stand at the row's end (owner, 10 Dec
-     2026), the heart first among them. From 12 Nov they led the row, as
-     Instagram, Threads and X put the like — and before that the heart
-     sat at the end, "where a thumb finds a gesture". The end again: the
-     way to the map took the row's start, and a place's reviews and
-     Explore's cards keep their hearts at the end too. */
+     2026), and the heart last of them, at the card's edge. From 12 Nov
+     they led the row, as Instagram, Threads and X put the like — and
+     before that the heart sat at the end, "where a thumb finds a
+     gesture". The end again: the way to the map took the row's start,
+     and a place's reviews and Explore's cards keep their hearts at the
+     end too. For an hour that day the group moved as it was, heart
+     first, which left the heart in the middle of the row and the one
+     card in the app whose heart was not its last mark (owner's
+     screenshot): comments, copies, Share, then the heart — the live one
+     or the likes a private list kept, in the one place. */
   /* ── "Activity", in the ⋯ (owner, 10 Dec 2026) ──
      Who liked the list and who saved a copy, on a page of its own
      (`CollectionActivity`). It was a link at this row's right end from
@@ -504,10 +509,10 @@ export function ListFoot({
       <View style={s.activityRow}>
         {mapDoor}
         <View style={s.activityEnd} testID="collection-activity-end">
-          {heart ?? keptHeart}
           <CommentsDoor list={col} about={title} onPress={(id) => navigation.navigate('Comments', { subject: { kind: 'collection', id } })} />
           <CopyDoor list={col} canCopy={canCopy} onCopy={copy} navigation={navigation} />
           {shareButton}
+          {heart ?? keptHeart}
         </View>
       </View>
     </View>
