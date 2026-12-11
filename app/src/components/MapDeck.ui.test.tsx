@@ -145,6 +145,72 @@ describe('MapDeck', () => {
   });
 });
 
+// A place chosen from outside the row — a pin tapped on a list's map,
+// where the deck is the whole list and stays mounted (owner's recording,
+// 11 Dec 2026: the pin turned red, the card stayed on the first place).
+describe('MapDeck, a place chosen from outside', () => {
+  it('opens at the selected card, wherever it is in the deck', () => {
+    render(row(deck(5), 'p3'));
+    expect(seen.props!.initialScrollIndex).toBe(3);
+    expect(scrollTo).not.toHaveBeenCalled();
+    render(row(deck(5), 'p0'));
+    expect(seen.props!.initialScrollIndex).toBe(0);
+  });
+
+  it('slides to the neighbour and jumps to anything further', () => {
+    const places = deck(6);
+    const { rerender } = render(row(places, 'p0'));
+    rerender(row(places, 'p1'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ offset: STEP(), animated: true });
+    rerender(row(places, 'p4'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ offset: STEP() * 4, animated: false });
+    rerender(row(places, 'p3'));
+    expect(scrollTo).toHaveBeenLastCalledWith({ offset: STEP() * 3, animated: true });
+    expect(scrollTo).toHaveBeenCalledTimes(3);
+  });
+
+  it('jumps to the neighbour too for a reader who asked for no motion', () => {
+    memory.still = true;
+    const places = deck(3);
+    const { rerender } = render(row(places, 'p0'));
+    rerender(row(places, 'p1'));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ offset: STEP(), animated: false });
+  });
+
+  // The row is already heading there: a second scroll would cut the snap.
+  it('does not scroll to a selection its own swipe made, at the lift or at the stop', () => {
+    const places = deck(5);
+    const onSwipe = vi.fn();
+    const { rerender } = render(row(places, 'p0', onSwipe));
+    act(() => seen.props!.onScrollEndDrag({ nativeEvent: { contentOffset: { x: 40 }, targetContentOffset: { x: STEP() } } }));
+    rerender(row(places, 'p1', onSwipe));
+    settle(STEP() * 3);
+    rerender(row(places, 'p3', onSwipe));
+    expect(scrollTo).not.toHaveBeenCalled();
+    // And from there the next pin is a neighbour of the fourth card, not of the first.
+    rerender(row(places, 'p4', onSwipe));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ offset: STEP() * 4, animated: true });
+  });
+
+  it('scrolls once for a screen reader’s move, the move’s own', () => {
+    const places = deck(3);
+    const { rerender } = render(row(places, 'p0'));
+    act(() => moves.next!());
+    rerender(row(places, 'p1'));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ offset: STEP(), animated: true });
+  });
+
+  it('nudges from the card it stands on', () => {
+    memory.nudged = '0';
+    vi.useFakeTimers();
+    render(row(deck(4), 'p2'));
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(scrollTo).toHaveBeenLastCalledWith({ offset: STEP() * 2 + 36, animated: true });
+    act(() => { vi.advanceTimersByTime(320); });
+    expect(scrollTo).toHaveBeenLastCalledWith({ offset: STEP() * 2, animated: true });
+  });
+});
+
 describe('MapDeck nudge', () => {
   beforeEach(() => { memory.nudged = '0'; vi.useFakeTimers(); });
 
