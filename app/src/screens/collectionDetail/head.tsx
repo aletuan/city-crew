@@ -436,8 +436,8 @@ export function ListFoot({
       accessibilityLabel={t('Map', 'Bản đồ', '地図', '地图', '地圖')}
       testID="collection-map-door"
     >
-      <Glyph name="map-outline" size={ACT_GLYPH} color={colors.text} />
-      <Text style={s.mapDoorText}>{t('Map', 'Bản đồ', '地図', '地图', '地圖')}</Text>
+      <Glyph name="map-outline" size={ACT_GLYPH} color={colors.textSecondary} />
+      <Text style={s.act}>{t('Map', 'Bản đồ', '地図', '地图', '地圖')}</Text>
     </PressableScale>
   ) : null;
   // Share: who can see the list, and sending it —
