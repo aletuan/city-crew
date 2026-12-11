@@ -139,11 +139,17 @@ export const s = StyleSheet.create({
   // pill at the end of the kinds' row for two days; on a row whose other
   // controls are bare glyphs a bordered pill was the heaviest thing
   // there and not the row's main act. The word stays — a map glyph alone
-  // does not say what it opens — and the ink is the page's full ink,
-  // a step over the tallies beside it, so it reads as a thing to press.
+  // does not say what it opens.
+  //
+  // One style with the acts beside it (owner, 11 Dec 2026): the glyph in
+  // their grey and size, the word in their tallies' face (`act`), and the
+  // 5 between glyph and word that each of their pairs keeps (`like`).
+  // Until this day it wore the page's full ink and a semibold 14, "a step
+  // over the tallies" so it read as a thing to press; on the owner's
+  // screenshot it was the one dark, heavy mark in a row of grey ones —
+  // a black map and a bold word beside thin grey glyphs and a plain "1".
   // The row's height, and `CHIP_SLOP` makes the target 44.
-  mapDoor: { flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H },
-  mapDoorText: { color: colors.text, fontSize: 14, fontWeight: font.semibold },
+  mapDoor: { flexDirection: 'row', alignItems: 'center', gap: 5, height: CHIP_H },
   filterCount: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterCountText: { color: colors.textTertiary, fontSize: 13 },
   filterClear: { color: colors.accent, fontSize: 13, fontWeight: font.semibold },

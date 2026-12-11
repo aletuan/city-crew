@@ -45,7 +45,7 @@ import { act, cleanup, fireEvent, fontSizeOf, render, screen, textStyleOf, viewS
 import type { Nav, RootRoute } from '../nav';
 import type { Collection, Place } from '../lib/types';
 import { CATEGORIES } from '../lib/categories';
-import { colors, space } from '../theme';
+import { colors, space, type } from '../theme';
 import { changes } from '../lib/commentsChanged';
 import { CHIP_H, CHIP_SLOP, PHOTO_GROUND } from '../components/ui';
 import { appFlags } from '../lib/flags';
@@ -2810,7 +2810,7 @@ describe('the chips', () => {
       expect(map.getAttribute('aria-label')).toBe('Map');
       expect(map.textContent).toBe('Map');
       const glyph = map.querySelector('[data-icon="map-outline"]')!;
-      expect([glyph.getAttribute('data-size'), glyph.getAttribute('data-color')]).toEqual(['18', String(colors.text)]);
+      expect([glyph.getAttribute('data-size'), glyph.getAttribute('data-color')]).toEqual(['18', String(colors.textSecondary)]);
       // First in the row, and everything else in a group pushed to its end.
       const row = screen.getByTestId('collection-activity').firstElementChild as HTMLElement;
       expect(row.firstElementChild!.contains(map)).toBe(true);
@@ -2822,9 +2822,11 @@ describe('the chips', () => {
       expect(end.contains(map)).toBe(false);
       // No pill under it: the row's height, no ground, no edge; 44 to the thumb.
       const drawn = propsWhere((p) => p.testID === 'collection-map-door');
-      expect(drawn.contentStyle).toEqual({ flexDirection: 'row', alignItems: 'center', gap: 6, height: CHIP_H });
+      expect(drawn.contentStyle).toEqual({ flexDirection: 'row', alignItems: 'center', gap: 5, height: CHIP_H });
       expect(drawn.hitSlop).toEqual(CHIP_SLOP);
-      expect(textStyleOf(within(map).getByText('Map'))).toMatchObject({ color: colors.text, fontSize: 14 });
+      // One style with the acts beside it (owner, 11 Dec 2026): their grey and their tallies' face, regular, not semibold.
+      const word = textStyleOf(within(map).getByText('Map'));
+      expect(word).toMatchObject({ color: colors.textSecondary, ...type.meta });
       // The kinds have their row to themselves.
       expect(screen.getByTestId('collection-kinds').parentElement!.contains(map)).toBe(false);
       fireEvent.click(map);
