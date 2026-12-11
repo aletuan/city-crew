@@ -24,6 +24,22 @@
 // exists (`photo_uri` is the one file), so what is fetched is that file;
 // the cards decode it at their own size.
 //
+// ── a place chosen from outside the row ──
+//
+// The row follows `selectedSlug`, not only reports it (owner's recording,
+// 11 Dec 2026). On a collection's map the deck is the whole list in the
+// list's order and stays mounted, so a tapped pin changes the selection
+// under a row that had no reason to move: the pin turned red and the card
+// went on showing the first place. Explore never showed it — a tap there
+// builds a new deck with the tapped place first, under a new key.
+//
+// So the row opens at the selected card (`initialScrollIndex`) and goes to
+// it whenever the selection is one the row did not make itself (`at`):
+// the neighbour slides, anything further jumps, since a slide across ten
+// cards passes blanks — only three are mounted. A selection the row made
+// (a swipe, a screen reader's move) is already where the row is heading,
+// and scrolling to it again would cut the snap short.
+//
 // Not measured on a device: that the snap feels right and that the peek
 // reads at 320 pt. Both are for a phone in hand.
 
@@ -50,7 +66,8 @@ const AHEAD = 2;
 const NUDGED = oneOf('0', '1');
 
 export default function MapDeck({ places, selectedSlug, onSwipe, renderCard }: {
-  /** The deck, in order: the tapped place first. */
+  /** The deck, in order. Explore puts the tapped place first; a list's
+   *  map keeps the list's order and selects within it. */
   places: readonly Place[];
   selectedSlug: string;
   /** The reader swiped to this place. */
@@ -71,6 +88,8 @@ export default function MapDeck({ places, selectedSlug, onSwipe, renderCard }: {
     if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
   }, [places, index]);
 
+  // The card the row is on or heading to — see the header.
+  const at = useRef(index);
   const [nudged, markNudged, origin] = useStored('map_deck_nudged', '0', NUDGED);
   useEffect(() => {
     if (origin === 'reading' || nudged === '1' || places.length < 2) return;
@@ -78,12 +97,22 @@ export default function MapDeck({ places, selectedSlug, onSwipe, renderCard }: {
     if (still) return;
     // After the strip has risen (220 ms), so the nudge is seen and not
     // spent behind its own arrival.
-    const out = setTimeout(() => list.current?.scrollToOffset({ offset: NUDGE, animated: true }), 300);
-    const back = setTimeout(() => list.current?.scrollToOffset({ offset: 0, animated: true }), 300 + NUDGE_MS);
+    // From the card the row stands on, which is not always the first.
+    const out = setTimeout(() => list.current?.scrollToOffset({ offset: at.current * step + NUDGE, animated: true }), 300);
+    const back = setTimeout(() => list.current?.scrollToOffset({ offset: at.current * step, animated: true }), 300 + NUDGE_MS);
     return () => { clearTimeout(out); clearTimeout(back); };
-  }, [origin, nudged, places.length, still, markNudged]);
+  }, [origin, nudged, places.length, still, markNudged, step]);
+
+  // A selection from outside the row: go to it.
+  useEffect(() => {
+    if (index === at.current) return;
+    const near = Math.abs(index - at.current) === 1;
+    at.current = index;
+    list.current?.scrollToOffset({ offset: index * step, animated: near && !still });
+  }, [index, step, still]);
 
   const go = (i: number) => {
+    at.current = i;
     list.current?.scrollToOffset({ offset: i * step, animated: true });
     onSwipe(places[i].slug);
   };
@@ -96,8 +125,9 @@ export default function MapDeck({ places, selectedSlug, onSwipe, renderCard }: {
   // itself still settles it, for a row moved without a finger (a screen
   // reader's action, the nudge) or an end-drag that says nothing.
   const pick = (x: number) => {
-    const at = Math.min(Math.max(Math.round(x / step), 0), places.length - 1);
-    if (places[at].slug !== selectedSlug) onSwipe(places[at].slug);
+    const to = Math.min(Math.max(Math.round(x / step), 0), places.length - 1);
+    at.current = to;
+    if (places[to].slug !== selectedSlug) onSwipe(places[to].slug);
   };
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => pick(e.nativeEvent.contentOffset.x);
   const lift = (e: NativeSyntheticEvent<NativeScrollEvent & { targetContentOffset?: { x: number } }>) => {
@@ -121,6 +151,7 @@ export default function MapDeck({ places, selectedSlug, onSwipe, renderCard }: {
       initialNumToRender={2}
       maxToRenderPerBatch={2}
       getItemLayout={(_, i) => ({ length: step, offset: i * step, index: i })}
+      initialScrollIndex={index}
       contentContainerStyle={{ paddingLeft: LEFT, paddingRight: width - LEFT - card }}
       onScrollEndDrag={lift}
       onMomentumScrollEnd={settle}
