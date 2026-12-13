@@ -39,7 +39,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   // `useListPage` (25 Nov 2026, the fifth step of F1). `userId` keys what
   // the phone keeps per reader (`readerKey`).
   const {
-    uid, userId, cols, mine, col, members, loading, pulling, reload, owned, isPublic, sharedToMe, unseen,
+    uid, userId, cols, mine, shared, col, members, loading, pulling, reload, owned, isPublic, sharedToMe, unseen,
   } = useListPage(route.params.slug);
   const { profile } = useProfile();
   const { askToSignIn } = useSaveActions();
@@ -239,6 +239,14 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   // in the same corner (`deskMayCover`, owner, 13 Dec 2026).
   const editor = useIsEditor();
   const covers = owned || (!!col && deskMayCover(col, editor));
+  // Every copy the page may be reading: `find` in `useListPage` takes the
+  // list from `mine`, then `shared`, then `cols`. The shared copy was left
+  // out while only an owner could save a cover, whose list is in `mine`.
+  // The desk's first save on a list also shared with it (13 Dec 2026, on
+  // a phone) landed in the database and left the old cover on the page:
+  // 3 of the desk's lists were in both that day, 12 shares of a public
+  // list in all.
+  const coverChanged = () => { mine.reload(); shared.reload(); if (col?.is_public) cols.reload(); };
   const barEnd = bar.past ? (
     <RoundIconButton
       icon="ellipsis-horizontal" size={ICON.nav} bare onPress={() => setMenu(true)}
@@ -257,7 +265,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
       title={title} over={hasCover ? { height: coverH, open: coverSheet, onOpen: setCoverSheet } : null}
       col={col} owned={owned} covers={covers} ownTag={owned ? ownTagOf(profile) : ''} desc={desc}
       members={members} from={route.params.from} onEdit={edit} onMore={() => setMenu(true)}
-      onCoverChanged={() => { mine.reload(); if (col?.is_public) cols.reload(); }}
+      onCoverChanged={coverChanged}
       kinds={kindRow}
       curator={(
         <ListCurator
