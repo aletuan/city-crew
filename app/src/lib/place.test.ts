@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  chosenCoverOf, cityCoverUri, cityOfList, coverOf, coverUriOf, heroPlace, fmtCount, fmtScore, holds, isFree, membersOf, nextSortOrder, photosOf, priceLabel, slugify, touchesCity, withPhotos,
+  chosenCoverOf, deskMayCover, cityCoverUri, cityOfList, coverOf, coverUriOf, heroPlace, fmtCount, fmtScore, holds, isFree, membersOf, nextSortOrder, photosOf, priceLabel, slugify, touchesCity, withPhotos,
 } from './place';
 import type { Collection, Place, PlacePhoto } from './types';
 
@@ -136,6 +136,29 @@ describe('coverUriOf', () => {
   it('wears nothing when the first place has no photograph, or there is none', () => {
     expect(coverUriOf(collection(), [place(), second])).toBeUndefined();
     expect(coverUriOf(collection(), [])).toBeUndefined();
+  });
+});
+
+// The desk fills the gap an owner left, and nothing an owner filled
+// (owner, 13 Dec 2026).
+describe('deskMayCover', () => {
+  const rows = [{ sort_order: 0, places: { slug: 'first' } }];
+  const cover = (slug: string) => ({ id: 'ph', photo_uri: 'chosen.jpg', place: { slug } });
+  const open = { cover: null, collection_places: rows, is_public: true };
+
+  it('is an editor’s, on a public list with no cover chosen', () => {
+    expect(deskMayCover(open, true)).toBe(true);
+    expect(deskMayCover(open, false)).toBe(false);
+  });
+
+  it('is nobody’s once a cover is chosen, and the desk’s again when that cover’s place has left', () => {
+    expect(deskMayCover({ ...open, cover: cover('first') }, true)).toBe(false);
+    expect(deskMayCover({ ...open, cover: cover('gone') }, true)).toBe(true);
+  });
+
+  it('stops at a list that is not public, or does not say', () => {
+    expect(deskMayCover({ ...open, is_public: false }, true)).toBe(false);
+    expect(deskMayCover({ cover: null, collection_places: rows }, true)).toBe(false);
   });
 });
 

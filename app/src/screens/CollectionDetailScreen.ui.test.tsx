@@ -47,6 +47,7 @@ import type { Collection, Place } from '../lib/types';
 import { CATEGORIES } from '../lib/categories';
 import { colors, space, type } from '../theme';
 import { changes } from '../lib/commentsChanged';
+import { guideGrant } from '../lib/guideGrant';
 import { CHIP_H, CHIP_SLOP, PHOTO_GROUND } from '../components/ui';
 import { appFlags } from '../lib/flags';
 
@@ -4608,6 +4609,43 @@ describe('a list with a cover', () => {
     expect(screen.getByTestId('collection-hero')).toBeTruthy();
     expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
     expect(screen.queryByTestId('collection-bar-more')).toBeNull();
+  });
+
+  // The desk's hand (owner, 13 Dec 2026): the owner's camera, in the
+  // owner's corner, on a public list nobody has chosen a cover for.
+  describe('the desk on somebody else’s list', () => {
+    const asEditor = () => guideGrant.prime(state.uid, { cities: [], editor: true });
+    afterEach(() => guideGrant.reset());
+    const visit = (over: Partial<Collection> = {}) => {
+      state.mine = [];
+      state.places = [PICTURED, CAFE, MUSEUM];
+      state.cols = [theirs(over, [PICTURED, CAFE, MUSEUM])];
+      show();
+    };
+    const sheetOpen = () => (propsWhere((q) => 'onSave' in q && 'choices' in q) as { visible: boolean }).visible;
+
+    it('has the camera where no cover was chosen, and it opens the same sheet', () => {
+      asEditor();
+      visit();
+      expect(sheetOpen()).toBe(false);
+      fireEvent.click(screen.getByTestId('collection-bar-camera'));
+      expect(sheetOpen()).toBe(true);
+    });
+
+    it('has none on a list whose owner chose one', () => {
+      asEditor();
+      visit({ cover: { id: 'ph', photo_uri: 'chosen.jpg', place: { slug: CAFE.slug } } });
+      expect(screen.getByTestId('collection-hero')).toBeTruthy();
+      expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
+      // No sheet at all, not a closed one: nothing to open it.
+      expect(() => sheetOpen()).toThrow('nothing matched');
+    });
+
+    it('has none on a list that is not public', () => {
+      asEditor();
+      visit({ is_public: false });
+      expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
+    });
   });
 
   // The card that holds the ⋯ has gone under the bar by then.
