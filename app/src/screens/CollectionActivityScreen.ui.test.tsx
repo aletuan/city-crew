@@ -469,9 +469,8 @@ describe('what it asks for', () => {
     expect(screen.getAllByTestId('activity-row')).toHaveLength(2);
     expect(screen.getByTestId('activity-badge-like')).toBeTruthy();
     expect(screen.getByTestId('activity-badge-copy')).toBeTruthy();
-    // The figures are the owner's: a reader neither sees nor asks.
-    expect(screen.queryByTestId('activity-stats')).toBeNull();
-    expect(data.fetchCollectionStats).not.toHaveBeenCalled();
+    // The figures are asked for by that list's id too — see `the figures`.
+    expect(data.fetchCollectionStats).toHaveBeenCalledExactlyOnceWith('c9');
   });
 
   it('draws a friend’s list lent to the reader the same way', async () => {
@@ -1073,7 +1072,7 @@ describe('the figures', () => {
     expect(screen.queryByTestId('activity-failed')).toBeNull();
   });
 
-  it('asks for this list’s figures as its owner, and not at all for nobody or a list with no id', async () => {
+  it('asks for this list’s figures, and not at all for nobody or a list with no id', async () => {
     await show();
     expect(data.fetchCollectionStats).toHaveBeenCalledExactlyOnceWith('c1');
     cleanup();
@@ -1090,15 +1089,15 @@ describe('the figures', () => {
     expect(screen.queryByTestId('activity-stats')).toBeNull();
   });
 
-  // A list lent to the reader is read, not owned: the server would
-  // answer no row, so the page does not ask.
-  it('neither asks nor draws for a list that is not the reader’s own', async () => {
+  // The owner's alone until 13 Dec 2026, though the server had answered
+  // every reader of the list for a month.
+  it('asks and draws for a reader of somebody else’s list', async () => {
     state.mine = [];
     state.cols = [list({ id: 'c9', slug: 'theirs', owner_id: 'curator' })];
     data.fetchCollectionStats.mockImplementation(async () => [figures()]);
     await show('theirs');
-    expect(data.fetchCollectionStats).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('activity-stats')).toBeNull();
+    expect(data.fetchCollectionStats).toHaveBeenCalledExactlyOnceWith('c9');
+    expect(strip().textContent).toBe('1,284Views4Likes2Copies3Trips');
   });
 
   // No count and no filter any more: every act, always, and nothing on
@@ -1412,13 +1411,21 @@ describe('pulling the page down', () => {
     expect(screen.getByTestId('activity-stats-likes').textContent).toBe('2Likes');
   });
 
-  it('asks nobody’s figures on a reader’s pull', async () => {
+  it('asks again for a reader’s figures on their pull, and nobody’s for a guest', async () => {
     state.mine = [];
     state.cols = [list({ id: 'c9', slug: 'theirs', owner_id: 'curator' })];
     await show('theirs');
     pull();
     await flush();
     expect(data.fetchLikesOnList).toHaveBeenCalledTimes(2);
+    expect(data.fetchCollectionStats).toHaveBeenCalledTimes(2);
+    cleanup();
+    data.fetchCollectionStats.mockClear();
+    forgetSharedFetches();
+    state.me = null;
+    await show('theirs');
+    pull();
+    await flush();
     expect(data.fetchCollectionStats).not.toHaveBeenCalled();
   });
 

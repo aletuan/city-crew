@@ -83,7 +83,8 @@
 //
 // ── the figures, on this page (owner, 10 Dec 2026) ──
 //
-// One strip between the list's card and the people, for the list's owner:
+// One strip between the list's card and the people, for anyone signed in
+// who can open the list (owner, 13 Dec 2026; its owner alone until then):
 // opens, likes, copies and trips started from it, four figures side by
 // side with a hairline between them, each over its word. All time only.
 //
@@ -102,11 +103,23 @@
 //  - the 2×2 tiles brought over as they were: about 190pt of figures
 //    above the first person, on a page whose subject is the people;
 //  - "+N this week" beside each total: the same "+0" problem, smaller;
-//  - the figures inside the list's card: that card is drawn for readers
-//    too, and the figures are the owner's alone.
+//  - the figures inside the list's card: the card is the list, and the
+//    figures are what was done with it.
 //
-// Who sees it: the owner (`owned`), and only once something is counted.
-// Nobody else asks at all — the server would answer them no row anyway.
+// Who sees it: any signed-in reader of the list, and only once something
+// is counted. For a month the page asked for its owner alone, on the
+// belief that the server answered nobody else. It had answered every
+// reader since 15 Nov (`20261115090000_list_activity_for_readers.sql`:
+// public, owned, or shared with you), and the privacy policy had said
+// the counts are "shown to anyone signed in who can open the list" as
+// long. So a reader saw who liked a list and not how many had; the owner
+// asked for the strip on every list (13 Dec), and nothing but this page
+// had to change. A guest is not asked for: `collection_stats` is not
+// granted to `anon`.
+//
+// The likes here and the people under them can differ by one or two for
+// a reader: the figure leaves out whoever the list's owner blocked, the
+// rows whoever the reader did.
 // A list with nothing counted draws no strip rather than four zeros: the
 // empty state under it already says nothing has happened yet. Nor is
 // there a spinner or a failure for it — the people are this page's
@@ -248,9 +261,9 @@ export default function CollectionActivityScreen({ navigation, route }: {
   // Nobody to ask about without a list with an id: no fetch, and the
   // empty state.
   const activity = useListActivityOfQuery(me, listId);
-  // The four figures — see the header. The owner's question only: nobody
-  // else asks, and a list with no id has nothing to ask about.
-  const figures = useCollectionStatsQuery(owned ? me : null, listId);
+  // The four figures — see the header. Any signed-in reader's question;
+  // a guest has no key and a list with no id has nothing to ask about.
+  const figures = useCollectionStatsQuery(me, listId);
   const stats = statsOf(figures.data);
   const { likes, copies } = activity;
   const acts = useMemo(
@@ -297,7 +310,7 @@ export default function CollectionActivityScreen({ navigation, route }: {
   const pull = () => {
     setPulling(true);
     activity.reload();
-    // A reader's figures are nobody's: no key, so nothing asked, and an
+    // A guest's figures are nobody's: no key, so nothing asked, and an
     // ask already out is joined (`useSharedFetch`).
     figures.reload();
     if (!crew.ships.loading) crew.ships.reload();
