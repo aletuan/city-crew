@@ -4612,7 +4612,7 @@ describe('a list with a cover', () => {
   });
 
   // The desk's hand (owner, 13 Dec 2026): the owner's camera, in the
-  // owner's corner, on a public list nobody has chosen a cover for.
+  // owner's corner, on any public list.
   describe('the desk on somebody else’s list', () => {
     const asEditor = () => guideGrant.prime(state.uid, { cities: [], editor: true });
     afterEach(() => guideGrant.reset());
@@ -4623,22 +4623,24 @@ describe('a list with a cover', () => {
       show();
     };
     const sheetOpen = () => (propsWhere((q) => 'onSave' in q && 'choices' in q) as { visible: boolean }).visible;
+    const opens = () => {
+      expect(sheetOpen()).toBe(false);
+      fireEvent.click(screen.getByTestId('collection-bar-camera'));
+      expect(sheetOpen()).toBe(true);
+    };
 
     it('has the camera where no cover was chosen, and it opens the same sheet', () => {
       asEditor();
       visit();
-      expect(sheetOpen()).toBe(false);
-      fireEvent.click(screen.getByTestId('collection-bar-camera'));
-      expect(sheetOpen()).toBe(true);
+      opens();
     });
 
-    it('has none on a list whose owner chose one', () => {
+    // The first rule stopped here, and with it the desk's second try at
+    // a cover it had saved itself.
+    it('has it on a list that already wears a chosen cover', () => {
       asEditor();
       visit({ cover: { id: 'ph', photo_uri: 'chosen.jpg', place: { slug: CAFE.slug } } });
-      expect(screen.getByTestId('collection-hero')).toBeTruthy();
-      expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
-      // No sheet at all, not a closed one: nothing to open it.
-      expect(() => sheetOpen()).toThrow('nothing matched');
+      opens();
     });
 
     it('has none on a list that is not public', () => {

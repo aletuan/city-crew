@@ -235,9 +235,8 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   const coverH = Math.round(width / HERO_ASPECT) + insets.top;
   const bar = usePastCover(coverH, null, false, hasCover);
   const [coverSheet, setCoverSheet] = useState(false);
-  // The owner's camera, and the desk's on a public list nobody has chosen
-  // a cover for — the same disc in the same corner, and gone once one is
-  // saved (`deskMayCover`, owner, 13 Dec 2026).
+  // The owner's camera, and the desk's on any public list — the same disc
+  // in the same corner (`deskMayCover`, owner, 13 Dec 2026).
   const editor = useIsEditor();
   const covers = owned || (!!col && deskMayCover(col, editor));
   const barEnd = bar.past ? (

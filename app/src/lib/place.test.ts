@@ -139,26 +139,17 @@ describe('coverUriOf', () => {
   });
 });
 
-// The desk fills the gap an owner left, and nothing an owner filled
+// The desk's camera is on every public list, a chosen cover or none
 // (owner, 13 Dec 2026).
 describe('deskMayCover', () => {
-  const rows = [{ sort_order: 0, places: { slug: 'first' } }];
-  const cover = (slug: string) => ({ id: 'ph', photo_uri: 'chosen.jpg', place: { slug } });
-  const open = { cover: null, collection_places: rows, is_public: true };
-
-  it('is an editor’s, on a public list with no cover chosen', () => {
-    expect(deskMayCover(open, true)).toBe(true);
-    expect(deskMayCover(open, false)).toBe(false);
-  });
-
-  it('is nobody’s once a cover is chosen, and the desk’s again when that cover’s place has left', () => {
-    expect(deskMayCover({ ...open, cover: cover('first') }, true)).toBe(false);
-    expect(deskMayCover({ ...open, cover: cover('gone') }, true)).toBe(true);
+  it('is an editor’s, on a public list', () => {
+    expect(deskMayCover({ is_public: true }, true)).toBe(true);
+    expect(deskMayCover({ is_public: true }, false)).toBe(false);
   });
 
   it('stops at a list that is not public, or does not say', () => {
-    expect(deskMayCover({ ...open, is_public: false }, true)).toBe(false);
-    expect(deskMayCover({ cover: null, collection_places: rows }, true)).toBe(false);
+    expect(deskMayCover({ is_public: false }, true)).toBe(false);
+    expect(deskMayCover({}, true)).toBe(false);
   });
 });
 
