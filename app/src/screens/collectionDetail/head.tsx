@@ -508,7 +508,7 @@ export function ListFoot({
  * 22, and a grid 8 wider than the card over it would be this page alone.
  */
 export function ListHead({
-  col, owned, ownTag, desc, members, from, onCoverChanged, onEdit, onMore, curator, kinds, foot, title, over,
+  col, owned, covers = owned, ownTag, desc, members, from, onCoverChanged, onEdit, onMore, curator, kinds, foot, title, over,
 }: {
   /** The list's name, the card's first line when there is a cover. */
   title: string;
@@ -516,6 +516,9 @@ export function ListHead({
   over: Omit<CoverOver, 'foot'> | null;
   col: Collection | null | undefined;
   owned: boolean;
+  /** Who may change the cover: the owner, and the desk on a public list
+   *  with no cover chosen (`deskMayCover`). The owner's, left unsaid. */
+  covers?: boolean;
   /** Your own handle, when you have one; without it your list's head wears a note glyph. */
   ownTag: string;
   desc: string;
@@ -576,7 +579,7 @@ export function ListHead({
     <View>
       {over ? (
         <CollectionHero
-          list={col} members={members} from={from} owned={owned} onChanged={onCoverChanged}
+          list={col} members={members} from={from} owned={covers} onChanged={onCoverChanged}
           over={{ ...over, foot: CARD_OVER_COVER }}
         />
       ) : null}
@@ -584,7 +587,7 @@ export function ListHead({
       <Card style={s.descCard} testID={desc || !owned ? 'collection-desc' : 'collection-desc-empty'}>
         {/* With no picture it draws nothing, as it always did; it stays
             in the card so the list's first cover has where to appear. */}
-        {over ? null : <CollectionHero list={col} members={members} from={from} owned={owned} onChanged={onCoverChanged} />}
+        {over ? null : <CollectionHero list={col} members={members} from={from} owned={covers} onChanged={onCoverChanged} />}
         <View style={[s.descIn, over && s.descInNamed]}>
         {over ? (
           <Text style={s.listName} numberOfLines={2} accessibilityRole="header" testID="collection-name">{title}</Text>

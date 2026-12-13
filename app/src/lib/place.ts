@@ -111,6 +111,30 @@ export function chosenCoverOf(c: Pick<Collection, 'cover' | 'collection_places'>
 }
 
 /**
+ * Whether the desk may put a cover on somebody else's list (owner, 13 Dec
+ * 2026): an editor, on a public list nobody has chosen a cover for.
+ *
+ * Measured that day: 47 of 110 public lists wore their first place's
+ * photograph because nobody had chosen one, 33 of them not the desk's
+ * own. The desk fills that gap and no other — a cover its owner chose is
+ * the owner's edit, as the name and the note are, and stays theirs. So
+ * the camera goes once a cover is saved, the desk's included, and the
+ * owner's own camera is what changes it after that.
+ *
+ * `chosenCoverOf` and not the column: a cover of a place no longer in the
+ * list already reads as no cover everywhere one is drawn, so it is one
+ * the desk may replace.
+ *
+ * A courtesy drawn by the app, not a lock: `editors manage collections`
+ * lets an editor write any column of any list, as it has since August.
+ * Enforcing this in Postgres was weighed and left — it needs a definer
+ * function of its own, for a table with one editor in it.
+ */
+export function deskMayCover(c: Pick<Collection, 'cover' | 'collection_places' | 'is_public'>, editor: boolean): boolean {
+  return editor && !!c.is_public && !chosenCoverOf(c);
+}
+
+/**
  * The photograph a collection's card wears: the one its owner chose
  * (`chosenCoverOf`), else its first place's own cover, else none.
  *
