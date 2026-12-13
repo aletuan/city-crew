@@ -143,7 +143,7 @@ export function useListPage(slug: string) {
   // permission the sentence exists to explain.
   const unseen = useMemo(() => unseenMembers(members), [members]);
   return {
-    uid, userId, cols, mine, col, members, loading, pulling, reload, owned, isPublic, sharedToMe, unseen,
+    uid, userId, cols, mine, shared, col, members, loading, pulling, reload, owned, isPublic, sharedToMe, unseen,
   };
 }
 

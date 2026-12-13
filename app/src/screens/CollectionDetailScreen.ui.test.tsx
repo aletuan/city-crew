@@ -4643,6 +4643,19 @@ describe('a list with a cover', () => {
       opens();
     });
 
+    // Seen on a phone the day it shipped: a list tuananh had also shared
+    // with the desk is read from the shared copy, which the save did not
+    // ask for again, so the old cover stayed on the page.
+    it('asks again for every copy of the list once a cover is saved', () => {
+      asEditor();
+      visit();
+      state.shared = state.cols;
+      (propsWhere((q) => 'onChanged' in q && 'list' in q) as { onChanged: () => void }).onChanged();
+      expect(spies.sharedReload).toHaveBeenCalled();
+      expect(spies.colsReload).toHaveBeenCalled();
+      expect(spies.mineReload).toHaveBeenCalled();
+    });
+
     it('has none on a list that is not public', () => {
       asEditor();
       visit({ is_public: false });
