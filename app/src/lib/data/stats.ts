@@ -25,7 +25,8 @@ export async function recordCollectionView(collectionId: string): Promise<void> 
 
 /**
  * A list's eight figures, as `collection_stats` answers them: one row
- * for the list's owner, none for anybody else — `lib/listStats.statsOf`
+ * for a signed-in reader who can open the list (public, their own, or
+ * shared with them), none for anybody else — `lib/listStats.statsOf`
  * reads the difference. Rows rather than the row, because that is the
  * shape a set-returning function comes back in and the shape the kept
  * answer is stored in (`useCollectionStatsQuery`).
