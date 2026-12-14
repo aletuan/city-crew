@@ -982,3 +982,11 @@ for f in "$ROOT"/supabase/migrations/*_place_glance.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/place_glance_test.sql"
+
+# The order of a check-in's photos, by its owner or the desk (owner, 14
+# Dec 2026). After the desk's hiding, whose `hidden_for` it sets.
+echo "→ the order of a check-in's photos"
+for f in "$ROOT"/supabase/migrations/*_checkin_photo_order.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/checkin_photo_order_test.sql"
