@@ -97,6 +97,16 @@ describe('CheckinShelf', () => {
     await waitFor(() => expect(cards[0].querySelector('img[src="https://signed/u/a/pa.jpg"]')).not.toBeNull());
   });
 
+  // "Lighthouse – Đình…" on a phone, 14 Dec 2026: the branch is the
+  // address's to say, on the place's own page.
+  it('names a place by its title alone, as every other card does', async () => {
+    data.cards = [card('a', { place: { name_en: 'Lighthouse – Đình Nghệ', name_vi: '', i18n: null } }), card('b'), card('c')];
+    await show();
+    const first = screen.getAllByTestId('checkin-shelf-card')[0];
+    expect(within(first).getByText('Lighthouse')).toBeTruthy();
+    expect(first.getAttribute('aria-label')).toBe('Lighthouse, Person a');
+  });
+
   it('opens the place a card is of', async () => {
     data.cards = [card('a'), card('b'), card('c')];
     await show();
