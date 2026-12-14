@@ -43,7 +43,7 @@ export function PlaceList({
 }) {
   const {
     view, grid, shown, canArrange, tile, adding, lead, listRef, count,
-    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onContentSizeChange, openPlace, step,
+    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onContentSizeChange, openPlace, step, arranging, remove,
   } = kit;
   return (
     <>
@@ -73,7 +73,7 @@ export function PlaceList({
         scrollEventThrottle={16}
         renderItem={({ item, index: at }) => (item === ADD_CELL ? addCell(tile) : placeCell({
           item, index: at - lead, grid, canArrange, count, tile, styleOf,
-          openPlace, step, onLift, onRelease, onPitch, chip: narrowed ? chipFor(item, kinds, chosen) : null,
+          openPlace, step, onLift, onRelease, onPitch, chip: narrowed ? chipFor(item, kinds, chosen) : null, arranging, remove,
         }))}
         ListEmptyComponent={!loading && found ? <ListEmpty owned={owned} onAdd={onAdd} /> : undefined}
         // The card is on every list, so the header always is: the two

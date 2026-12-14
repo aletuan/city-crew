@@ -110,7 +110,7 @@ export default function NoticeBar({ onOpen }: {
         <Glyph name="checkmark-circle" size={ICON.action} color={colors.okInk} />
         <Text style={s.text} numberOfLines={1} testID="notice-text">{note.text}</Text>
         <PressableScale
-          onPress={() => { dismiss(); onOpen(); }}
+          onPress={() => { dismiss(); (note.onAction ?? onOpen)(); }}
           haptic="selection"
           scaleTo={0.94}
           contentStyle={s.door}

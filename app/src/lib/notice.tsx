@@ -38,6 +38,12 @@ export type Note = {
    *  screen saying a line need not reach for the navigator. A second
    *  door is a `to` on this type and a branch in `App`. */
   action: string;
+  /** A press that is the screen's own to answer and goes nowhere: "Undo"
+   *  after a place is taken out of a list (owner, 14 Dec 2026). With it,
+   *  the bar's door is not opened. Not the second door the note above
+   *  expects — that one is a place to go; this is a thing to do, and
+   *  only the screen that said the line knows what. */
+  onAction?: () => void;
 };
 
 type Notices = {

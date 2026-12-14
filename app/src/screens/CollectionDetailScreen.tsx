@@ -6,8 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmbientWarmth, Empty, RoundIconButton, Screen, useTabBarClearance } from '../components/ui';
 import { ICON } from '../components/ui/glyph';
 import { HERO_ASPECT } from '../components/CollectionHero';
-import { coverUriOf, deskMayCover } from '../lib/place';
-import { useIsEditor } from '../lib/useGuideGrant';
+import { coverUriOf } from '../lib/place';
 import { CoverBar, usePastCover } from './person/Bar';
 import { useDuckOnScroll } from '../components/tabBarDuck';
 import { AddCell } from '../components/add';
@@ -26,11 +25,12 @@ import { useListVisibility } from './collectionDetail/useListVisibility';
 import { useCopyRemove } from './collectionDetail/useCopyRemove';
 import { useListMenu } from './collectionDetail/useListMenu';
 import { ListCurator, ListFoot, ListHead, ownTagOf } from './collectionDetail/head';
-import { KindRow, ListDock, MenuSheet, WhoSeesSheet } from './collectionDetail/body';
+import { DoneTick, KindRow, ListDock, MenuSheet, WhoSeesSheet } from './collectionDetail/body';
 import { useCuratorFace } from './collectionDetail/useCuratorFace';
 import { usePlanDock } from './collectionDetail/usePlanDock';
 import { useListHeart, useListPage } from './collectionDetail/useListPage';
 import { useListArrange } from './collectionDetail/useListArrange';
+import { useListEdit } from './collectionDetail/useListEdit';
 import { PlaceList } from './collectionDetail/list';
 
 export default function CollectionDetailScreen({ navigation, route }: { navigation: Nav; route: RootRoute<'CollectionDetail'> }) {
@@ -39,7 +39,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   // `useListPage` (25 Nov 2026, the fifth step of F1). `userId` keys what
   // the phone keeps per reader (`readerKey`).
   const {
-    uid, userId, cols, mine, shared, col, members, loading, pulling, reload, owned, isPublic, sharedToMe, unseen,
+    uid, userId, cols, mine, shared, col, members: all, loading, pulling, reload, owned, isPublic, sharedToMe, unseen,
   } = useListPage(route.params.slug);
   const { profile } = useProfile();
   const { askToSignIn } = useSaveActions();
@@ -47,6 +47,9 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   const { report, canReport, node: reportSheet } = useReport();
   const { city } = useCurrentCity();
   const note = useNoteEvent();
+  // Who may change the list from here, and the places less any just
+  // taken out: `useListEdit` (owner, 14 Dec 2026).
+  const { edits, live: members, remove: takeOut } = useListEdit({ col, owned, members: all, copies: [mine, shared, cols], note });
   // Who sees the list, and the three ways of changing it: the word under
   // your handle, the sheet it opens, the friends picker and the writes
   // behind all three. `useListVisibility` (23 Nov 2026, the first step of
@@ -95,11 +98,11 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
 
   // Putting the list in order: the order on screen, the write a beat
   // after the last move, and the move itself are `useReorderDraft`.
-  const { drafted, shuffle } = useReorderDraft({ col, members, mine, cols, t });
+  const { drafted, shuffle } = useReorderDraft({ col, members, mine, cols, shared, t });
 
   // The cards or the grid, the places a chosen kind leaves, and the drag
   // that puts them in order: `useListArrange`.
-  const kit = useListArrange({ owned, members, drafted, shuffle, narrowed, chosen, userId, navigation, title });
+  const kit = useListArrange({ owned, edits, onRemove: takeOut, members, drafted, shuffle, narrowed, chosen, userId, navigation, title });
   const { grid, pickView, onScrolled, lift } = kit;
 
   // Saving a copy of a list and deleting your own: `useCopyRemove`, the
@@ -235,10 +238,6 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   const coverH = Math.round(width / HERO_ASPECT) + insets.top;
   const bar = usePastCover(coverH, null, false, hasCover);
   const [coverSheet, setCoverSheet] = useState(false);
-  // The owner's camera, and the desk's on any public list — the same disc
-  // in the same corner (`deskMayCover`, owner, 13 Dec 2026).
-  const editor = useIsEditor();
-  const covers = owned || (!!col && deskMayCover(col, editor));
   // Every copy the page may be reading: `find` in `useListPage` takes the
   // list from `mine`, then `shared`, then `cols`. The shared copy was left
   // out while only an owner could save a cover, whose list is in `mine`.
@@ -247,12 +246,18 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   // 3 of the desk's lists were in both that day, 12 shares of a public
   // list in all.
   const coverChanged = () => { mine.reload(); shared.reload(); if (col?.is_public) cols.reload(); };
-  const barEnd = bar.past ? (
+  // The bar's end. The camera is the owner's, and the desk's on any
+  // public list — the same disc in the same corner (`edits`, owner, 13
+  // Dec 2026).
+  // While the places are being arranged the bar's end is the way out of
+  // that: a tick, the toolbar's "Done" since iOS 26, on the cover's glass
+  // or bare on the page as the control it replaces is.
+  const barEnd = kit.arranging ? <DoneTick onPress={kit.done} glass={bar.past ? undefined : bar.glass} /> : bar.past ? (
     <RoundIconButton
       icon="ellipsis-horizontal" size={ICON.nav} bare onPress={() => setMenu(true)}
       label={t('More', 'Tùy chọn khác', 'その他', '更多', '更多')} testID="collection-bar-more"
     />
-  ) : covers ? (
+  ) : edits ? (
     <View style={z.cameraBox}>
       <RoundIconButton
         icon="camera-outline" size={ICON.nav} glass={bar.glass} glassTestID="collection-bar-camera-glass" onPress={() => setCoverSheet(true)}
@@ -263,7 +268,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   const introCard = (
     <ListHead
       title={title} over={hasCover ? { height: coverH, open: coverSheet, onOpen: setCoverSheet } : null}
-      col={col} owned={owned} covers={covers} ownTag={owned ? ownTagOf(profile) : ''} desc={desc}
+      col={col} owned={owned} covers={edits} ownTag={owned ? ownTagOf(profile) : ''} desc={desc}
       members={members} from={route.params.from} onEdit={edit} onMore={() => setMenu(true)}
       onCoverChanged={coverChanged}
       kinds={kindRow}
@@ -289,6 +294,8 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
       onBack={() => navigation.goBack()}
       backTestID="collection-back"
       backBare compactTitle bleed={hasCover}
+      // A list with no cover has no bar over it: the tick stands beside the title.
+      right={kit.arranging && !hasCover ? <DoneTick onPress={kit.done} /> : undefined}
     >
       <AmbientWarmth />
       <CoverBar

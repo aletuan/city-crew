@@ -111,27 +111,35 @@ export function chosenCoverOf(c: Pick<Collection, 'cover' | 'collection_places'>
 }
 
 /**
- * Whether the desk may change the cover of somebody else's list (owner,
- * 13 Dec 2026): an editor, on any public list.
+ * Whether the desk may edit somebody else's list (owner, 13 and 14 Dec
+ * 2026): an editor, on any public list. What it may do there is what the
+ * owner does from the list's own page — change the cover, put the places
+ * in order, take one out. Not the name, the words or who sees it: those
+ * are the owner's say about their list, and the form is theirs alone.
  *
- * The first rule, the same morning, was narrower: only a list nobody had
+ * The cover came first (13 Dec), and narrower: only a list nobody had
  * chosen a cover for (47 of 110 public lists that day, 33 of them not the
  * desk's own), so that a cover its owner chose stayed the owner's. It
  * lasted three hours. A cover the desk saved counted as chosen too, so
  * the desk's camera was gone after one use and a poor pick could not be
  * put right. Telling the desk's pick from the owner's needs a column for
  * who set it, and a migration; the owner took the wider rule instead.
+ * The order and the places followed the next day, with the arranging
+ * mode (`useListEdit`).
  *
- * So the desk can replace a cover an owner chose, and nothing tells the
- * owner. The owner's own camera still changes it back.
+ * So the desk can replace a cover an owner chose, move their places and
+ * drop one, and nothing tells the owner. The owner's own hand still
+ * changes any of it back.
  *
  * Public only: a private list is nobody's business but its owner's, and
  * the app shows the desk none.
  *
  * Drawn by the app, not locked in Postgres: `editors manage collections`
- * lets an editor write any column of any list, as it has since August.
+ * and `editors manage collection members` let an editor write any list,
+ * as they have since August, and `reorder_collection` names the desk
+ * beside the owner.
  */
-export function deskMayCover(c: Pick<Collection, 'is_public'>, editor: boolean): boolean {
+export function deskMayEdit(c: Pick<Collection, 'is_public'>, editor: boolean): boolean {
   return editor && !!c.is_public;
 }
 
