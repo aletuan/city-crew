@@ -98,12 +98,21 @@ export function DoneTick({ onPress, glass }: { onPress: () => void; glass?: Reac
  * The line over the places that says one can be held — `useListArrange`,
  * "the line that says so", has who sees it and when it goes. The accent's
  * tint, as "Add place" is: the two things in the list that are not places.
+ *
+ * The words are the secondary ink and the two glyphs the accent, as the
+ * plus on "Add place" is. It shipped for an hour in `accentInk` (14 Dec
+ * 2026, seen by the owner on a phone): that ink is measured on the
+ * accent's solid fill, and on the tint it is the ground's own colour,
+ * 1.05 to 1.4:1 on fifteen of the twenty looks. On the tint over the
+ * page the secondary ink is 5.29:1 at its lowest (Chocolate) and the
+ * accent 4.14 (Paper): the accent clears a glyph's 3:1 on every look and
+ * misses type's 4.5 on three, so it is not the words' (`theme.test.ts`).
  */
 export function ArrangeHint({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   return (
     <View style={s.hint} testID="collection-arrange-hint">
-      <Glyph name="radio-button-on-outline" size={ICON.action} color={colors.accentInk} />
+      <Glyph name="radio-button-on-outline" size={ICON.action} color={colors.accent} />
       <Text style={s.hintText}>
         {t('Hold a place to arrange or remove it', 'Giữ một ô để sắp xếp hoặc gỡ', '長押しで並べ替え・削除', '长按地点可排序或移除', '長按地點可排序或移除')}
       </Text>
@@ -111,7 +120,7 @@ export function ArrangeHint({ onClose }: { onClose: () => void }) {
         onPress={onClose} hitSlop={HINT_SLOP} accessibilityRole="button"
         accessibilityLabel={t('Close', 'Đóng', '閉じる', '关闭', '關閉')} testID="collection-arrange-hint-close"
       >
-        <Glyph name="close" size={ICON.action} color={colors.accentInk} />
+        <Glyph name="close" size={ICON.action} color={colors.accent} />
       </Pressable>
     </View>
   );

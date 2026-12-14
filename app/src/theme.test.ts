@@ -333,6 +333,21 @@ describe('switchOn', () => {
   });
 });
 
+// The accent's tint as a ground for words: the line over a collection's
+// places (`ArrangeHint`). It was first written in `accentInk`, the ink
+// for the solid fill, and on a phone was the tint's own colour.
+describe('the accent’s tint over the page', () => {
+  const ground = (p: Palette) => over(rgba(p.accentSoft), hex(p.bg));
+  it.each(NAMED)('carries the secondary ink as type and the accent as a glyph on %s', (_, p) => {
+    expect(contrast(hex(p.textSecondary), ground(p)), 'textSecondary').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(hex(p.accent), ground(p)), 'accent').toBeGreaterThanOrEqual(3);
+  });
+  it('does not carry `accentInk`, which is the solid fill’s', () => {
+    const lost = NAMED.filter(([, p]) => contrast(hex(p.accentInk), ground(p)) < 3).map(([n]) => n);
+    expect(lost.length).toBeGreaterThanOrEqual(15);
+  });
+});
+
 // A part is never louder than its whole: Account's headings stood over
 // the page's own title, 22 over 20, until 1 Dec 2026. Explore has no
 // such title over its sections; its hero's is `title`.

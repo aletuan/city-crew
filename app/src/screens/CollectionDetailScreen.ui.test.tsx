@@ -2277,6 +2277,8 @@ describe('reordering', () => {
         expect(line()).toBeNull();
         await settle();
         expect(line()!.textContent).toContain('Hold a place to arrange or remove it');
+        // Not `accentInk`: that is the ink for the solid fill, and on this tint it is the ground's colour.
+        expect(textStyleOf(within(line()!).getByText('Hold a place to arrange or remove it'))?.color).toBe(colors.textSecondary);
       });
 
       it('goes at its ✕ and does not come back', async () => {
