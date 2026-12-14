@@ -12,8 +12,8 @@
 // And the editor's way through (28 Nov 2026): the owner read from the
 // visit and never from the body, an editor's upload written as the
 // owner's with the editor named, the owner's caps asked, a stranger
-// still refused before anything is stored, and an editor taking back
-// only what the desk attached.
+// still refused before anything is stored, and an editor taking away
+// anybody's photo through the database's logged removal (14 Dec 2026).
 //
 // Loaded unchanged, as `deleteAccount.fn.test.ts` loads its function. The
 // storage fake is widened here to keep the bytes an upload was handed,
@@ -353,30 +353,39 @@ describe('checkin-photo: an editor, for somebody’s visit', () => {
     expect(h.fake.log.some((a) => a.table === 'editors')).toBe(false);
   });
 
-  it('lets an editor take back a photo the desk attached: read by id, the row then the file', async () => {
+  // Anybody's, since 14 Dec 2026: the database deletes the row and writes
+  // the log's line together, and answers the path of the file to remove.
+  it('lets an editor take anybody’s photo away: the database’s removal, in the editor’s name, then the file', async () => {
     const path = `${SON}/${VISIT}/${PHOTO}.jpg`;
-    h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: { id: PHOTO, path, uploaded_by: ME }, error: null }, { data: null, error: null }, { data: {}, error: null });
+    h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: path, error: null }, { data: {}, error: null });
     const res = await remove();
     expect(res.status).toBe(200);
-    expect(fns()).toEqual(['getUser', 'select', 'select', 'select', 'delete', 'remove']);
-    expect(h.fake.log[3]).toMatchObject({ table: 'checkin_photos', payload: 'id, path, uploaded_by', filters: [['id', PHOTO]] });
-    expect(h.fake.log[4]).toMatchObject({ table: 'checkin_photos', op: 'delete', filters: [['id', PHOTO], ['path', path]] });
-    expect(h.fake.log[5]).toMatchObject({ table: 'checkin-photos', payload: [path] });
+    expect(await res.json()).toEqual({ removed: true });
+    expect(fns()).toEqual(['getUser', 'select', 'select', 'desk_remove_checkin_photo', 'remove']);
+    // The caller is GoTrue's answer for the token, the email lowered.
+    expect(h.fake.log[3]).toMatchObject({ op: 'rpc', payload: { p_photo: PHOTO, p_actor: ME, p_email: 'me@x.com' } });
+    expect(h.fake.log[4]).toMatchObject({ table: 'checkin-photos', payload: [path] });
+    // No delete of its own: a row gone with no line written is what the
+    // one transaction is there to rule out.
+    expect(h.fake.log.some((a) => a.op === 'delete')).toBe(false);
   });
 
-  it('finds for an editor no photo its owner uploaded, and touches nothing', async () => {
-    h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: { id: PHOTO, path: 'p', uploaded_by: null }, error: null });
-    const res = await remove();
-    expect(res.status).toBe(404);
-    expect(h.fake.log.some((a) => a.op === 'delete' || a.fn === 'remove')).toBe(false);
-  });
-
-  it('finds for an editor no photo that is not there, and says so when the desk’s read fails', async () => {
+  it('finds for an editor no photo that is not there, and removes no file', async () => {
     h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: null, error: null });
     expect((await remove()).status).toBe(404);
-    h.fake.reset();
-    h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: null, error: { message: 'read failed' } });
-    expect((await remove()).status).toBe(500);
-    expect(h.fake.log.some((a) => a.op === 'delete')).toBe(false);
+    expect(fns()).not.toContain('remove');
+  });
+
+  it('says so when the database’s removal fails, and removes no file', async () => {
+    h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: null, error: { message: 'not an editor' } });
+    const res = await remove();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'not an editor' });
+    expect(fns()).not.toContain('remove');
+  });
+
+  it('answers that the photo is gone when only the file’s removal fails, for the desk as for its owner', async () => {
+    h.fake.replies(signedIn, { data: null, error: null }, editorYes, { data: 'p', error: null }, { throws: new Error('down') });
+    expect((await remove()).status).toBe(200);
   });
 });

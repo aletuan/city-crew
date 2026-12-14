@@ -56,13 +56,22 @@
 // ── a removal ──
 //
 // The caller's own photo — the service role reads past RLS, so the owner
-// is part of the question. An editor may also take back what an editor
-// attached (`uploaded_by` set), theirs or another editor's, so a wrong
-// photograph from the desk can be undone by the desk; never one its owner
-// uploaded, which is found for nobody else and answered 404 as before.
-// The row goes first, so the photo stops being readable the moment the
-// request is answered; the file after it. A file whose removal fails is
-// an orphan, and `prune-checkin-photos` takes those.
+// is part of the question. The row goes first, so the photo stops being
+// readable the moment the request is answered; the file after it. A file
+// whose removal fails is an orphan, and `prune-checkin-photos` takes
+// those.
+//
+// An editor may take away anybody's (owner, 14 Dec 2026). From 28 Nov it
+// was only what an editor had attached (`uploaded_by` set), so a wrong
+// photograph from the desk could be undone by the desk, and one its owner
+// uploaded was found for nobody else. The desk's ✕ on a review's photo
+// needed more, and the owner chose a deletion over hiding. That one is
+// the database's to do, not this function's: `desk_remove_checkin_photo`
+// deletes the row and writes who took it, and what it was, to the
+// moderation log in one transaction, and answers the path — or nothing,
+// for a photo that is not there. A photo deleted with no line written is
+// the one outcome there is no way back from, so the two are not left to
+// two requests from here.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { http } from "../_shared/http.ts";
@@ -130,15 +139,16 @@ Deno.serve(async (req) => {
     const { data: mine, error: readErr } = await admin.from("checkin_photos")
       .select("id, path").eq("id", body.remove).eq("user_id", uid).maybeSingle();
     if (readErr) return json({ error: readErr.message }, 500);
-    let row: { id: string; path: string } | null = mine;
+    const row: { id: string; path: string } | null = mine;
     if (!row && await isEditor()) {
-      // Not the caller's own: an editor may still take back what the desk
-      // attached. Read by id alone, and only a row somebody else uploaded
-      // for its owner counts.
-      const { data: theirs, error: deskErr } = await admin.from("checkin_photos")
-        .select("id, path, uploaded_by").eq("id", body.remove).maybeSingle();
+      // Not the caller's own: the desk's removal, logged where it is done.
+      const { data: path, error: deskErr } = await admin.rpc("desk_remove_checkin_photo", {
+        p_photo: body.remove, p_actor: uid, p_email: email,
+      });
       if (deskErr) return json({ error: deskErr.message }, 500);
-      if (theirs?.uploaded_by) row = { id: theirs.id, path: theirs.path };
+      if (typeof path !== "string") return json({ error: "no such photo" }, 404);
+      await admin.storage.from(BUCKET).remove([path]).catch(() => {});
+      return json({ removed: true });
     }
     if (!row) return json({ error: "no such photo" }, 404);
     // By the path as well as the id: the row deleted is the row read.
