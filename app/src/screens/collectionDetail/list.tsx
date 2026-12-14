@@ -8,7 +8,7 @@
 import React from 'react';
 import { FlatList, type FlatListProps, View } from 'react-native';
 import type { Place } from '../../lib/types';
-import { chipFor, ListEmpty, placeCell } from './body';
+import { ArrangeHint, chipFor, ListEmpty, placeCell } from './body';
 import { LiftCell, LiftedCard } from './cells';
 import { s } from './styles';
 import { ADD_CELL, GRID_COLUMNS, type ListArrange } from './useListArrange';
@@ -43,7 +43,7 @@ export function PlaceList({
 }) {
   const {
     view, grid, shown, canArrange, tile, adding, lead, listRef, count,
-    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onContentSizeChange, openPlace, step, arranging, remove,
+    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onContentSizeChange, openPlace, step, arranging, remove, hint, closeHint,
   } = kit;
   return (
     <>
@@ -82,6 +82,7 @@ export function PlaceList({
         ListHeaderComponent={(
           <>
             <View testID="collection-intro" onLayout={onCardLayout}>{introCard}</View>
+            {hint ? <ArrangeHint onClose={closeHint} /> : null}
             {adding && !grid && addCell()}
           </>
         )}

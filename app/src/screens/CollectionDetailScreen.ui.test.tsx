@@ -2261,6 +2261,83 @@ describe('reordering', () => {
       expect(screen.queryByTestId('collection-bar-done')).toBeNull();
     });
 
+    // The line over the places that says one can be held (owner, 14 Dec
+    // 2026; `useArrangeHint`): gone for good at its ✕, or the first time
+    // the reader is in the mode.
+    describe('the line that says a place can be held', () => {
+      const TOLD = 'citycrew.collection.arrangeHint.v1:me';
+      const line = () => screen.queryByTestId('collection-arrange-hint');
+      beforeEach(async () => { await AsyncStorage.removeItem(TOLD); vi.mocked(AsyncStorage.setItem).mockClear(); });
+      afterEach(async () => { await AsyncStorage.removeItem(TOLD); });
+      const again = () => { cleanup(); show(); return settle(); };
+
+      it('is over the places of a list that is yours, once it is known you were not told', async () => {
+        show();
+        // While the read is out, nothing: a reader who closed it would see it flash.
+        expect(line()).toBeNull();
+        await settle();
+        expect(line()!.textContent).toContain('Hold a place to arrange or remove it');
+      });
+
+      it('goes at its ✕ and does not come back', async () => {
+        show();
+        await settle();
+        fireEvent.click(screen.getByTestId('collection-arrange-hint-close'));
+        expect(line()).toBeNull();
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith(TOLD, 'seen');
+        // The ✕ is not a way into the mode.
+        expect(screen.queryByTestId('collection-remove-0')).toBeNull();
+        await again();
+        expect(line()).toBeNull();
+      });
+
+      it('goes at the first hold and does not come back', async () => {
+        show();
+        await settle();
+        hold('pho');
+        expect(line()).toBeNull();
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith(TOLD, 'seen');
+        await again();
+        expect(line()).toBeNull();
+      });
+
+      it('goes when the mode is opened from the menu', async () => {
+        show();
+        await settle();
+        openMenu();
+        fireEvent.click(screen.getByTestId('collection-menu-arrange'));
+        await pastTheBeat();
+        expect(line()).toBeNull();
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith(TOLD, 'seen');
+      });
+
+      it('is not said on a list with one place, which has nothing to hold', async () => {
+        state.places = [PHO];
+        state.mine = [collection({}, [PHO])];
+        show();
+        await settle();
+        expect(line()).toBeNull();
+      });
+
+      it('is not said to a reader who cannot arrange the list', async () => {
+        state.mine = [];
+        state.cols = [collection({ slug: 'theirs', owner_id: 'curator', is_public: true, curator_handle: 'curator' })];
+        show('theirs');
+        await settle();
+        expect(line()).toBeNull();
+      });
+
+      it('is said to the desk on somebody else’s public list', async () => {
+        guideGrant.prime(state.uid, { cities: [], editor: true });
+        state.mine = [];
+        state.cols = [collection({ slug: 'theirs', owner_id: 'curator', is_public: true, curator_handle: 'curator' })];
+        show('theirs');
+        await settle();
+        expect(line()).not.toBeNull();
+        guideGrant.reset();
+      });
+    });
+
     // The desk's hand on somebody else's public list (`deskMayEdit`).
     describe('for the desk', () => {
       beforeEach(() => guideGrant.prime(state.uid, { cities: [], editor: true }));

@@ -12,7 +12,7 @@ import { useEdgeSwipeBack, useListDrag } from '../../components/useListDrag';
 import { narrowTo } from '../../lib/collectionKinds';
 import { useI18n } from '../../lib/i18n';
 import { trailOf } from '../../lib/placeTrail';
-import { readerKey, COLLECTION_VIEW_KEY } from '../../lib/readerPrefs';
+import { readerKey, ARRANGE_HINT_KEY, COLLECTION_VIEW_KEY } from '../../lib/readerPrefs';
 import { oneOf, useStored } from '../../lib/stored';
 import type { Place } from '../../lib/types';
 import type { Nav } from '../../nav';
@@ -48,12 +48,41 @@ const PITCH_GUESS = 320;
  */
 const LIST_OR_GRID = oneOf('list', 'grid');
 
+/** Whether the reader has yet been told a place can be held. */
+const NEW_OR_SEEN = oneOf('new', 'seen');
+
 /** Tiles to a row. Three, the reference's and every photo app's: at 393pt
  *  a tile is 111pt, which still carries a name in 12pt across most of it. */
 export const GRID_COLUMNS = 3;
 /** The grid's first cell on your own list, which holds "Add place" rather
  *  than a place. Not a slug: slugs never carry a "+". */
 export const ADD_CELL = '+add' as const;
+
+/**
+ * ── the line that says so (owner, 14 Dec 2026) ──
+ *
+ * Nothing on the page says a place can be held, and the hold is the way
+ * to arrange and to take out. The ⋯ has a row for it; this is the line
+ * over the places, "Hold a place to arrange or remove it", for whoever
+ * may arrange the list.
+ *
+ * It goes for good at its ✕, or the first time the reader is in the
+ * arranging mode, by a hold or by the menu's row: by then they have
+ * been told, or have found it. The owner first asked for the ✕ alone.
+ * The grid notice, which went only at its ✕, was never closed by 55 of
+ * the 61 accounts active while it stood (22 Oct – 12 Nov 2026, read
+ * from the live project the day it was removed): a line that waits for
+ * its ✕ stays over the places of people who arrange them every day.
+ *
+ * Kept per reader on the phone (`readerKey`), so a second phone says it
+ * once more. Not said while the read is out: to a reader who closed it,
+ * it would show for a frame at every opening.
+ */
+function useArrangeHint(userId: string | null | undefined, canArrange: boolean) {
+  const [told, setTold, from] = useStored<'new' | 'seen'>(readerKey(ARRANGE_HINT_KEY, userId), 'new', NEW_OR_SEEN);
+  const closeHint = useCallback(() => setTold('seen'), [setTold]);
+  return { hint: canArrange && from !== 'reading' && told === 'new', closeHint };
+}
 
 export function useListArrange({ owned, edits, members, drafted, shuffle, narrowed, chosen, userId, navigation, title, onRemove }: {
   owned: boolean;
@@ -151,13 +180,15 @@ export function useListArrange({ owned, edits, members, drafted, shuffle, narrow
   // so the ✕ is never on a list whose places cannot also be moved.
   const [arranging, setHeld] = useState(false);
   useEffect(() => { if (!canArrange) setHeld(false); }, [canArrange]);
+  const { hint, closeHint } = useArrangeHint(userId, canArrange);
   const lifted = useCallback((index: number, pageY: number, pageX?: number) => {
     setHeld(true);
+    closeHint();
     onLift(index, pageY, pageX);
-  }, [onLift]);
+  }, [onLift, closeHint]);
   const done = useCallback(() => setHeld(false), []);
   // The mode without a hold: the ⋯'s "Arrange & remove places".
-  const begin = useCallback(() => setHeld(true), []);
+  const begin = useCallback(() => { setHeld(true); closeHint(); }, [closeHint]);
   // By slug, and through a ref, as `step` is: a tile not drawn since the
   // last move still takes out the place it shows, from the list as it is.
   const taking = useRef({ onRemove, drafted });
@@ -182,7 +213,7 @@ export function useListArrange({ owned, edits, members, drafted, shuffle, narrow
   return {
     view, pickView, grid, shown, canArrange, tile, adding, lead, listRef, count: drafted.length,
     lift, up, panHandlers, onLift: lifted, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange,
-    openPlace, step, arranging, done, begin, remove,
+    openPlace, step, arranging, done, begin, remove, hint, closeHint,
   };
 }
 
