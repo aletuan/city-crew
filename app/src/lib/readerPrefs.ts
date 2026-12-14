@@ -23,9 +23,12 @@ export const COLLECTION_VIEW_KEY = 'citycrew.collection.view';
  *  reads this; it stays listed so that deleting an account still clears
  *  what phones already hold under it. */
 export const GRID_NOTICE_KEY = 'citycrew.collection.gridNotice.v2';
+/** Whether the reader has been told a place can be held: the line over a
+ *  collection's places (`useListArrange`, "the line that says so"). */
+export const ARRANGE_HINT_KEY = 'citycrew.collection.arrangeHint.v1';
 
 /** Every value kept per reader, for clearing when the account is deleted. */
-export const READER_PREFS = [COLLECTION_VIEW_KEY, GRID_NOTICE_KEY] as const;
+export const READER_PREFS = [COLLECTION_VIEW_KEY, GRID_NOTICE_KEY, ARRANGE_HINT_KEY] as const;
 
 /**
  * The key `base` is kept under for `reader`: theirs when somebody is

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLLECTION_VIEW_KEY, GRID_NOTICE_KEY, READER_PREFS, readerKey } from './readerPrefs';
+import { ARRANGE_HINT_KEY, COLLECTION_VIEW_KEY, GRID_NOTICE_KEY, READER_PREFS, readerKey } from './readerPrefs';
 
 describe('readerKey', () => {
   it('is the reader’s own key when somebody is signed in', () => {
@@ -16,7 +16,7 @@ describe('readerKey', () => {
     expect(readerKey(COLLECTION_VIEW_KEY, undefined)).toBeNull();
   });
 
-  it('lists both values kept per reader', () => {
-    expect(READER_PREFS).toEqual([COLLECTION_VIEW_KEY, GRID_NOTICE_KEY]);
+  it('lists every value kept per reader', () => {
+    expect(READER_PREFS).toEqual([COLLECTION_VIEW_KEY, GRID_NOTICE_KEY, ARRANGE_HINT_KEY]);
   });
 });

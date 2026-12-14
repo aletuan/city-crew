@@ -9,6 +9,10 @@ import { colors, display, font, radius, space, type } from '../../theme';
  *  fourteenth of a tile. */
 export const GRID_GAP = 8;
 
+/** What the hint's ✕ adds each way to make Apple's 44 for the thumb: the
+ *  glyph is `ICON.action`, 18, and 13 each way is 44. */
+export const HINT_SLOP = 13;
+
 /** The face at the head of the card, yours or the curator's — see
  *  `curatorRow`. The ⋯ beside it is centred on it (`s.moreHang`).
  *
@@ -134,6 +138,17 @@ export const s = StyleSheet.create({
   // room the dashed slot it replaced kept above it.
   // The chips and, while something is chosen, the count line under them.
   kindsBlock: { gap: 10 },
+  // The line that says a place can be held (`ArrangeHint`): a pill the
+  // page's width, 40 tall, the height the owner's drawing gave it at 393
+  // wide. The card above it ends 14 over (`descWrap`), so it stands 14
+  // from the card and 10 from the places: nearer what it speaks of.
+  hint: {
+    flexDirection: 'row', alignItems: 'center', gap: 9,
+    marginHorizontal: space.page, marginBottom: 10,
+    minHeight: 40, paddingHorizontal: 14, borderRadius: 20,
+    backgroundColor: colors.accentSoft,
+  },
+  hintText: { flex: 1, color: colors.accentInk, fontSize: 14, lineHeight: 19 },
   // The way to the list's map, at the start of the card's last row
   // (owner, 10 Dec 2026): its glyph and its word, bare. It was Explore's
   // pill at the end of the kinds' row for two days; on a row whose other

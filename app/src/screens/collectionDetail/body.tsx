@@ -14,7 +14,7 @@ import { DockOffer, DockSlot } from '../../components/DockSlot';
 import { AddPill } from '../../components/add';
 import { KindPills } from '../../components/KindPill';
 import { Empty, RoundIconButton } from '../../components/ui';
-import { ICON } from '../../components/ui/glyph';
+import { Glyph, ICON } from '../../components/ui/glyph';
 import type { useListDrag } from '../../components/useListDrag';
 import { categoriesOf } from '../../lib/categories';
 import { useI18n } from '../../lib/i18n';
@@ -22,7 +22,8 @@ import type { Place } from '../../lib/types';
 import { DraggableCard, DraggableTile, StillCard, StillTile } from './cells';
 import { OwnEmpty } from './OwnEmpty';
 import { sendRows, ShareHead } from './Share';
-import { s } from './styles';
+import { HINT_SLOP, s } from './styles';
+import { colors } from '../../theme';
 import type { useKindFilter } from './useKindFilter';
 
 type Drag = ReturnType<typeof useListDrag>;
@@ -90,6 +91,29 @@ export function DoneTick({ onPress, glass }: { onPress: () => void; glass?: Reac
       style={glass ? CAMERA_BOX : undefined}
       label={t('Done', 'Xong', '完了', '完成', '完成')} testID="collection-bar-done"
     />
+  );
+}
+
+/**
+ * The line over the places that says one can be held — `useListArrange`,
+ * "the line that says so", has who sees it and when it goes. The accent's
+ * tint, as "Add place" is: the two things in the list that are not places.
+ */
+export function ArrangeHint({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <View style={s.hint} testID="collection-arrange-hint">
+      <Glyph name="radio-button-on-outline" size={ICON.action} color={colors.accentInk} />
+      <Text style={s.hintText}>
+        {t('Hold a place to arrange or remove it', 'Giữ một ô để sắp xếp hoặc gỡ', '長押しで並べ替え・削除', '长按地点可排序或移除', '長按地點可排序或移除')}
+      </Text>
+      <Pressable
+        onPress={onClose} hitSlop={HINT_SLOP} accessibilityRole="button"
+        accessibilityLabel={t('Close', 'Đóng', '閉じる', '关闭', '關閉')} testID="collection-arrange-hint-close"
+      >
+        <Glyph name="close" size={ICON.action} color={colors.accentInk} />
+      </Pressable>
+    </View>
   );
 }
 
