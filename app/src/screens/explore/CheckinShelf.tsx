@@ -141,6 +141,7 @@ import { atHandle } from '../../lib/handle';
 import { useI18n } from '../../lib/i18n';
 import { localized } from '../../lib/localized';
 import { noteParts } from '../../lib/noteVideo';
+import { splitName } from '../../lib/name';
 import { useFlag } from '../../lib/useFlag';
 import { shelfRatio } from '../../lib/shelfCard';
 import { useRefreshOnForeground } from '../../lib/useRefreshOnForeground';
@@ -233,7 +234,12 @@ export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: re
           // place's cover (see "what a card is").
           const uri = c.photo ? linkOf(c.photo) : c.cover?.uri ?? null;
           const liked = pressed[c.id] ?? c.liked;
-          const name = localized(c.place, 'name', lang);
+          // The title alone, as every card of a place shows it (`lib/name`).
+          // The shelf printed the whole name until 14 Dec 2026, and on a
+          // card this narrow the branch was what got cut: "Lighthouse –
+          // Đình…", where the place's own page says "Lighthouse" and
+          // gives the address.
+          const name = splitName(localized(c.place, 'name', lang)).title;
           const said = noteParts(c.note, videoOn);
           const more = c.visitors - c.faces.length;
           const people = c.faces.map((f) => f.full_name || atHandle(f.handle)).join(', ') + (more > 0 ? ` +${more}` : '');
