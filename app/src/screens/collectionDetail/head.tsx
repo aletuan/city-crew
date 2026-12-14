@@ -517,7 +517,7 @@ export function ListHead({
   col: Collection | null | undefined;
   owned: boolean;
   /** Who may change the cover: the owner, and the desk on any public
-   *  list (`deskMayCover`). The owner's, left unsaid. */
+   *  list (`deskMayEdit`). The owner's, left unsaid. */
   covers?: boolean;
   /** Your own handle, when you have one; without it your list's head wears a note glyph. */
   ownTag: string;

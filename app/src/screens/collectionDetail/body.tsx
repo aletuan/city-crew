@@ -13,7 +13,8 @@ import ActionSheet, { SheetRows, type SheetAction } from '../../components/Actio
 import { DockOffer, DockSlot } from '../../components/DockSlot';
 import { AddPill } from '../../components/add';
 import { KindPills } from '../../components/KindPill';
-import { Empty } from '../../components/ui';
+import { Empty, RoundIconButton } from '../../components/ui';
+import { ICON } from '../../components/ui/glyph';
 import type { useListDrag } from '../../components/useListDrag';
 import { categoriesOf } from '../../lib/categories';
 import { useI18n } from '../../lib/i18n';
@@ -68,6 +69,30 @@ export function KindRow({ members, kinds, filters, chosen, narrowed, pick, kept,
   ) : null;
 }
 
+/**
+ * The way out of the arranging mode (`useListEdit`): a tick, the
+ * toolbar's "Done" since iOS 26. On the cover it wears the cover's glass,
+ * as the camera it stands in for does; on the page's ground it is bare,
+ * as every round control there is.
+ *
+ * The owner's sketch had the word "Xong" in a pill. The bar's other
+ * controls are all discs of one size, and a pill among them would be the
+ * one shape of its kind on the screen; VoiceOver reads the word.
+ */
+const CAMERA_BOX = { marginRight: -4 };
+
+export function DoneTick({ onPress, glass }: { onPress: () => void; glass?: React.ComponentProps<typeof RoundIconButton>['glass'] }) {
+  const { t } = useI18n();
+  return (
+    <RoundIconButton
+      icon="checkmark" size={ICON.nav} {...(glass ? { glass } : { bare: true })} onPress={onPress}
+      // Where the camera stands on the cover, to the point (the screen's `cameraBox`).
+      style={glass ? CAMERA_BOX : undefined}
+      label={t('Done', 'Xong', '完了', '完成', '完成')} testID="collection-bar-done"
+    />
+  );
+}
+
 /** The chosen kind a place answers to, the first in the card's order:
  *  what its card names while a chip narrows the list. */
 export const chipFor = (item: Place, kinds: Kinds['kinds'], chosen: Kinds['chosen']) =>
@@ -76,7 +101,7 @@ export const chipFor = (item: Place, kinds: Kinds['kinds'], chosen: Kinds['chose
 /** One place in the list or the grid, held still or ready to be moved.
  *  A function, not a component, so the list's cells are what they were. */
 export function placeCell({
-  item, index, grid, canArrange, count, tile, styleOf, openPlace, step, onLift, onRelease, onPitch, chip,
+  item, index, grid, canArrange, count, tile, styleOf, openPlace, step, onLift, onRelease, onPitch, chip, arranging, remove,
 }: {
   item: Place;
   index: number;
@@ -91,6 +116,9 @@ export function placeCell({
   onRelease: Drag['onRelease'];
   onPitch: Drag['onPitch'];
   chip: string | null;
+  /** The arranging mode, and what its ✕ does (`useListEdit`). */
+  arranging: boolean;
+  remove: (slug: string) => void;
 }) {
   if (grid) {
     return canArrange
@@ -105,6 +133,8 @@ export function placeCell({
           onStep={step}
           onLift={onLift}
           onRelease={onRelease}
+          arranging={arranging}
+          onRemove={remove}
         />
       )
       : <StillTile place={item} index={index} size={tile} onOpen={openPlace} />;
@@ -121,6 +151,8 @@ export function placeCell({
         onLift={onLift}
         onRelease={onRelease}
         onPitch={onPitch}
+        arranging={arranging}
+        onRemove={remove}
       />
     )
     // By position, mine or not, so a smoke flow opens the first

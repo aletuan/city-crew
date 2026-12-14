@@ -58,6 +58,9 @@ const spies = vi.hoisted(() => ({
   copyCounts: vi.fn(),
   deleteCollection: vi.fn(async (_slug: string) => {}),
   reorderCollection: vi.fn(async (_slug: string, _slugs: string[]) => {}),
+  removePlaceFromCollection: vi.fn(async (_slug: string, _place: string, _id?: string) => {}),
+  addPlaceToCollection: vi.fn(async (_slug: string, _place: string, _at?: number, _id?: string) => {}),
+  say: vi.fn(),
   setCollectionPublic: vi.fn(async (_slug: string, _next: boolean) => {}),
   toggleLike: vi.fn(async (_c: { id: string; slug: string }) => {}),
   askToSignIn: vi.fn(),
@@ -146,10 +149,14 @@ vi.mock('../lib/city', () => {
 });
 vi.mock('../nav', async (orig) => ({ ...(await orig<Record<string, unknown>>()), goTo: spies.goTo }));
 vi.mock('../lib/tasteProfile', () => ({ useNoteEvent: () => spies.note }));
+// The line at the foot, said to a spy: what it says and what its door does.
+vi.mock('../lib/notice', () => ({ useNotice: () => ({ note: null, say: spies.say, dismiss: () => {} }) }));
 vi.mock('../lib/data', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   deleteCollection: spies.deleteCollection,
   reorderCollection: spies.reorderCollection,
+  removePlaceFromCollection: spies.removePlaceFromCollection,
+  addPlaceToCollection: spies.addPlaceToCollection,
   setCollectionPublic: spies.setCollectionPublic,
   useProfileByHandle: spies.profileLookup,
   usePrefetchOwnListActivity: spies.prefetchActivity,
@@ -2083,6 +2090,198 @@ describe('reordering', () => {
     state.mine = [collection({}, [MUSEUM, CAFE, PHO])];
     view.rerender(<CollectionDetailScreen navigation={navigation} route={route} />);
     expect(cards()).toEqual(['card:Fine Arts Museum', 'card:Cafe Giang', 'card:Pho 10']);
+  });
+
+  // The arranging mode (owner, 14 Dec 2026; `useListEdit`): the first hold
+  // starts it, and it stays after the finger has gone — every place wears
+  // a ✕ that takes it out of the list at once, a press opens nothing, and
+  // the bar's tick leaves.
+  describe('the arranging mode', () => {
+    const settle = () => act(async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); });
+    /** Hold a card and let it go where it is: the mode, and nothing moved. */
+    const hold = (slug: string) => { lift(slug); act(() => { card(slug).onPressOut!(); }); };
+    const badge = (at: number) => screen.getByTestId(`collection-remove-${at}`);
+    const said = () => spies.say.mock.calls.at(-1)![0] as { text: string; action: string; onAction: () => void };
+    beforeEach(() => {
+      alert.mockClear();
+      spies.say.mockReset();
+      spies.note.mockClear();
+      for (const k of ['mineReload', 'sharedReload', 'colsReload'] as const) spies[k].mockClear();
+      spies.removePlaceFromCollection.mockReset().mockResolvedValue(undefined);
+      spies.addPlaceToCollection.mockReset().mockResolvedValue(undefined);
+      spies.reorderCollection.mockClear();
+    });
+
+    it('begins at the first hold and outlasts it: a ✕ on every place, a tick where the camera was', () => {
+      show();
+      expect(screen.queryByTestId('collection-remove-0')).toBeNull();
+      expect(screen.queryByTestId('collection-bar-done')).toBeNull();
+      hold('cafe');
+      for (const at of [0, 1, 2]) expect(badge(at)).toBeTruthy();
+      expect(badge(1).getAttribute('aria-label')).toBe('Remove Cafe Giang from the collection');
+      expect(screen.getByTestId('collection-bar-done').getAttribute('aria-label')).toBe('Done');
+      expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
+      expect(spies.reorderCollection).not.toHaveBeenCalled();
+    });
+
+    it('opens no place while it lasts, and opens them again after the tick', () => {
+      const { raw } = show();
+      hold('pho');
+      fireEvent.click(screen.getByText('card:Cafe Giang'));
+      expect(raw.navigate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('collection-bar-done'));
+      expect(screen.queryByTestId('collection-remove-0')).toBeNull();
+      expect(screen.queryByTestId('collection-bar-done')).toBeNull();
+      fireEvent.click(screen.getByText('card:Cafe Giang'));
+      expect(raw.navigate).toHaveBeenCalledWith('PlaceDetail', expect.objectContaining({ slug: 'cafe' }));
+    });
+
+    // A list also shared with the reader is read from the shared copy: an
+    // order saved and not read back there was the cover's bug of 13 Dec.
+    it('reads the shared copy again too once an order is saved', async () => {
+      show();
+      dragBy('pho', 400);
+      await pastTheBeat();
+      expect(spies.sharedReload).toHaveBeenCalled();
+    });
+
+    it('still moves a place held and dragged', async () => {
+      show();
+      hold('pho');
+      dragBy('pho', 400);
+      await pastTheBeat();
+      expect(spies.reorderCollection).toHaveBeenCalledWith('old-quarter', ['cafe', 'pho', 'museum']);
+      expect(badge(0)).toBeTruthy();
+    });
+
+    it('takes a place out at a press of its ✕, with no question: gone at once, written, every copy read again, and said', async () => {
+      show();
+      hold('pho');
+      fireEvent.click(badge(1));
+      // Before the write has answered.
+      expect(cards()).toEqual(['card:Pho 10', 'card:Fine Arts Museum']);
+      expect(alert).not.toHaveBeenCalled();
+      await settle();
+      expect(spies.removePlaceFromCollection).toHaveBeenCalledExactlyOnceWith('old-quarter', 'cafe', 'c1');
+      for (const k of ['mineReload', 'sharedReload', 'colsReload'] as const) expect(spies[k]).toHaveBeenCalled();
+      // The owner's own taking out is noted, as their Save sheet's is.
+      expect(spies.note).toHaveBeenCalledExactlyOnceWith('cafe', 'unsave');
+      expect(said().text).toBe('Removed Cafe Giang');
+      expect(said().action).toBe('Undo');
+      // Still arranging: the next ✕ is one press away.
+      expect(badge(0)).toBeTruthy();
+    });
+
+    it('puts it back where it stood on "Undo": added again, then the order it was taken from', async () => {
+      show();
+      hold('pho');
+      fireEvent.click(badge(1));
+      await settle();
+      const order: string[] = [];
+      spies.addPlaceToCollection.mockImplementation(async () => { order.push('add'); });
+      spies.reorderCollection.mockImplementation(async () => { order.push('order'); });
+      act(() => { said().onAction(); });
+      await settle();
+      expect(spies.addPlaceToCollection).toHaveBeenCalledExactlyOnceWith('old-quarter', 'cafe', 3, 'c1');
+      expect(spies.reorderCollection).toHaveBeenCalledExactlyOnceWith('old-quarter', ['pho', 'cafe', 'museum']);
+      expect(order).toEqual(['add', 'order']);
+      expect(spies.note).toHaveBeenLastCalledWith('cafe', 'save');
+    });
+
+    it('draws the place again and says so when it could not be taken out', async () => {
+      spies.removePlaceFromCollection.mockRejectedValue(new Error('offline'));
+      show();
+      hold('pho');
+      fireEvent.click(badge(1));
+      await settle();
+      expect(cards()).toEqual(['card:Pho 10', 'card:Cafe Giang', 'card:Fine Arts Museum']);
+      expect(alert).toHaveBeenCalledExactlyOnceWith('Could not remove the place', 'offline');
+      expect(spies.say).not.toHaveBeenCalled();
+      expect(spies.note).not.toHaveBeenCalled();
+    });
+
+    it('says so when "Undo" could not put it back', async () => {
+      show();
+      hold('pho');
+      fireEvent.click(badge(1));
+      await settle();
+      spies.addPlaceToCollection.mockRejectedValue(new Error('offline'));
+      act(() => { said().onAction(); });
+      await settle();
+      expect(alert).toHaveBeenCalledExactlyOnceWith('Could not put the place back', 'offline');
+      expect(spies.reorderCollection).not.toHaveBeenCalled();
+    });
+
+    it('forgets a place taken out once the list is read again without it, and shows it if it comes back', async () => {
+      const navigation = nav();
+      const route = { params: { slug: 'old-quarter' } } as RootRoute<'CollectionDetail'>;
+      const drawn = render(<CollectionDetailScreen navigation={navigation.n} route={route} />);
+      const page = { again: () => drawn.rerender(<CollectionDetailScreen navigation={navigation.n} route={route} />) };
+      hold('pho');
+      fireEvent.click(badge(1));
+      await settle();
+      // The reload: the list as the server has it now.
+      state.mine = [collection({}, [PHO, MUSEUM])];
+      page.again();
+      expect(cards()).toEqual(['card:Pho 10', 'card:Fine Arts Museum']);
+      // And after "Undo" has landed and been read.
+      state.mine = [collection({}, [PHO, CAFE, MUSEUM])];
+      page.again();
+      expect(cards()).toEqual(['card:Pho 10', 'card:Cafe Giang', 'card:Fine Arts Museum']);
+    });
+
+    it('ends by itself when the list is down to one place, which has no order', async () => {
+      state.places = [PHO, CAFE];
+      state.mine = [collection({}, [PHO, CAFE])];
+      show();
+      hold('pho');
+      fireEvent.click(badge(1));
+      await settle();
+      expect(screen.queryByTestId('collection-remove-0')).toBeNull();
+      expect(screen.queryByTestId('collection-bar-done')).toBeNull();
+    });
+
+    // The desk's hand on somebody else's public list (`deskMayEdit`).
+    describe('for the desk', () => {
+      beforeEach(() => guideGrant.prime(state.uid, { cities: [], editor: true }));
+      afterEach(() => guideGrant.reset());
+      const theirs = (over: Partial<Collection> = {}) => {
+        state.mine = [];
+        state.cols = [collection({ slug: 'theirs', owner_id: 'curator', is_public: true, curator_handle: 'curator', ...over })];
+      };
+
+      it('arranges and takes out as the owner does, and notes nothing of its own taste', async () => {
+        theirs();
+        show('theirs');
+        hold('pho');
+        fireEvent.click(badge(1));
+        await settle();
+        expect(spies.removePlaceFromCollection).toHaveBeenCalledExactlyOnceWith('theirs', 'cafe', 'c1');
+        expect(spies.note).not.toHaveBeenCalled();
+        expect(said().text).toBe('Removed Cafe Giang');
+        act(() => { said().onAction(); });
+        await settle();
+        expect(spies.reorderCollection).toHaveBeenCalledExactlyOnceWith('theirs', ['pho', 'cafe', 'museum']);
+        expect(spies.note).not.toHaveBeenCalled();
+        // No "Add place" on a list that is not its own.
+        expect(screen.queryByTestId('collection-add-place')).toBeNull();
+      });
+
+      it('has nothing to hold on a list that is not public', () => {
+        theirs({ is_public: false });
+        state.shared = state.cols;
+        state.cols = [];
+        show('theirs');
+        expect(card('pho').onLongPress).toBeUndefined();
+      });
+    });
+
+    it('gives a reader who is neither nothing to hold', () => {
+      state.mine = [];
+      state.cols = [collection({ slug: 'theirs', owner_id: 'curator', is_public: true, curator_handle: 'curator' })];
+      show('theirs');
+      expect(card('pho').onLongPress).toBeUndefined();
+    });
   });
 });
 
@@ -4025,6 +4224,34 @@ describe('the grid', () => {
       vi.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     });
     afterEach(() => { vi.useRealTimers(); });
+
+    // The arranging mode on the grid (owner, 14 Dec 2026): a tile wears the
+    // ✕ the card does, and on a list with a cover the tick stands on the
+    // cover where the camera was.
+    it('puts a ✕ on every tile after a hold, opens none of them, and swaps the cover’s camera for a tick', () => {
+      const PICTURED = place('pho', 'Pho 10', {
+        place_photos: [{ id: 'ph1', photo_uri: 'https://x/pho.jpg', sort_order: 0, is_cover: true, is_hidden: false }],
+      } as unknown as Partial<Place>);
+      state.places = [PICTURED, CAFE, MUSEUM];
+      state.mine = [collection({}, [PICTURED, CAFE, MUSEUM])];
+      const { raw } = show();
+      toGrid();
+      expect(screen.getByTestId('collection-bar-camera')).toBeTruthy();
+      lift(PICTURED.slug);
+      act(() => { tile(PICTURED.slug).onPressOut!(); });
+      for (const at of [0, 1, 2]) expect(screen.getByTestId(`collection-remove-${at}`)).toBeTruthy();
+      // No ✕ on "Add place", which is not a place.
+      expect(screen.getAllByTestId(/^collection-remove-/)).toHaveLength(3);
+      expect(screen.queryByTestId('collection-bar-camera')).toBeNull();
+      const tick = screen.getByTestId('collection-bar-done');
+      fireEvent.click(screen.getByTestId('collection-tile-1'));
+      expect(raw.navigate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('collection-remove-1'));
+      expect(order()).toEqual([PICTURED.name_en, 'Fine Arts Museum']);
+      fireEvent.click(tick);
+      expect(screen.queryByTestId('collection-remove-0')).toBeNull();
+      expect(screen.getByTestId('collection-bar-camera')).toBeTruthy();
+    });
 
     it('lands a tile on the cell it is let go over, across a row, and saves it', async () => {
       show();

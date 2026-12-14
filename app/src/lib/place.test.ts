@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  chosenCoverOf, deskMayCover, cityCoverUri, cityOfList, coverOf, coverUriOf, heroPlace, fmtCount, fmtScore, holds, isFree, membersOf, nextSortOrder, photosOf, priceLabel, slugify, touchesCity, withPhotos,
+  chosenCoverOf, deskMayEdit, cityCoverUri, cityOfList, coverOf, coverUriOf, heroPlace, fmtCount, fmtScore, holds, isFree, membersOf, nextSortOrder, photosOf, priceLabel, slugify, touchesCity, withPhotos,
 } from './place';
 import type { Collection, Place, PlacePhoto } from './types';
 
@@ -141,15 +141,15 @@ describe('coverUriOf', () => {
 
 // The desk's camera is on every public list, a chosen cover or none
 // (owner, 13 Dec 2026).
-describe('deskMayCover', () => {
+describe('deskMayEdit', () => {
   it('is an editor’s, on a public list', () => {
-    expect(deskMayCover({ is_public: true }, true)).toBe(true);
-    expect(deskMayCover({ is_public: true }, false)).toBe(false);
+    expect(deskMayEdit({ is_public: true }, true)).toBe(true);
+    expect(deskMayEdit({ is_public: true }, false)).toBe(false);
   });
 
   it('stops at a list that is not public, or does not say', () => {
-    expect(deskMayCover({ is_public: false }, true)).toBe(false);
-    expect(deskMayCover({}, true)).toBe(false);
+    expect(deskMayEdit({ is_public: false }, true)).toBe(false);
+    expect(deskMayEdit({}, true)).toBe(false);
   });
 });
 

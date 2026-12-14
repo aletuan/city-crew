@@ -54,12 +54,16 @@ const SAVE_AFTER_MS = 600;
  * What the screen reads back: `drafted`, the places in the order on
  * screen, and `shuffle`, the one move there is.
  */
-export function useReorderDraft({ col, members, mine, cols, t }: {
+export function useReorderDraft({ col, members, mine, cols, shared, t }: {
   col: Pick<Collection, 'slug'> | null | undefined;
   members: Place[];
   /** The two catalogs the order is read from — see the reloads in `flush`. */
   mine: { reload: () => void };
   cols: { reload: () => void };
+  /** The copy a list shared with the reader is read from: the desk's
+   *  order on such a list was saved and not shown (the cover's bug of 13
+   *  Dec 2026, `CollectionDetailScreen`). */
+  shared?: { reload: () => void };
   t: ReturnType<typeof useI18n>['t'];
 }) {
   const [draft, setDraft] = useState<string[] | null>(null);
@@ -94,6 +98,7 @@ export function useReorderDraft({ col, members, mine, cols, t }: {
       // public list too, and the order is read from whichever copy the
       // screen that draws it happens to hold.
       mine.reload();
+      shared?.reload();
       cols.reload();
     } catch (e) {
       wanted.current = null;

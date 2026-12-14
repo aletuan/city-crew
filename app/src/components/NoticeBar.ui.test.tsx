@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, viewStyleOf } from '../uitest/render';
 
 const notice = vi.hoisted(() => ({
-  note: null as { id: number; text: string; action: string } | null,
+  note: null as { id: number; text: string; action: string; onAction?: () => void } | null,
   dismiss: vi.fn(),
 }));
 vi.mock('../lib/notice', () => ({ useNotice: () => ({ note: notice.note, say: () => {}, dismiss: notice.dismiss }) }));
@@ -111,6 +111,17 @@ describe('NoticeBar', () => {
     expect(notice.dismiss).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('notice-action'));
     expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(notice.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  // "Undo" after a place is taken out of a list (owner, 14 Dec 2026): a
+  // thing to do where it was said, not the door.
+  it('does a line’s own action in place of opening the door, and puts itself away', async () => {
+    const onAction = vi.fn();
+    await show({ id: 2, text: 'Removed Cafe Giang', action: 'Undo', onAction });
+    fireEvent.click(screen.getByTestId('notice-action'));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
     expect(notice.dismiss).toHaveBeenCalledTimes(1);
   });
 

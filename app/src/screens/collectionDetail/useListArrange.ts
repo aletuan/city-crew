@@ -5,7 +5,7 @@
 // Out of `CollectionDetailScreen` on 25 Nov 2026, the fifth step of F1 in
 // the 22 Nov code review. The reasoning moved with the code unchanged.
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type FlatList, useWindowDimensions } from 'react-native';
 import { useTabBarClearance } from '../../components/ui';
 import { useEdgeSwipeBack, useListDrag } from '../../components/useListDrag';
@@ -55,8 +55,13 @@ export const GRID_COLUMNS = 3;
  *  than a place. Not a slug: slugs never carry a "+". */
 export const ADD_CELL = '+add' as const;
 
-export function useListArrange({ owned, members, drafted, shuffle, narrowed, chosen, userId, navigation, title }: {
+export function useListArrange({ owned, edits, members, drafted, shuffle, narrowed, chosen, userId, navigation, title, onRemove }: {
   owned: boolean;
+  /** Whether this reader may change the list from here: its owner, or
+   *  the desk on a public one (`useListEdit`). */
+  edits: boolean;
+  /** Take a place out — `useListEdit`'s, with the order it stood in. */
+  onRemove: (place: Place, order: readonly string[]) => void;
   members: Place[];
   /** The list in the order on screen, and the one move there is (`useReorderDraft`). */
   drafted: Place[];
@@ -80,12 +85,13 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   // card (see "the chips are the filter").
   const shown = narrowed ? narrowTo(drafted, chosen) : drafted;
 
-  // Only your own list, and only one with an order to change: a single
+  // Only a list that is yours to change (`edits`), and only one with an
+  // order to change: a single
   // place has none, and a card that lifts to go nowhere is a gesture
   // that seems broken. Not while narrowed: a move among the places on
   // screen would be a move among places the reader cannot see, and the
   // list's real order is the one that saves.
-  const canArrange = owned && drafted.length > 1 && !narrowed;
+  const canArrange = edits && drafted.length > 1 && !narrowed;
   // A tile dragged right is not a way back — see `useEdgeSwipeBack`.
   useEdgeSwipeBack(navigation, canArrange);
   const { width: winW } = useWindowDimensions();
@@ -136,6 +142,29 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   // last move still moves the place where it stands now.
   const latest = useRef(shuffle);
   useEffect(() => { latest.current = shuffle; });
+
+  // ── the arranging mode (`useListEdit` has why) ──
+  //
+  // Begun by the first hold and kept until the bar's tick: the places
+  // wear their ✕ and no longer open. Gone by itself when the list can
+  // no longer be arranged — narrowed to a kind, or down to one place —
+  // so the ✕ is never on a list whose places cannot also be moved.
+  const [arranging, setHeld] = useState(false);
+  useEffect(() => { if (!canArrange) setHeld(false); }, [canArrange]);
+  const lifted = useCallback((index: number, pageY: number, pageX?: number) => {
+    setHeld(true);
+    onLift(index, pageY, pageX);
+  }, [onLift]);
+  const done = useCallback(() => setHeld(false), []);
+  // By slug, and through a ref, as `step` is: a tile not drawn since the
+  // last move still takes out the place it shows, from the list as it is.
+  const taking = useRef({ onRemove, drafted });
+  useEffect(() => { taking.current = { onRemove, drafted }; });
+  const remove = useCallback((slug: string) => {
+    const now = taking.current;
+    const place = now.drafted.find((p) => p.slug === slug);
+    if (place) now.onRemove(place, now.drafted.map((p) => p.slug));
+  }, []);
   // A place is opened with the list it is in, as it stands on screen at
   // the press: this order, these kinds (`placeDetail/Trail`). Read
   // through a ref for the reason `step` reads its order through one — a
@@ -150,8 +179,8 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   const step = useCallback((index: number, by: -1 | 1) => latest.current(index, index + by), []);
   return {
     view, pickView, grid, shown, canArrange, tile, adding, lead, listRef, count: drafted.length,
-    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange,
-    openPlace, step,
+    lift, up, panHandlers, onLift: lifted, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange,
+    openPlace, step, arranging, done, remove,
   };
 }
 
