@@ -48,6 +48,7 @@ import { CATEGORIES } from '../lib/categories';
 import { colors, space, type } from '../theme';
 import { changes } from '../lib/commentsChanged';
 import { guideGrant } from '../lib/guideGrant';
+import { LIFT_SCALE } from '../components/useListDrag';
 import { CHIP_H, CHIP_SLOP, PHOTO_GROUND } from '../components/ui';
 import { appFlags } from '../lib/flags';
 
@@ -1899,7 +1900,7 @@ describe('reordering', () => {
     // The same card, not a new one: a remount mid-drag is a dropped touch.
     expect(el('pho')).toBe(before);
     expect(el('pho').style.transform).toContain('translateY(500px)');
-    expect(el('pho').style.transform).toContain('scale(1.02)');
+    expect(el('pho').style.transform).toContain(`scale(${LIFT_SCALE})`);
     expect(el('cafe').style.transform).toBe('translateY(-320px)');
     expect(el('museum').style.transform).toBe('translateY(-320px)');
     expect(getComputedStyle(el('pho').parentElement!).zIndex).toBe('10');
@@ -1957,7 +1958,7 @@ describe('reordering', () => {
     show();
     const before = el('pho');
     lift('pho');
-    expect(before.style.transform).toContain('scale(1.02)');
+    expect(before.style.transform).toContain(`scale(${LIFT_SCALE})`);
     act(() => { card('pho').onPressOut!(); });
     expect(el('pho').style.transform).toBe('');
     // And the list does not think a card is still up.

@@ -44,6 +44,45 @@
 // The maths — where a drag lands, who steps aside — is `lib/order`, where
 // it can be tested as arithmetic.
 //
+// ── what a lift looks like (owner, 14 Dec 2026) ──
+//
+// Measured against Apple's Photos on the owner's screen recording that
+// day, frame by frame at 30 a second. A held photo there grows to the
+// middle of the screen over a dimmed, blurred library: the frames of that
+// lift differ from one another by 15 to 23 grey levels a pixel, and it
+// takes 0.27 to 0.50 s. Ours was a tile 2% larger with a shadow, done in
+// 0.17 s and 2.6 levels — six to nine times less to see, and all of it
+// under the finger. The haptic said a tile was up; the screen hardly did.
+// And a tile dragged at full size and solid covered the cell it was
+// about to land on, where Photos shrinks the photo so the target shows.
+//
+// So, three things, for every list the hook drags (a collection's cards
+// and tiles, a plan's stops, a review's photos):
+//
+//  - the held row is 7% larger (`LIFT_SCALE`) and everything else in the
+//    list fades to 60% (`REST_OPACITY`) — the dimming is what the eye
+//    catches, since it is not under the finger;
+//  - the held row is itself 90% solid (`HELD_OPACITY`), enough to read
+//    the cell under it;
+//  - up and down each take a quarter of a second (`LIFT_MS`). The lift
+//    eases in; on letting go the row travels the rest of the way from
+//    the finger to its place rather than appearing there.
+//
+// The figures are first guesses to be judged on a phone, as 1.02 was.
+// Not taken from Photos: the preview in the middle of the screen and the
+// menu under it. A hold here means one thing.
+//
+// ── the landing ──
+//
+// The move is reported the moment the finger comes up, as it always was:
+// the list re-orders at once and the screen's own state is never a beat
+// behind the finger. Only the picture trails. The row, now drawn in its
+// new place, starts as far from it as the finger left it (the travel
+// less the distance between the two places, `landTravel`) and is brought
+// to zero, while everything else fades back. `up` says which row that
+// is for as long as it is up or landing, for a list that has to raise
+// more than the row (the collection's `LiftCell`).
+//
 // ── on a grid ──
 //
 // The same hook drags the collection's tiles, three to a row (owner, 22
@@ -76,7 +115,7 @@ import {
   Animated, PanResponder, StyleSheet, useWindowDimensions, View, type GestureResponderHandlers, type NativeScrollEvent,
   type StyleProp, type ViewStyle,
 } from 'react-native';
-import { dropSlot, edgeSpeed, gridSlot, gridStepAside, stepAside } from '../lib/order';
+import { dropSlot, edgeSpeed, gridLandTravel, gridSlot, gridStepAside, landTravel, stepAside } from '../lib/order';
 import type { Nav } from '../nav';
 import { fireHaptic } from './ui';
 
@@ -93,6 +132,13 @@ import { fireHaptic } from './ui';
  * that a thumb resting on a row while reading does not lift it.
  */
 export const LIFT_AFTER_MS = 400;
+
+/** How a lift is drawn, and how long going up or coming down takes — see
+ *  "what a lift looks like" in the header for where each came from. */
+export const LIFT_SCALE = 1.07;
+export const HELD_OPACITY = 0.9;
+export const REST_OPACITY = 0.6;
+export const LIFT_MS = 250;
 
 /**
  * How near either end of the list the finger has to be before the list
@@ -159,6 +205,11 @@ export type DragGrid = {
 export type ListDrag = {
   /** For drawing: the row that is up and the slot it is over. Null between drags. */
   lift: Held | null;
+  /** The row that is in the finger or still landing after it, by where it
+   *  stands in the list now; -1 when every row is down. Outlasts `lift`
+   *  by the landing, so whatever was raised with the row stays raised
+   *  until it is home. */
+  up: number;
   /** The finger's travel since the lift, positive downward. */
   dragY: Animated.Value;
   /** The same, across, positive rightward. Only a grid moves along it. */
@@ -187,6 +238,62 @@ export type ListDrag = {
   styleOf: (i: number) => Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
 };
 
+/**
+ * A value brought to another over `LIFT_MS`, and `done` called if it got
+ * there. Every timing still running is kept, so a list that goes mid-lift
+ * or mid-landing stops them: one that ran on would set state on a screen
+ * that has gone.
+ */
+function useEase() {
+  const live = useRef(new Set<Animated.CompositeAnimation>());
+  useEffect(() => {
+    const running = live.current;
+    return () => { for (const timing of [...running]) timing.stop(); };
+  }, []);
+  return useCallback((value: Animated.Value, toValue: number, done?: () => void) => {
+    const timing = Animated.timing(value, { toValue, duration: LIFT_MS, useNativeDriver: false });
+    live.current.add(timing);
+    timing.start(({ finished }) => {
+      live.current.delete(timing);
+      if (finished) done?.();
+    });
+  }, []);
+}
+
+type RowStyle = Animated.WithAnimatedValue<ViewStyle>;
+
+/**
+ * What the rows wear, made once for the hook's life: the held row's, the
+ * faded rest's, and a stepped-aside row's by how far it stepped. Out of
+ * `useListDrag` for its length, and because none of it reads a render.
+ */
+function useRowStyles(raised: Animated.Value, dragX: Animated.Value, dragY: Animated.Value) {
+  const [liftedStyle] = useState(() => [
+    s.lifted, {
+      opacity: raised.interpolate({ inputRange: [0, 1], outputRange: [1, HELD_OPACITY] }),
+      transform: [
+        { translateX: dragX }, { translateY: dragY },
+        { scale: raised.interpolate({ inputRange: [0, 1], outputRange: [1, LIFT_SCALE] }) },
+      ],
+    },
+  ]);
+  // Everybody else, while a row is up or landing: faded, and nothing more
+  // for a row that has not been passed.
+  const [dim] = useState(() => raised.interpolate({ inputRange: [0, 1], outputRange: [1, REST_OPACITY] }));
+  const [restStyle] = useState((): RowStyle => ({ opacity: dim }));
+  const asides = useRef(new Map<string, RowStyle>());
+  const aside = (dx: number, dy: number) => {
+    const key = `${dx},${dy}`;
+    let style = asides.current.get(key);
+    if (!style) {
+      style = { opacity: dim, transform: dx !== 0 ? [{ translateX: dx }, { translateY: dy }] : [{ translateY: dy }] };
+      asides.current.set(key, style);
+    }
+    return style;
+  };
+  return { liftedStyle, restStyle, aside };
+}
+
 export function useListDrag({ keys, onMove, pitchGuess, grid = null, scroll = null }: {
   /** The rows, in their current order, by a key each row reports its pitch under. */
   keys: readonly string[];
@@ -209,6 +316,15 @@ export function useListDrag({ keys, onMove, pitchGuess, grid = null, scroll = nu
   const claimed = useRef(false);
   const dragY = useRef(new Animated.Value(0)).current;
   const dragX = useRef(new Animated.Value(0)).current;
+  // 0 with every row down, 1 with one fully up: what the held row's size
+  // and everybody's opacity are read off, eased both ways.
+  const raised = useRef(new Animated.Value(0)).current;
+  // The row let go and not yet home, by its key: it has a new index by
+  // the time it is drawn again.
+  const [landing, setLanding] = useState<string | null>(null);
+  // How far the held row has travelled, for the landing to start from.
+  const travel = useRef({ dx: 0, dy: 0 });
+  const ease = useEase();
   const pitchByKey = useRef(new Map<string, number>());
   const { height: winH } = useWindowDimensions();
   const areaRef = useRef<ComponentRef<typeof View>>(null);
@@ -226,8 +342,13 @@ export function useListDrag({ keys, onMove, pitchGuess, grid = null, scroll = nu
   const pitches = () => keys.map((k) => pitchByKey.current.get(k) ?? pitchGuess);
 
   const onLift = (index: number, pageY: number, pageX = 0) => {
+    // A row picked up while the last one is still landing: that one is
+    // put down where it belongs, at once.
+    setLanding(null);
     dragY.setValue(0);
     dragX.setValue(0);
+    travel.current = { dx: 0, dy: 0 };
+    ease(raised, 1);
     claimed.current = false;
     finger.current = { x: pageX, y: pageY };
     if (scroll) {
@@ -250,6 +371,7 @@ export function useListDrag({ keys, onMove, pitchGuess, grid = null, scroll = nu
     // the finger across.
     const dx = grid ? pageX - held.x0 : 0;
     dragX.setValue(dx);
+    travel.current = { dx, dy };
     // On a grid the arithmetic is the cells', the lead's among them, and a
     // tile over the lead lands first.
     const lead = grid?.lead ?? 0;
@@ -292,6 +414,21 @@ export function useListDrag({ keys, onMove, pitchGuess, grid = null, scroll = nu
     const held = liftRef.current;
     if (!held) return;
     raise(null);
+    // What is left to travel, measured from the place it lands in — see
+    // "the landing".
+    const lead = grid?.lead ?? 0;
+    const gone = grid
+      ? gridLandTravel(held.from + lead, held.to + lead, grid.cols, grid.pitch)
+      : { dx: 0, dy: landTravel(pitches(), held.from, held.to) };
+    dragX.setValue(travel.current.dx - gone.dx);
+    dragY.setValue(travel.current.dy - gone.dy);
+    setLanding(keys[held.from]);
+    // Three timings of one length, started together; the landing is over
+    // when the last of them is. (Not `Animated.parallel`: under test it
+    // answers "finished" as it starts, and the landing could not be seen.)
+    ease(dragX, 0);
+    ease(dragY, 0);
+    ease(raised, 0, () => setLanding(null));
     if (held.to !== held.from) onMove(held.from, held.to);
   };
   const onRelease = () => { if (!claimed.current) onDrop(); };
@@ -326,33 +463,23 @@ export function useListDrag({ keys, onMove, pitchGuess, grid = null, scroll = nu
   // are the hook's for its life — and a row stepped aside keeps the one
   // object for as long as it stays the same distance aside. So a slot
   // passed redraws the rows that moved, not the list.
-  const [liftedStyle] = useState(() => [
-    s.lifted, { transform: [{ translateX: dragX }, { translateY: dragY }, { scale: 1.02 }] },
-  ]);
-  const asides = useRef(new Map<string, ViewStyle>());
-  const aside = (dx: number, dy: number) => {
-    const key = `${dx},${dy}`;
-    let style = asides.current.get(key);
-    if (!style) {
-      style = { transform: dx !== 0 ? [{ translateX: dx }, { translateY: dy }] : [{ translateY: dy }] };
-      asides.current.set(key, style);
-    }
-    return style;
-  };
+  const { liftedStyle, restStyle, aside } = useRowStyles(raised, dragX, dragY);
+  const up = lift ? lift.from : landing === null ? -1 : keys.indexOf(landing);
   const styleOf = (i: number): Animated.WithAnimatedValue<StyleProp<ViewStyle>> => {
-    if (!lift) return undefined;
-    if (lift.from === i) return liftedStyle;
+    if (up === -1) return undefined;
+    if (up === i) return liftedStyle;
+    if (!lift) return restStyle;
     if (grid) {
       const lead = grid.lead ?? 0;
       const { dx, dy } = gridStepAside(i + lead, lift.from + lead, lift.to + lead, grid.cols, grid.pitch);
-      return dx !== 0 || dy !== 0 ? aside(dx, dy) : undefined;
+      return dx !== 0 || dy !== 0 ? aside(dx, dy) : restStyle;
     }
     const shift = stepAside(i, lift.from, lift.to, lift.pitch);
-    return shift !== 0 ? aside(0, shift) : undefined;
+    return shift !== 0 ? aside(0, shift) : restStyle;
   };
 
   return {
-    lift, dragY, dragX, panHandlers: drag.panHandlers, onLift: stableLift, onRelease: stableRelease, onPitch,
+    lift, up, dragY, dragX, panHandlers: drag.panHandlers, onLift: stableLift, onRelease: stableRelease, onPitch,
     styleOf, areaRef, onScrolled, onContentSizeChange,
   };
 }

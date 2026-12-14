@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDraft, dropSlot, edgeSpeed, gridSlot, gridStepAside, moveItem, sameOrder, stepAside } from './order';
+import { applyDraft, dropSlot, edgeSpeed, gridSlot, gridStepAside, moveItem, sameOrder, stepAside, gridLandTravel, landTravel } from './order';
 
 const LIST = ['a', 'b', 'c', 'd'];
 
@@ -206,5 +206,37 @@ describe('edgeSpeed', () => {
   it('goes no faster than the most once past an edge', () => {
     expect([at(100), at(40)]).toEqual([-20, -20]);
     expect([at(700), at(800)]).toEqual([20, 20]);
+  });
+});
+
+// What is left of a drag when it is let go (owner, 14 Dec 2026): the
+// distance between where a row lifted and where it lands, for the hook
+// to take off the finger's travel.
+describe('landTravel', () => {
+  const pitches = [60, 140, 100, 80];
+
+  it('is nothing for a row put down where it lifted', () => {
+    expect(landTravel(pitches, 2, 2)).toBe(0);
+  });
+
+  it('is the pitches of the rows passed going down, their own and not the held row’s', () => {
+    expect(landTravel(pitches, 0, 1)).toBe(140);
+    expect(landTravel(pitches, 0, 3)).toBe(140 + 100 + 80);
+  });
+
+  it('is the same going up, the other way', () => {
+    expect(landTravel(pitches, 3, 2)).toBe(-100);
+    expect(landTravel(pitches, 3, 0)).toBe(-(60 + 140 + 100));
+  });
+});
+
+describe('gridLandTravel', () => {
+  it('is the cells between, across and down, round a row’s end', () => {
+    expect(gridLandTravel(4, 4, 3, 100)).toEqual({ dx: 0, dy: 0 });
+    expect(gridLandTravel(0, 2, 3, 100)).toEqual({ dx: 200, dy: 0 });
+    // From the second row's middle to the first row's start.
+    expect(gridLandTravel(4, 0, 3, 100)).toEqual({ dx: -100, dy: -100 });
+    // From a row's end to the next row's start: back across, one down.
+    expect(gridLandTravel(2, 3, 3, 110)).toEqual({ dx: -220, dy: 110 });
   });
 });
