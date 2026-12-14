@@ -803,7 +803,7 @@ describe('your own list', () => {
     // Every act on the list, then the views, then Delete (owner, 16 Nov
     // 2026; the views stood between the acts until then).
     expect(menuTitles()).toEqual([
-      'Add place', 'Plan a trip', 'Edit collection', 'Activity', 'Grid', 'List', 'Delete collection',
+      'Add place', 'Plan a trip', 'Edit collection', 'Arrange & remove places', 'Activity', 'Grid', 'List', 'Delete collection',
     ]);
     // Delete alone in the warning red, and alone in its card.
     const red = menuRows().filter((r) => r.querySelector(`[data-color="${String(colors.bad)}"]`));
@@ -2145,6 +2145,26 @@ describe('reordering', () => {
       expect(spies.sharedReload).toHaveBeenCalled();
     });
 
+    // The way in for a reader who has not found the hold (owner, 14 Dec).
+    it('begins from the ⋯ too: "Arrange & remove places" opens the mode with no hold', async () => {
+      show();
+      expect(screen.queryByTestId('collection-remove-0')).toBeNull();
+      openMenu();
+      fireEvent.click(screen.getByTestId('collection-menu-arrange'));
+      // The row's press lands once the sheet has gone (`ActionSheet`).
+      await pastTheBeat();
+      for (const at of [0, 1, 2]) expect(badge(at)).toBeTruthy();
+      expect(screen.getByTestId('collection-bar-done')).toBeTruthy();
+    });
+
+    it('has no such row on a list with one place, which has nothing to arrange', () => {
+      state.places = [PHO];
+      state.mine = [collection({}, [PHO])];
+      show();
+      openMenu();
+      expect(screen.queryByTestId('collection-menu-arrange')).toBeNull();
+    });
+
     it('still moves a place held and dragged', async () => {
       show();
       hold('pho');
@@ -2267,6 +2287,15 @@ describe('reordering', () => {
         expect(screen.queryByTestId('collection-add-place')).toBeNull();
       });
 
+      it('finds the way in on the ⋯ of a list that is not its own', async () => {
+        theirs();
+        show('theirs');
+        openMenu();
+        fireEvent.click(screen.getByTestId('collection-menu-arrange'));
+        await pastTheBeat();
+        expect(badge(0)).toBeTruthy();
+      });
+
       it('has nothing to hold on a list that is not public', () => {
         theirs({ is_public: false });
         state.shared = state.cols;
@@ -2281,6 +2310,8 @@ describe('reordering', () => {
       state.cols = [collection({ slug: 'theirs', owner_id: 'curator', is_public: true, curator_handle: 'curator' })];
       show('theirs');
       expect(card('pho').onLongPress).toBeUndefined();
+      openMenu();
+      expect(screen.queryByTestId('collection-menu-arrange')).toBeNull();
     });
   });
 });
@@ -4607,7 +4638,7 @@ describe('the way into the comments', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     openMenu();
     expect(menuTitles()).toEqual([
-      'Add place', 'Plan a trip', 'Edit collection', 'Comments', 'Activity', 'Grid', 'List', 'Delete collection',
+      'Add place', 'Plan a trip', 'Edit collection', 'Arrange & remove places', 'Comments', 'Activity', 'Grid', 'List', 'Delete collection',
     ]);
     expect(menuRow('Comments').textContent).toContain('On');
     // It opens the thread's own sheet, the two states with a tick.

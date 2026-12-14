@@ -121,7 +121,7 @@ export default function CollectionDetailScreen({ navigation, route }: { navigati
   // the card make (Add place, Edit). `useListMenu`, the second step of F1.
   const { viewRows, addPlace, edit, actsBefore, actsAfter, commentsSetting } = useListMenu({
     col, owned, sharedToMe, signedIn: !!uid, grid, pickView, title, desc, navigation, t,
-    canPlan, plan, canCopy, copy, remove, canReport, report,
+    canPlan, plan, canCopy, copy, remove, canReport, report, canArrange: kit.canArrange, arrange: kit.begin,
   });
 
   /* ── the description, in a card ──
