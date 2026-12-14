@@ -148,7 +148,7 @@ export const s = StyleSheet.create({
     minHeight: 40, paddingHorizontal: 14, borderRadius: 20,
     backgroundColor: colors.accentSoft,
   },
-  hintText: { flex: 1, color: colors.accentInk, fontSize: 14, lineHeight: 19 },
+  hintText: { flex: 1, color: colors.textSecondary, fontSize: 14, lineHeight: 19 },
   // The way to the list's map, at the start of the card's last row
   // (owner, 10 Dec 2026): its glyph and its word, bare. It was Explore's
   // pill at the end of the kinds' row for two days; on a row whose other
