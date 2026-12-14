@@ -139,6 +139,30 @@ export function gridStepAside(i: number, from: number, to: number, cols: number,
 }
 
 /**
+ * How far a dropped row is, in the list, from where it lifted to where it
+ * lands: the pitches of the rows it passed, down or (negative) up. The
+ * rows are not one height, so it is their sum and not a count of them.
+ *
+ * What is left of the finger's travel once this is taken off is how far
+ * the row still has to go when it is let go — the landing the hook
+ * animates (`useListDrag`).
+ */
+export function landTravel(pitches: readonly number[], from: number, to: number): number {
+  let travel = 0;
+  for (let i = from + 1; i <= to; i++) travel += pitches[i];
+  for (let i = to; i < from; i++) travel -= pitches[i];
+  return travel;
+}
+
+/** The same on a grid: from one cell to another, across and down. */
+export function gridLandTravel(from: number, to: number, cols: number, pitch: number): { dx: number; dy: number } {
+  return {
+    dx: ((to % cols) - (from % cols)) * pitch,
+    dy: (Math.floor(to / cols) - Math.floor(from / cols)) * pitch,
+  };
+}
+
+/**
  * How far the list scrolls this frame while the finger holding a row is
  * at `y`, in a list whose visible part runs from `top` to `bottom`.
  *

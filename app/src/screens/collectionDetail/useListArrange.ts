@@ -114,7 +114,7 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   const lead = grid && adding ? 1 : 0;
   const listRef = useRef<FlatList<Place | typeof ADD_CELL>>(null);
   const barCovers = useTabBarClearance(0);
-  const { lift, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange } = useListDrag({
+  const { lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange } = useListDrag({
     keys: drafted.map((p) => p.slug),
     onMove: shuffle,
     pitchGuess: PITCH_GUESS,
@@ -150,7 +150,7 @@ export function useListArrange({ owned, members, drafted, shuffle, narrowed, cho
   const step = useCallback((index: number, by: -1 | 1) => latest.current(index, index + by), []);
   return {
     view, pickView, grid, shown, canArrange, tile, adding, lead, listRef, count: drafted.length,
-    lift, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange,
+    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange,
     openPlace, step,
   };
 }

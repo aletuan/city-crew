@@ -26,7 +26,7 @@ const fireHaptic = vi.hoisted(() => vi.fn());
 vi.mock('./ui', async (orig) => ({ ...(await orig<Record<string, unknown>>()), fireHaptic }));
 
 import {
-  LIFT_AFTER_MS, SCROLL_EDGE, SCROLL_MAX, useListDrag, type DragGrid, type DragScroll, type ListDrag,
+  HELD_OPACITY, LIFT_AFTER_MS, LIFT_MS, LIFT_SCALE, REST_OPACITY, SCROLL_EDGE, SCROLL_MAX, useListDrag, type DragGrid, type DragScroll, type ListDrag,
 } from './useListDrag';
 
 // The responder as the hook made it, with its callbacks kept.
@@ -74,15 +74,39 @@ const drop = () => act(() => { cfg().onPanResponderRelease!(evt, at(0)); });
 const state = () => screen.getByTestId('state').textContent;
 const measure = (k: string, h: number) => act(() => { d().onPitch(k, h); });
 const styleOf = (k: string) => (screen.getByTestId(`row-${k}`) as HTMLElement).style;
+// `Animated` does not tick here (`uitest/setup`): a timing is at its end
+// the moment it starts. So the hook's timings are held instead, each
+// until the test runs it — which is how a lift's first frame and a
+// landing's are looked at.
+type Held = { value: Animated.Value; to: number; ms: number; done?: (r: { finished: boolean }) => void };
+const timings = vi.hoisted(() => ({ waiting: [] as unknown[] }));
+const waiting = () => timings.waiting as Held[];
+vi.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+  const mine: Held = { value: value as Animated.Value, to: config.toValue as number, ms: config.duration as number };
+  return {
+    start: (done?: (r: { finished: boolean }) => void) => { mine.done = done; waiting().push(mine); },
+    stop: () => {
+      const at = waiting().indexOf(mine);
+      if (at !== -1) { waiting().splice(at, 1); mine.done?.({ finished: false }); }
+    },
+    reset: () => {},
+  } as unknown as Animated.CompositeAnimation;
+});
+/** The lift, or the landing, run to its end. */
+const settle = () => act(() => {
+  for (const t of waiting().splice(0)) { t.value.setValue(t.to); t.done?.({ finished: true }); }
+});
+const UP = `scale(${LIFT_SCALE})`;
 
 beforeEach(() => {
+  timings.waiting = [];
   responder.config = null;
   api.current = null;
   onMove.mockReset();
   fireHaptic.mockReset();
   render(<Rows keys={['a', 'b', 'c']} />);
 });
-afterEach(() => { vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('useListDrag', () => {
   it('holds under iOS’s own long press and over a tap', () => {
@@ -203,14 +227,113 @@ describe('useListDrag', () => {
     expect(state()).toBe('0>2');
     // (The raise itself — zIndex, shadow — is a StyleSheet class under
     // react-native-web, so only the travel is readable here.)
-    expect(styleOf('a').transform).toMatch(/scale\(1\.02/);
+    settle();
+    expect(styleOf('a').transform).toBe(`translateX(0px) translateY(200px) ${UP}`);
     expect(styleOf('b').transform).toBe('translateY(-120px)');
     expect(styleOf('c').transform).toBe('translateY(-120px)');
     move(60);
     expect(styleOf('b').transform).toBe('translateY(-120px)');
     expect(styleOf('c').transform).toBe('');
     drop();
+    settle();
     for (const k of ['a', 'b', 'c']) expect(styleOf(k).transform).toBe('');
+  });
+
+  // What a lift looks like (owner, 14 Dec 2026): larger, a little
+  // see-through, and everything else faded — eased in, not switched on.
+  it('raises the held row over a quarter of a second, and fades every other row', () => {
+    for (const k of ['a', 'b', 'c']) expect(styleOf(k).opacity).toBe('');
+    lift(1);
+    // The instant it lifts, nothing has changed size yet.
+    expect(styleOf('b').transform).toBe('translateX(0px) translateY(0px) scale(1)');
+    expect(styleOf('a').opacity).toBe('1');
+    expect(waiting().map((t) => [t.to, t.ms])).toEqual([[1, LIFT_MS]]);
+    settle();
+    expect(styleOf('b').transform).toBe(`translateX(0px) translateY(0px) ${UP}`);
+    expect(Number(styleOf('b').opacity)).toBeCloseTo(HELD_OPACITY);
+    // A row not passed is faded and not moved; one passed is both.
+    expect(Number(styleOf('a').opacity)).toBeCloseTo(REST_OPACITY);
+    expect(styleOf('a').transform).toBe('');
+    claim();
+    move(100);
+    expect(Number(styleOf('c').opacity)).toBeCloseTo(REST_OPACITY);
+    expect(styleOf('c').transform).toBe('translateY(-100px)');
+  });
+
+  // The landing: the move is reported at once, the picture follows.
+  it('brings a dropped row the rest of the way to its place, and the others back to full', () => {
+    lift(0);
+    claim();
+    settle();
+    // 230 down: past b and c (100 each), so over c, and 30 beyond it.
+    move(230);
+    expect(state()).toBe('0>2');
+    drop();
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(0, 2);
+    expect(state()).toBe('idle');
+    expect(d().up).toBe(0);
+    expect(styleOf('a').transform).toBe(`translateX(0px) translateY(30px) ${UP}`);
+    expect(Number(styleOf('b').opacity)).toBeCloseTo(REST_OPACITY);
+    // The passed rows are where the new order draws them: no step aside.
+    expect(styleOf('b').transform).toBe('');
+    settle();
+    expect(d().up).toBe(-1);
+    for (const k of ['a', 'b', 'c']) {
+      expect(styleOf(k).transform).toBe('');
+      expect(styleOf(k).opacity).toBe('');
+    }
+  });
+
+  it('brings a row put down where it was lifted back from wherever the finger left it', () => {
+    lift(1);
+    claim();
+    settle();
+    move(20);
+    drop();
+    expect(onMove).not.toHaveBeenCalled();
+    expect(styleOf('b').transform).toBe(`translateX(0px) translateY(20px) ${UP}`);
+    settle();
+    expect(styleOf('b').transform).toBe('');
+  });
+
+  it('measures a landing upward by the rows passed, not by a count of them', () => {
+    measure('a', 60);
+    measure('b', 140);
+    lift(2);
+    claim();
+    settle();
+    move(-190);
+    expect(state()).toBe('2>0');
+    drop();
+    // a and b are 200 between them; the finger went 190.
+    expect(styleOf('c').transform).toBe(`translateX(0px) translateY(10px) ${UP}`);
+  });
+
+  it('puts a landing row down at once when another is picked up', () => {
+    lift(0);
+    claim();
+    move(230);
+    drop();
+    expect(d().up).toBe(0);
+    lift(2);
+    expect(d().up).toBe(2);
+    expect(styleOf('a').transform).toBe('');
+    settle();
+    expect(d().up).toBe(2);
+    expect(styleOf('c').transform).toBe(`translateX(0px) translateY(0px) ${UP}`);
+  });
+
+  it('leaves nothing running when the list goes mid-landing', () => {
+    lift(0);
+    claim();
+    move(230);
+    settle();
+    drop();
+    expect(waiting()).toHaveLength(3);
+    cleanup();
+    // Stopped, each told it did not finish, and nothing set on a list
+    // that has gone.
+    expect(waiting()).toHaveLength(0);
   });
 
   // A list's row has nowhere to go sideways, so a finger that drifts
@@ -220,7 +343,8 @@ describe('useListDrag', () => {
     claim();
     act(() => { cfg().onPanResponderMove!(evt, { moveX: 300, moveY: Y0 + 60 } as never); });
     expect(state()).toBe('0>1');
-    expect(styleOf('a').transform).toBe('translateX(0px) translateY(60px) scale(1.02)');
+    settle();
+    expect(styleOf('a').transform).toBe(`translateX(0px) translateY(60px) ${UP}`);
   });
 
   it('steps rows aside downward when the held row comes up from below', () => {
@@ -230,7 +354,8 @@ describe('useListDrag', () => {
     move(-200);
     expect(styleOf('a').transform).toBe('translateY(80px)');
     expect(styleOf('b').transform).toBe('translateY(80px)');
-    expect(styleOf('c').transform).toMatch(/scale\(1\.02/);
+    settle();
+    expect(styleOf('c').transform).toBe(`translateX(0px) translateY(-200px) ${UP}`);
   });
 });
 
@@ -253,10 +378,15 @@ describe('useListDrag on a grid', () => {
     expect(state()).toBe('0>0');
     move2(60, 0);
     expect(state()).toBe('0>1');
+    // A tile not passed is faded where it stands, as a list's row is.
+    settle();
+    expect(styleOf('e').transform).toBe('');
+    expect(Number(styleOf('e').opacity)).toBeCloseTo(REST_OPACITY);
     move2(60, 100);
     expect(state()).toBe('0>4');
     expect(fireHaptic).toHaveBeenCalledTimes(2);
-    expect(styleOf('a').transform).toBe('translateX(60px) translateY(100px) scale(1.02)');
+    settle();
+    expect(styleOf('a').transform).toBe(`translateX(60px) translateY(100px) ${UP}`);
   });
 
   // The cells measure nothing: a row's height, which a list would read,
@@ -278,8 +408,15 @@ describe('useListDrag on a grid', () => {
     expect(styleOf('a').transform).toBe('translateX(100px) translateY(0px)');
     expect(styleOf('c').transform).toBe('translateX(-200px) translateY(100px)');
     expect(styleOf('d').transform).toBe('translateX(100px) translateY(0px)');
+    settle();
+    // A little short of the cell, and a little to its right.
+    move2(-90, -80);
     drop();
     expect(onMove).toHaveBeenCalledWith(4, 0);
+    // From the fifth cell to the first is one across and one up: what is
+    // left of the finger's travel is the landing.
+    expect(styleOf('e').transform).toBe(`translateX(10px) translateY(20px) ${UP}`);
+    settle();
     for (const k of ['a', 'b', 'c', 'd', 'e']) expect(styleOf(k).transform).toBe('');
   });
 
@@ -362,7 +499,7 @@ describe('useListDrag near the ends of a list that scrolls', () => {
     scrollTo(step * 3);
     // The finger moved 264, the list 21 under it: the row is 285 down,
     // past b, c and the middle of d, so over d.
-    expect(styleOf('a').transform).toBe(`translateX(0px) translateY(${BOTTOM - SCROLL_EDGE / 2 - 400 + step * 3}px) scale(1.02)`);
+    expect(styleOf('a').transform).toMatch(new RegExp(`^translateX\\(0px\\) translateY\\(${BOTTOM - SCROLL_EDGE / 2 - 400 + step * 3}px\\) scale\\(`));
     expect(state()).toBe('0>3');
   });
 

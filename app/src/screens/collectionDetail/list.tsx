@@ -43,13 +43,15 @@ export function PlaceList({
 }) {
   const {
     view, grid, shown, canArrange, tile, adding, lead, listRef, count,
-    lift, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onContentSizeChange, openPlace, step,
+    lift, up, panHandlers, onLift, onRelease, onPitch, styleOf, areaRef, onContentSizeChange, openPlace, step,
   } = kit;
   return (
     <>
   {/* On the grid a cell of the list is a row of tiles, so it is the
       lifted tile's row that is raised. */}
-  <LiftedCard.Provider value={lift ? (grid ? Math.floor((lift.from + lead) / GRID_COLUMNS) : lift.from) : -1}>
+  {/* `up` and not `lift`: the row stays raised until the tile let go
+      has landed (`useListDrag`, "the landing"). */}
+  <LiftedCard.Provider value={up === -1 ? -1 : grid ? Math.floor((up + lead) / GRID_COLUMNS) : up}>
     <View ref={areaRef} style={s.dragArea} testID="collection-drag-area" {...panHandlers}>
       <FlatList
         ref={listRef}
