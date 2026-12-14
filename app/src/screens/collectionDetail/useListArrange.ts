@@ -156,6 +156,8 @@ export function useListArrange({ owned, edits, members, drafted, shuffle, narrow
     onLift(index, pageY, pageX);
   }, [onLift]);
   const done = useCallback(() => setHeld(false), []);
+  // The mode without a hold: the ⋯'s "Arrange & remove places".
+  const begin = useCallback(() => setHeld(true), []);
   // By slug, and through a ref, as `step` is: a tile not drawn since the
   // last move still takes out the place it shows, from the list as it is.
   const taking = useRef({ onRemove, drafted });
@@ -180,7 +182,7 @@ export function useListArrange({ owned, edits, members, drafted, shuffle, narrow
   return {
     view, pickView, grid, shown, canArrange, tile, adding, lead, listRef, count: drafted.length,
     lift, up, panHandlers, onLift: lifted, onRelease, onPitch, styleOf, areaRef, onScrolled, onContentSizeChange,
-    openPlace, step, arranging, done, remove,
+    openPlace, step, arranging, done, begin, remove,
   };
 }
 

@@ -41,11 +41,15 @@ export type ListMenuArgs = {
   remove: () => void;
   canReport: ReturnType<typeof useReport>['canReport'];
   report: ReturnType<typeof useReport>['report'];
+  /** Whether this reader may arrange the list, and the way into the
+   *  mode that does it (`useListArrange`). */
+  canArrange: boolean;
+  arrange: () => void;
 };
 
 export function useListMenu({
   col, owned, sharedToMe, signedIn, grid, pickView, title, desc, navigation, t,
-  canPlan, plan, canCopy, copy, remove, canReport, report,
+  canPlan, plan, canCopy, copy, remove, canReport, report, canArrange, arrange,
 }: ListMenuArgs) {
   /*
    * The two views, in either menu: how a list is looked at is the
@@ -218,6 +222,19 @@ export function useListMenu({
     onPress: () => navigation.navigate('CollectionActivity', { slug: col.slug }),
     testID: 'collection-menu-activity',
   } : null;
+  /* The way into the arranging mode for a reader who has not found the
+     hold (owner, 14 Dec 2026): the mode began at a long press and nothing
+     on the page said so. A row here is where somebody looks for a way to
+     change a list, and it opens the mode as the hold does — every place
+     with its ✕, the tick on the bar. For whoever may arrange the list:
+     its owner, and the desk on a public one (`useListArrange`). */
+  const arrangeRow: SheetAction | null = canArrange ? {
+    key: 'arrange',
+    icon: 'swap-vertical-outline',
+    title: t('Arrange & remove places', 'Sắp xếp & gỡ địa điểm', '並べ替えと削除', '排序与移除地点', '排序與移除地點'),
+    onPress: arrange,
+    testID: 'collection-menu-arrange',
+  } : null;
   const [actsBefore, actsAfter]: SheetAction[][] = owned
     ? [
       present([
@@ -236,6 +253,7 @@ export function useListMenu({
           onPress: edit,
           testID: 'collection-menu-edit',
         },
+        arrangeRow,
         commentsSetting.row,
         activityRow,
       ]),
@@ -253,6 +271,7 @@ export function useListMenu({
     : [
       present([
         planRow,
+        arrangeRow,
         canCopy && {
           key: 'copy',
           icon: 'copy-outline',
