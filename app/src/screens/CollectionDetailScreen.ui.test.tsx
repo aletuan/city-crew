@@ -2277,6 +2277,8 @@ describe('reordering', () => {
         expect(line()).toBeNull();
         await settle();
         expect(line()!.textContent).toContain('Hold a place to arrange or remove it');
+        // The four arrows, then the ✕: not the ring with a dot, which read as a ticked radio button.
+        expect([...line()!.querySelectorAll('[data-icon]')].map((g) => g.getAttribute('data-icon'))).toEqual(['move-outline', 'close']);
         // Not `accentInk`: that is the ink for the solid fill, and on this tint it is the ground's colour.
         expect(textStyleOf(within(line()!).getByText('Hold a place to arrange or remove it'))?.color).toBe(colors.textSecondary);
       });

@@ -112,7 +112,13 @@ export function ArrangeHint({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   return (
     <View style={s.hint} testID="collection-arrange-hint">
-      <Glyph name="radio-button-on-outline" size={ICON.action} color={colors.accent} />
+      {/* The four arrows: a tile goes across as well as up and down. It
+          was a ring with a dot, a touch as a design drawing marks one,
+          and read on a phone as a ticked radio button (owner, 14 Dec
+          2026). Weighed against the ⋯ row's two arrows, which only go
+          up and down, and against no glyph at all; the owner chose this
+          from the three drawn on his own screen. */}
+      <Glyph name="move-outline" size={ICON.action} color={colors.accent} />
       <Text style={s.hintText}>
         {t('Hold a place to arrange or remove it', 'Giữ một ô để sắp xếp hoặc gỡ', '長押しで並べ替え・削除', '长按地点可排序或移除', '長按地點可排序或移除')}
       </Text>
