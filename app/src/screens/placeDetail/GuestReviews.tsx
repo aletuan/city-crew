@@ -62,11 +62,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import LikeHeart from '../../components/LikeHeart';
 import { NoteVideoCard, NoteVideoSource } from '../../components/NoteVideo';
 import PhotoViewer from '../../components/PhotoViewer';
-import { TILE_GAP } from '../../components/VisitPhotos';
 import { PressableScale, fireHaptic } from '../../components/ui';
 import { Avatar, Card } from '../../components/ui/surfaces';
 import { Glyph, ICON } from '../../components/ui/glyph';
@@ -80,11 +78,12 @@ import { noteParts } from '../../lib/noteVideo';
 import { useFlag } from '../../lib/useFlag';
 import { useI18n } from '../../lib/i18n';
 import { colors, font, space } from '../../theme';
+import { ReviewPhotos, usePhotoOrder } from './ReviewPhotos';
 import { s as page } from './styles';
 
-/** Tiles across a review's row: a check-in holds at most three photos
- *  (`docs/checkin-photos-plan.md`), so three slots is every case. */
-const ACROSS = 3;
+/** For a screen that holds nothing still while a photo is up. */
+const idle = () => {};
+
 // A tile is one third of the card's text column, whatever the phone,
 // and a review with one or two photos keeps that same tile beside
 // empty slots. It was a fixed 76, sized for a 320pt phone (three of 76
@@ -99,8 +98,15 @@ const ACROSS = 3;
 // Slots that share the row (`flex: 1`) rather than a measured width: no
 // first frame at a guessed size, and nothing to re-measure on rotation.
 
-export function GuestReviews({ slug, onPerson }: {
+export function GuestReviews({ slug, onPerson, onHold, onArrangeable }: {
   slug: string;
+  /** A photo was picked up to be moved, or put down: the page holds its
+   *  scroll still meanwhile (`ReviewPhotos`). */
+  onHold?: (held: boolean) => void;
+  /** Whether any photo here is this reader's to move: the page gives
+   *  up iOS's swipe-back from anywhere while one is (`useEdgeSwipeBack`
+   *  has why it cannot wait for the lift). */
+  onArrangeable?: (can: boolean) => void;
   /** Open a guest's page; absent where the screen's stack has none, and
    *  then the name does not press. */
   onPerson?: (handle: string) => void;
@@ -134,6 +140,7 @@ export function GuestReviews({ slug, onPerson }: {
   const [open, setOpen] = useState(false);
   const shown = open ? visits : visits.slice(0, PREVIEW);
   const [viewing, setViewing] = useState<{ v: GuestReview; at: number } | null>(null);
+  const { photosOf, may, order } = usePhotoOrder({ visits, mine, reload, onArrangeable });
 
   if (!reviews || (reviews.count === 0 && visits.length === 0)) return null;
 
@@ -144,7 +151,7 @@ export function GuestReviews({ slug, onPerson }: {
     likeCheckin(v.id, !was).catch(() => setPressed((p) => ({ ...p, [v.id]: was })));
   };
   const viewed = viewing
-    ? viewing.v.photos.flatMap((ph) => {
+    ? photosOf(viewing.v).flatMap((ph) => {
       const uri = linkOf(ph);
       return uri ? [{ id: ph.id, photo_uri: uri, cacheKey: ph.id }] : [];
     })
@@ -171,6 +178,7 @@ export function GuestReviews({ slug, onPerson }: {
         const liked = pressed[v.id] ?? v.liked;
         // The words, and the video that was among them (`lib/noteVideo.ts`).
         const parts = noteParts(v.note, videoOn);
+        const photos = photosOf(v);
         return (
           <View key={v.id} style={s.review} testID="guest-review">
             <View style={s.who}>
@@ -189,30 +197,15 @@ export function GuestReviews({ slug, onPerson }: {
             </View>
             {parts.words ? <Text style={s.note} testID="guest-review-note">{parts.words}</Text> : null}
             {parts.video ? <NoteVideoCard video={parts.video} testID="guest-review-video" /> : null}
-            {v.photos.length > 0 ? (
-            <View style={s.photos} testID="guest-review-photos">
-              {v.photos.map((ph, at) => {
-                const uri = linkOf(ph);
-                return (
-                  <PressableScale
-                    key={ph.id}
-                    style={s.slot}
-                    onPress={uri ? () => setViewing({ v, at }) : undefined}
-                    disabled={!uri}
-                    accessibilityRole="imagebutton"
-                    accessibilityLabel={t(`Photo ${at + 1}`, `Ảnh ${at + 1}`, `写真${at + 1}`, `照片 ${at + 1}`, `照片 ${at + 1}`)}
-                    testID="guest-review-photo"
-                  >
-                    {uri
-                      ? <Image source={{ uri, cacheKey: ph.id }} style={s.tile} contentFit="cover" transition={160} />
-                      : <View style={[s.tile, s.tint]} />}
-                  </PressableScale>
-                );
-              })}
-              {Array.from({ length: Math.max(0, ACROSS - v.photos.length) }, (_, at) => (
-                <View key={`empty-${at}`} style={s.slot} testID="guest-review-slot" />
-              ))}
-            </View>
+            {photos.length > 0 ? (
+              <ReviewPhotos
+                photos={photos}
+                linkOf={linkOf}
+                arrange={may(v)}
+                onView={(at) => setViewing({ v, at })}
+                onOrder={(ids) => order(v, ids)}
+                onHold={onHold ?? idle}
+              />
             ) : null}
             <View style={s.foot} testID="guest-review-foot">
               {parts.video ? <NoteVideoSource video={parts.video} testID="guest-review-source" /> : null}
@@ -305,11 +298,4 @@ const s = StyleSheet.create({
   more: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   moreText: { color: colors.accent, fontSize: 14, fontWeight: font.semibold },
   note: { color: colors.text, fontSize: 15, lineHeight: 21 },
-  // The check-in sheet's gap between the same photos (`TILE_GAP`, 10;
-  // it was 8 here): one set of pictures, one spacing, wherever shown.
-  photos: { flexDirection: 'row', gap: TILE_GAP },
-  slot: { flex: 1 },
-  tile: { width: '100%', aspectRatio: 1, borderRadius: 10 },
-  // The accent's tint, as a card with no photograph wears (`ActivityCard`).
-  tint: { backgroundColor: colors.accentSoft },
 });

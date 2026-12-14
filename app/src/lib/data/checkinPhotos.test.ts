@@ -12,7 +12,7 @@ vi.mock('../supabase', async () => {
 });
 
 import { PhotoError } from '../checkin';
-import { fetchCheckinPhotos, removeCheckinPhoto, SIGNED_FOR_S, signCheckinPhotos, uploadCheckinPhoto } from './checkinPhotos';
+import { fetchCheckinPhotos, orderCheckinPhotos, removeCheckinPhoto, SIGNED_FOR_S, signCheckinPhotos, uploadCheckinPhoto } from './checkinPhotos';
 
 const fake = () => h.fake!;
 /** A refusal as supabase-js hands it back: the response rides on `context`. */
@@ -104,6 +104,18 @@ describe('uploadCheckinPhoto', () => {
   it('calls a failure with no context at all another failure', async () => {
     fake().replies({ data: null, error: { message: 'Failed to send a request' } });
     expect(await why(uploadCheckinPhoto('k1', 'AAAA'))).toBe('other');
+  });
+});
+
+describe('orderCheckinPhotos', () => {
+  it('asks the database for the visit’s photos in this order', async () => {
+    fake().replies({ data: null, error: null });
+    await orderCheckinPhotos('k1', ['p3', 'p1', 'p2']);
+    expect(fake().log).toEqual([{ op: 'rpc', fn: 'order_checkin_photos', payload: { p_checkin: 'k1', p_ids: ['p3', 'p1', 'p2'] }, filters: [] }]);
+  });
+  it('throws what the database refused with', async () => {
+    fake().replies({ data: null, error: { message: 'photo:not_yours' } });
+    await expect(orderCheckinPhotos('k1', ['p1'])).rejects.toThrow('photo:not_yours');
   });
 });
 
