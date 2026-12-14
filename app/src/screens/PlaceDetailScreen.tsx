@@ -53,6 +53,7 @@ import { useSaveActions } from '../lib/save';
 import { colors } from '../theme';
 import { AmbientWarmth, Empty, useTabBarClearance } from '../components/ui';
 import LocalGuidePanel from '../components/LocalGuidePanel';
+import { useEdgeSwipeBack } from '../components/useListDrag';
 import { toPerson, type Nav, type RootRoute } from '../nav';
 import { BlurbCard } from './placeDetail/BlurbCard';
 import { GuestReviews } from './placeDetail/GuestReviews';
@@ -128,6 +129,9 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
   // did to one place's page — an address opened, a review's heart — is
   // found on the next's.
   const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [holding, setHolding] = useState(false);
+  const [arrangeable, setArrangeable] = useState(false);
+  useEdgeSwipeBack(navigation, arrangeable);
   const shownSlug = route.params.slug;
   useEffect(() => { pageRef.current?.scrollTo({ y: 0, animated: false }); }, [shownSlug]);
   const { place, loading, photosPending } = usePlaceLookup(route.params.slug);
@@ -209,6 +213,9 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
       <ScrollView
         ref={pageRef}
         testID={`detail-place-${place.slug}`}
+        // Held still while a review's photo is up to be moved, so the drag
+        // and the scroll never answer the same finger (`ReviewPhotos`).
+        scrollEnabled={!holding}
         contentContainerStyle={{ paddingBottom: tabClearance }}
         showsVerticalScrollIndicator={false}
         onScroll={stuck.onScroll}
@@ -290,6 +297,8 @@ export default function PlaceDetailScreen({ navigation, route }: { navigation: N
               to another tab (`nav.test`); there the name does not press. */}
           <GuestReviews
             slug={place.slug}
+            onHold={setHolding}
+            onArrangeable={setArrangeable}
             onPerson={navigation.getState?.()?.routeNames?.includes('Person')
               ? (handle) => toPerson(navigation, handle)
               : undefined}

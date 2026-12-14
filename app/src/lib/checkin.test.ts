@@ -6,10 +6,30 @@ import {
   PhotoError, photoRefusalOf, PHOTOS_PER_VISIT, visitPhotosOf,
   audienceOf, cleanNote, nextAudience, NOTE_MAX,
   canRepeat, visitedToday, type Checkin, filterVisits, PER_DAY, whyRefused, latestCheckin, monthTitle, PER_PLACE_PER_DAY, REPEAT_AFTER_MIN,
-  textMatches, visitCategories, visitCities, visitSections, visitsInDay, visitSummary, visitsAt,
+  inOrder, textMatches, visitCategories, visitCities, visitSections, visitsInDay, visitSummary, visitsAt,
 } from './checkin';
 
 const row = (id: string, slug: string, at: string): Checkin => ({ id, place_slug: slug, city_id: 'hanoi', at });
+
+// The drop, drawn before the server has answered it (owner, 14 Dec 2026).
+describe('inOrder', () => {
+  const photos = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const ids = (ps: readonly { id: string }[]) => ps.map((p) => p.id).join('');
+
+  it('puts the photos in the order asked for', () => {
+    expect(ids(inOrder(photos, ['c', 'a', 'b']))).toBe('cab');
+  });
+
+  it('leaves them as they came with no order asked for', () => {
+    expect(inOrder(photos, undefined)).toBe(photos);
+  });
+
+  it('leaves them as they came when the order is not of these photos, each once', () => {
+    expect(inOrder(photos, ['c', 'a'])).toBe(photos);
+    expect(inOrder(photos, ['c', 'a', 'a'])).toBe(photos);
+    expect(inOrder(photos, ['c', 'a', 'x'])).toBe(photos);
+  });
+});
 
 describe('visitsAt', () => {
   it('lists this place\'s visits newest first and nothing from another, whatever order it was given', () => {

@@ -179,6 +179,21 @@ export function visitsAt(rows: readonly Checkin[], slug: string): Checkin[] {
   return rows.filter((r) => r.place_slug === slug).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 
+/**
+ * A visit's photos in an order asked for but not yet answered (owner, 14
+ * Dec 2026): the page draws the drop at once and the server's answer
+ * replaces it. Only while the order still names exactly these photos —
+ * one added or removed since, on another phone or by the desk, and the
+ * photos stand as the server last sent them rather than as a guess with
+ * a hole in it.
+ */
+export function inOrder<T extends { id: string }>(photos: readonly T[], ids: readonly string[] | undefined): readonly T[] {
+  if (!ids || ids.length !== photos.length || new Set(ids).size !== ids.length) return photos;
+  const byId = new Map(photos.map((p) => [p.id, p]));
+  const out = ids.flatMap((id) => byId.get(id) ?? []);
+  return out.length === photos.length ? out : photos;
+}
+
 export function latestCheckin(rows: readonly Checkin[], slug: string): Checkin | null {
   let best: Checkin | null = null;
   for (const r of rows) {

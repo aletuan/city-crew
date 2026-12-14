@@ -269,8 +269,9 @@ const place = (over: Partial<Place> & Record<string, unknown> = {}): Place => ({
   ...over,
 } as unknown as Place);
 
-const nav = () => ({ navigate: vi.fn(), goBack: vi.fn(), replace: vi.fn(), setParams: vi.fn() }) as unknown as Nav & {
+const nav = () => ({ navigate: vi.fn(), goBack: vi.fn(), replace: vi.fn(), setParams: vi.fn(), setOptions: vi.fn() }) as unknown as Nav & {
   goBack: ReturnType<typeof vi.fn>;
+  setOptions: ReturnType<typeof vi.fn>;
 };
 const route = (slug = 'cong-caphe') => ({ params: { slug } }) as RootRoute<'PlaceDetail'>;
 
@@ -3467,5 +3468,24 @@ describe('PlaceDetailScreen — guest reviews', () => {
     await act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
     fireEvent.click(screen.getByTestId('guest-review-person'));
     expect(n.navigate).not.toHaveBeenCalled();
+  });
+
+  // A photo of a review held to be moved (owner, 14 Dec 2026;
+  // `ReviewPhotos`): the page stands still under it, and gives up the
+  // swipe back from anywhere while there is a photo to move.
+  it('holds its scroll while a review’s photo is up, and its swipe back to the edge while one can be moved', async () => {
+    state.reviews = { count: 1, visits: [{ id: 'k1', user_id: 'u2', handle: 'lan', full_name: 'Lan', avatar_url: null, day: '2026-11-24', note: 'Good.', photos: [], likes: 0, liked: false }] };
+    const n = show();
+    await act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
+    const reviews = () => propsWhere((p) => 'onHold' in p && 'onArrangeable' in p);
+    const page = () => propsWhere((p) => p.testID === 'detail-place-cong-caphe') as unknown as { scrollEnabled: boolean };
+    expect(page().scrollEnabled).toBe(true);
+    expect(n.setOptions).toHaveBeenLastCalledWith({ fullScreenGestureEnabled: true });
+    act(() => { reviews().onHold(true); });
+    expect(page().scrollEnabled).toBe(false);
+    act(() => { reviews().onHold(false); });
+    expect(page().scrollEnabled).toBe(true);
+    act(() => { reviews().onArrangeable(true); });
+    expect(n.setOptions).toHaveBeenLastCalledWith({ fullScreenGestureEnabled: false });
   });
 });

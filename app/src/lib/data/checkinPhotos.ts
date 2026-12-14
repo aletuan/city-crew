@@ -88,6 +88,22 @@ export async function uploadCheckinPhoto(checkinId: string, image: string): Prom
   return { id: r.id, path: r.path, width: r.width, height: r.height };
 }
 
+/**
+ * Put a visit's photos in this order (owner, 14 Dec 2026): every photo
+ * the visit shows, once each. The first is the card's picture, and the
+ * one Explore's shelf draws.
+ *
+ * A database function and not the Edge Function the other two writes go
+ * through: nothing here touches the bucket, and who may ask — the
+ * visit's owner, or the desk on anybody's — is the function's own rule
+ * (`20261214090000_checkin_photo_order.sql`), so there is nothing for a
+ * function in front of it to check.
+ */
+export async function orderCheckinPhotos(checkinId: string, ids: readonly string[]): Promise<void> {
+  const { error } = await supabase.rpc('order_checkin_photos', { p_checkin: checkinId, p_ids: [...ids] });
+  if (error) throw new Error(error.message);
+}
+
 /** Take one of the reader's photos away. */
 export async function removeCheckinPhoto(photoId: string): Promise<void> {
   const { error } = await supabase.functions.invoke('checkin-photo', { body: { remove: photoId }, ...NEAR_THE_DATA });

@@ -1867,6 +1867,10 @@ export type Database = {
         Args: { p_slug: string }
         Returns: Json
       }
+      order_checkin_photos: {
+        Args: { p_checkin: string; p_ids: string[] }
+        Returns: undefined
+      }
       featured_checkins: {
         Args: { p_city: string }
         Returns: Json

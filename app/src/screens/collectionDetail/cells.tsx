@@ -111,7 +111,7 @@ export const DraggableCard = memo(function DraggableCard({
  * place in the order is beside a tile or, at a row's end, at the start of
  * the row below — "up" there would promise a move of three.
  */
-function stepsFor(
+export function stepsFor(
   t: ReturnType<typeof useI18n>['t'], index: number, count: number, view: 'list' | 'grid',
   onUp: () => void, onDown: () => void,
 ) {
