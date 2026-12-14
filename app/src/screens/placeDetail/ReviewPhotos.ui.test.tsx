@@ -8,17 +8,19 @@
 import React from 'react';
 import { Alert, PanResponder, type PanResponderCallbacks } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, propsWhere, render, screen, waitFor } from '../../uitest/render';
+import { act, cleanup, fireEvent, propsWhere, render, screen, waitFor } from '../../uitest/render';
 
 const data = vi.hoisted(() => ({
   reviews: null as unknown,
   fetchGuestReviews: vi.fn(),
   orderCheckinPhotos: vi.fn(async (_id: string, _ids: readonly string[]) => {}),
+  removeCheckinPhoto: vi.fn(async (_id: string) => {}),
 }));
 vi.mock('../../lib/data', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   fetchGuestReviews: async (slug: string) => { data.fetchGuestReviews(slug); return data.reviews; },
   orderCheckinPhotos: data.orderCheckinPhotos,
+  removeCheckinPhoto: data.removeCheckinPhoto,
   signCheckinPhotos: async (paths: readonly string[]) => Object.fromEntries(paths.map((p) => [p, `https://signed/${p}`])),
   useVideoPreview: () => ({ loaded: true, loading: false, error: null, data: null, loadedAt: null, fromCache: false, reload: () => {} }),
 }));
@@ -98,6 +100,7 @@ beforeEach(() => {
   data.reviews = { count: 1, visits: [review()] };
   data.fetchGuestReviews.mockClear();
   data.orderCheckinPhotos.mockReset().mockResolvedValue(undefined);
+  data.removeCheckinPhoto.mockReset().mockResolvedValue(undefined);
   onHold.mockClear();
   onArrangeable.mockClear();
   alert.mockClear();
@@ -187,5 +190,119 @@ describe('a review’s photos, put in order', () => {
     expect(onHold).toHaveBeenLastCalledWith(true);
     cleanup();
     expect(onHold).toHaveBeenLastCalledWith(false);
+  });
+});
+
+// The arranging mode on a review's photos, and the ✕ that deletes one
+// (owner, 14 Dec 2026).
+describe('a review’s photos, arranged and taken away', () => {
+  /** Hold photo `n` and put it down where it was: the mode, nothing moved. */
+  const hold = (n: number) => {
+    act(() => { tile(n).onLongPress!({ nativeEvent: { pageX: X0, pageY: Y0 } }); });
+    act(() => { tile(n).onPressOut!(); });
+  };
+  const badges = () => screen.queryAllByTestId('guest-review-remove');
+  type Asked = [string, string | undefined, { text: string; style: string; onPress?: () => void }[]];
+  const asked = () => alert.mock.calls.at(-1) as unknown as Asked;
+  const answer = (word: string) => act(() => { asked()[2].find((b) => b.text === word)!.onPress?.(); });
+  const mineHere = () => { mine.data = [{ id: 'k1', place_slug: 'omu', at: '2026-11-24T05:00:00Z', photos: [] }]; };
+
+  it('begins at the first hold and outlasts it: a ✕ on each photo, and "Done" at the review’s foot', async () => {
+    mineHere();
+    await show();
+    expect(badges()).toHaveLength(0);
+    expect(screen.queryByTestId('guest-review-done')).toBeNull();
+    hold(2);
+    expect(badges()).toHaveLength(3);
+    expect(badges()[0].getAttribute('aria-label')).toBe('Remove photo 1');
+    expect(screen.getByTestId('guest-review-done').textContent).toBe('Done');
+    expect(data.orderCheckinPhotos).not.toHaveBeenCalled();
+  });
+
+  it('opens no photo while it lasts, and opens them again after "Done"', async () => {
+    mineHere();
+    await show();
+    hold(1);
+    expect((tile(1) as { onPress?: () => void }).onPress).toBeUndefined();
+    fireEvent.click(screen.getByTestId('guest-review-done'));
+    expect(badges()).toHaveLength(0);
+    expect((tile(1) as { onPress?: () => void }).onPress).toBeTypeOf('function');
+  });
+
+  it('asks its owner before a photo goes, in the check-in sheet’s words, and does nothing on Cancel', async () => {
+    mineHere();
+    await show();
+    hold(1);
+    fireEvent.click(badges()[2]);
+    expect(asked()[0]).toBe('Remove this photo?');
+    // Their own: nothing to add about whose it is.
+    expect(asked()[1]).toBeUndefined();
+    expect(asked()[2].map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
+    answer('Cancel');
+    await settle();
+    expect(data.removeCheckinPhoto).not.toHaveBeenCalled();
+    expect(drawn()).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('deletes on "Remove": gone at once, asked of the server, the owner’s visits read again', async () => {
+    mineHere();
+    await show();
+    hold(1);
+    fireEvent.click(badges()[2]);
+    answer('Remove');
+    expect(drawn()).toEqual(['p1', 'p2']);
+    await settle();
+    expect(data.removeCheckinPhoto).toHaveBeenCalledExactlyOnceWith('p3');
+    expect(mine.reload).toHaveBeenCalledTimes(1);
+    // Two left: still an order to arrange, and the mode goes on.
+    expect(badges()).toHaveLength(2);
+  });
+
+  it('tells the desk whose photo it is and that it does not come back, and reads the reviews again', async () => {
+    who.editor = true;
+    await show();
+    hold(1);
+    fireEvent.click(badges()[0]);
+    expect(asked()[1]).toBe('Lan Pham’s photo will be deleted for good.');
+    data.fetchGuestReviews.mockClear();
+    answer('Remove');
+    await settle();
+    expect(data.removeCheckinPhoto).toHaveBeenCalledExactlyOnceWith('p1');
+    expect(mine.reload).not.toHaveBeenCalled();
+    expect(data.fetchGuestReviews).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a guest with no name by their handle', async () => {
+    who.editor = true;
+    data.reviews = { count: 1, visits: [{ ...review(), full_name: '' }] };
+    await show();
+    hold(1);
+    fireEvent.click(badges()[0]);
+    expect(asked()[1]).toBe('@lan’s photo will be deleted for good.');
+  });
+
+  it('draws the photo again and says so when it could not be deleted', async () => {
+    who.editor = true;
+    data.removeCheckinPhoto.mockRejectedValue(new Error('offline'));
+    await show();
+    hold(1);
+    fireEvent.click(badges()[1]);
+    answer('Remove');
+    await settle();
+    expect(drawn()).toEqual(['p1', 'p2', 'p3']);
+    expect(alert).toHaveBeenLastCalledWith('Could not remove the photo');
+  });
+
+  it('ends by itself at one photo left, which has no order and so no ✕', async () => {
+    who.editor = true;
+    data.reviews = { count: 1, visits: [review(['p1', 'p2'])] };
+    await show();
+    hold(1);
+    fireEvent.click(badges()[1]);
+    answer('Remove');
+    await settle();
+    expect(badges()).toHaveLength(0);
+    expect(screen.queryByTestId('guest-review-done')).toBeNull();
+    expect(onArrangeable).toHaveBeenLastCalledWith(false);
   });
 });

@@ -78,7 +78,7 @@ import { noteParts } from '../../lib/noteVideo';
 import { useFlag } from '../../lib/useFlag';
 import { useI18n } from '../../lib/i18n';
 import { colors, font, space } from '../../theme';
-import { ReviewPhotos, usePhotoOrder } from './ReviewPhotos';
+import { ReviewDone, ReviewPhotos, usePhotoOrder } from './ReviewPhotos';
 import { s as page } from './styles';
 
 /** For a screen that holds nothing still while a photo is up. */
@@ -140,7 +140,7 @@ export function GuestReviews({ slug, onPerson, onHold, onArrangeable }: {
   const [open, setOpen] = useState(false);
   const shown = open ? visits : visits.slice(0, PREVIEW);
   const [viewing, setViewing] = useState<{ v: GuestReview; at: number } | null>(null);
-  const { photosOf, may, order } = usePhotoOrder({ visits, mine, reload, onArrangeable });
+  const { photosOf, kitOf, arranging, done } = usePhotoOrder({ visits, mine, reload, onArrangeable });
 
   if (!reviews || (reviews.count === 0 && visits.length === 0)) return null;
 
@@ -199,15 +199,12 @@ export function GuestReviews({ slug, onPerson, onHold, onArrangeable }: {
             {parts.video ? <NoteVideoCard video={parts.video} testID="guest-review-video" /> : null}
             {photos.length > 0 ? (
               <ReviewPhotos
-                photos={photos}
-                linkOf={linkOf}
-                arrange={may(v)}
-                onView={(at) => setViewing({ v, at })}
-                onOrder={(ids) => order(v, ids)}
-                onHold={onHold ?? idle}
+                photos={photos} linkOf={linkOf} onView={(at) => setViewing({ v, at })} onHold={onHold ?? idle}
+                {...kitOf(v)}
               />
             ) : null}
             <View style={s.foot} testID="guest-review-foot">
+              {arranging === v.id ? <ReviewDone onPress={done} /> : null}
               {parts.video ? <NoteVideoSource video={parts.video} testID="guest-review-source" /> : null}
               <LikeHeart
                 liked={liked}

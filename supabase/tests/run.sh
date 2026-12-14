@@ -990,3 +990,11 @@ for f in "$ROOT"/supabase/migrations/*_checkin_photo_order.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/checkin_photo_order_test.sql"
+
+# The desk deletes a check-in's photo, and the log says so (owner, 14 Dec
+# 2026). After the check-in reports, whose list of actions it extends.
+echo "→ the desk's removal of a check-in photo"
+for f in "$ROOT"/supabase/migrations/*_checkin_photo_desk_removal.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/checkin_photo_desk_removal_test.sql"
