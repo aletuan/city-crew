@@ -1244,6 +1244,53 @@ tư (#1751). Ghi chú App Review đổi một câu: link TikTok hiện thành �
 • チェックインのカードにメモを2行表示します。
 ```
 
+## Release notes v1.0.23 (What's New)
+
+Viết từ các PR merge sau tag v1.0.22 (8645a2d, #1771): #1772 → #1814.
+1.0.22 đã được duyệt nên app.json nâng lên 1.0.23. Binary mang react-native
+0.88.2, react-native-screens 4.31, Expo 58.1.3 và vài bản vá module; nút chụp
+ảnh trong bộ check-in (#1772) chỉ hiện từ build có chuỗi quyền camera mới, nên
+bản này cần binary. Cờ `map_sheet` đã bật cho mọi người. Bốn migration
+(owner_likes_own_list, place_glance, checkin_photo_order,
+checkin_photo_desk_removal) đã có trên production. Ghi chú App Review giữ
+nguyên (3993 ký tự).
+
+### EN
+
+```
+• See a collection's places on a map, narrowed by its kinds and Explore's quick filters.
+• Arrange & remove places from your collection's ⋯ menu: hold and drag to reorder, or tap ✕ to take one out.
+• Take a photo for a check-in right from the sheet.
+• Put a check-in's photos in order, or remove one, from the place page.
+• On the map, pull a place's card up into a sheet with more about it.
+• Recent searches as chips, with Edit to remove one or all.
+• A collection's Activity shows its four figures on the page, and you can like your own list.
+```
+
+### VI
+
+```
+• Xem các địa điểm của bộ sưu tập trên bản đồ, lọc theo loại và các bộ lọc nhanh của Khám phá.
+• Sắp xếp & gỡ địa điểm từ menu ⋯ của bộ sưu tập: giữ và kéo để đổi thứ tự, hoặc chạm ✕ để gỡ.
+• Chụp ảnh cho check-in ngay trong bảng check-in.
+• Sắp xếp thứ tự ảnh của một check-in, hoặc gỡ một ảnh, ngay trên trang địa điểm.
+• Trên bản đồ, kéo thẻ địa điểm lên thành một bảng với nhiều thông tin hơn.
+• Tìm kiếm gần đây hiện thành các nhãn, kèm Sửa để xoá một hoặc tất cả.
+• Mục Hoạt động của bộ sưu tập hiện bốn con số ngay trên trang, và bạn có thể thích bộ sưu tập của chính mình.
+```
+
+### JA
+
+```
+• コレクションのスポットを地図で表示し、カテゴリーや探索のクイックフィルターで絞り込めます。
+• コレクションの ⋯ メニューの「並べ替えと削除」から、長押しでドラッグして並べ替え、✕ で削除できます。
+• チェックインの画面から、そのまま写真を撮れます。
+• スポットのページで、チェックインの写真の順番を変えたり、1枚を削除したりできます。
+• 地図でスポットのカードを引き上げると、詳しい情報のシートになります。
+• 最近の検索をチップで表示し、「編集」で1つまたはすべて削除できます。
+• コレクションのアクティビティに4つの数字を表示し、自分のリストにもいいねできます。
+```
+
 ## Phạm vi phủ — kiểm lại trước mỗi lần nộp
 
 Description và release notes nói về số thành phố, nên chúng là metadata có thể
