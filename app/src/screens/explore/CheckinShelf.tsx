@@ -1,4 +1,4 @@
-// "Hoạt động nổi bật" — where people checked in this week in the city,
+// "Hoạt động nổi bật" — where people checked in over the last thirty days in the city,
 // under the community's collections (owner, 26 Nov 2026). The server
 // chooses and orders them (`20261126210000_highlights_by_place.sql`,
 // and whose words a card carries `20261126220000_highlights_card_words`):
@@ -83,8 +83,9 @@
 // names everyone under "Đánh giá từ khách".
 //
 // The heart is the shown visit's; the count beside it is the place's
-// week. "This week" at the heading's end is the only time the section
-// gives: never the hour, never "2 minutes ago" — a public visit says
+// thirty days. "Last 30 days" at the heading's end is the only time the
+// section gives (it said "This week" while the shelf reached back seven
+// days; thirty since 19 Dec 2026, `20261219100000`): never the hour, never "2 minutes ago" — a public visit says
 // where a person was, and a shelf that said when to the minute would
 // say where they still are.
 //
@@ -175,7 +176,7 @@ const FACE = 22;
  *  where a light photo-avatar met a light one. */
 const RING = 2;
 
-/** The shelf's read: this week's cards for the reader's city, nothing
+/** The shelf's read: the last thirty days' cards for the reader's city, nothing
  *  signed out, asked again on a return to the app — see "who asks" — and
  *  kept between launches, per city and reader — see "the first frame". */
 export function useHighlights(): Fetch<HighlightCheckin[]> {
@@ -219,7 +220,7 @@ export function CheckinShelf({ navigation, cards }: { navigation: Nav; cards: re
     <View style={{ marginBottom: space.titleToContent }} testID="checkin-shelf">
       <View style={page.shelfHeader}>
         <Text style={page.section}>{t('Featured check-ins', 'Hoạt động nổi bật', '注目のチェックイン', '精选动态', '精選動態')}</Text>
-        <Text style={s.week}>{t('This week', 'Tuần này', '今週', '本周', '本週')}</Text>
+        <Text style={s.week}>{t('Last 30 days', '30 ngày qua', '過去30日', '近30天', '近30天')}</Text>
       </View>
       <ScrollView
         horizontal
