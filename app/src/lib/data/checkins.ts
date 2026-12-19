@@ -243,9 +243,9 @@ export async function fetchGuestReviews(slug: string): Promise<GuestReviews | nu
 /** Somebody who went, as a card's row of faces holds them. */
 export type HighlightFace = { handle: string; full_name: string; avatar_url: string | null };
 
-/** One card of "Hoạt động nổi bật": a place people went to this week,
+/** One card of "Hoạt động nổi bật": a place people went to in the last thirty days,
  *  shown by one public visit and its first photo. `likes` is the
- *  place's over the week, `liked` this visit's; `visitors` is how many
+ *  place's over those days, `liked` this visit's; `visitors` is how many
  *  different people went, `faces` up to three of them, whoever was
  *  there last first (`20261126210000_highlights_by_place.sql`,
  *  `20261126220000_highlights_card_words.sql`). */

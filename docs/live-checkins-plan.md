@@ -16,7 +16,8 @@ dưới đây thì đánh dấu bước đó ở đây, trong cùng PR.
   check-in, 154 tài khoản.
 - `featured_checkins('hcmc')`: khoảng 95 ms trên server cho 6 thẻ
   (`explain analyze`, chưa tính đường truyền).
-- Một check-in ở trên dải tối đa 7 ngày kể từ lúc check-in.
+- Một check-in ở trên dải tối đa 7 ngày kể từ lúc check-in (30 ngày từ
+  19/12/2026, `20261219100000_highlights_thirty_days.sql`).
 
 ## Quyết định
 

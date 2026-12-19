@@ -998,3 +998,11 @@ for f in "$ROOT"/supabase/migrations/*_checkin_photo_desk_removal.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/checkin_photo_desk_removal_test.sql"
+
+# "Hoạt động nổi bật" reaches back thirty days (owner, 19 Dec 2026).
+# After everything that makes `_featured_visits` again.
+echo "→ the shelf's thirty days"
+for f in "$ROOT"/supabase/migrations/*_highlights_thirty_days.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/highlights_thirty_days_test.sql"

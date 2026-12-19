@@ -89,7 +89,7 @@ describe('CheckinShelf', () => {
     data.cards = [card('a'), card('b', { full_name: '', handle: 'minh', faces: [{ handle: 'minh', full_name: '', avatar_url: null }] }), card('c')];
     await show();
     expect(screen.getByText('Featured check-ins')).toBeTruthy();
-    expect(screen.getByText('This week')).toBeTruthy();
+    expect(screen.getByText('Last 30 days')).toBeTruthy();
     const cards = screen.getAllByTestId('checkin-shelf-card');
     expect(cards).toHaveLength(3);
     expect(cards[0].getAttribute('aria-label')).toBe('Place a, Person a');
