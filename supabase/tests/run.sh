@@ -1006,3 +1006,12 @@ for f in "$ROOT"/supabase/migrations/*_highlights_thirty_days.sql; do
   run "$DB" -f "$f" >/dev/null
 done
 run "$DB" -f "$HERE/highlights_thirty_days_test.sql"
+
+# The shelf reads the city's visits once (19 Dec 2026). The old answers
+# are taken first, the migration applied, and the new set against them.
+echo "→ the shelf, read once"
+run "$DB" -f "$HERE/highlights_read_once_before.sql" >/dev/null
+for f in "$ROOT"/supabase/migrations/*_highlights_read_once.sql; do
+  run "$DB" -f "$f" >/dev/null
+done
+run "$DB" -f "$HERE/highlights_read_once_test.sql"
